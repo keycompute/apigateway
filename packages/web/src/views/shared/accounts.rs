@@ -338,6 +338,7 @@ fn AdminAccountsView() -> Element {
     let mut delete_name = use_signal(String::new);
     let mut show_delete = use_signal(|| false);
     let mut deleting = use_signal(|| false);
+    let mut account_operation = use_signal(|| false);
     ui::components::modal::use_dialog_focus_return(show_create() || show_edit() || show_delete());
 
     // 当前查看完整模型列表的渠道账号。
@@ -874,8 +875,9 @@ fn AdminAccountsView() -> Element {
                                                 summary { class: "btn btn-ghost btn-sm", aria_label: i18n.t("common.more"), title: i18n.t("common.more"), "⋯" }
                                                 div { class: "btn-group row-action-menu-popover", onclick: move |_| crate::utils::close_row_action_menus(),
                                                 Button {
-                                                    variant: ButtonVariant::Ghost,
+                                                    variant: ButtonVariant::Secondary,
                                                     size: ButtonSize::Small,
+                                                    disabled: account_operation(),
                                                     onclick: {
                                                         let id = acc.id.clone();
                                                         let name = acc.name.clone();
@@ -909,11 +911,16 @@ fn AdminAccountsView() -> Element {
                                                     {i18n.t("form.edit")}
                                                 }
                                                 Button {
-                                                    variant: ButtonVariant::Ghost,
+                                                    variant: ButtonVariant::Secondary,
                                                     size: ButtonSize::Small,
+                                                    disabled: account_operation(),
                                                     onclick: {
                                                         let id = acc.id.clone();
                                                         move |_| {
+                                                            if account_operation() {
+                                                                return;
+                                                            }
+                                                            account_operation.set(true);
                                                             let token = auth_store.token().unwrap_or_default();
                                                             let id = id.clone();
                                                             spawn(async move {
@@ -935,6 +942,7 @@ fn AdminAccountsView() -> Element {
                                                                             )
                                                                     }
                                                                 }
+                                                                account_operation.set(false);
                                                                 accounts.restart();
                                                             });
                                                         }
@@ -942,11 +950,16 @@ fn AdminAccountsView() -> Element {
                                                     {i18n.t("accounts.test")}
                                                 }
                                                 Button {
-                                                    variant: ButtonVariant::Ghost,
+                                                    variant: ButtonVariant::Secondary,
                                                     size: ButtonSize::Small,
+                                                    disabled: account_operation(),
                                                     onclick: {
                                                         let id = acc.id.clone();
                                                         move |_| {
+                                                            if account_operation() {
+                                                                return;
+                                                            }
+                                                            account_operation.set(true);
                                                             let token = auth_store.token().unwrap_or_default();
                                                             let id = id.clone();
                                                             spawn(async move {
@@ -959,6 +972,7 @@ fn AdminAccountsView() -> Element {
                                                                             )
                                                                     }
                                                                 }
+                                                                account_operation.set(false);
                                                                 accounts.restart();
                                                             });
                                                         }
@@ -968,6 +982,7 @@ fn AdminAccountsView() -> Element {
                                                 Button {
                                                     variant: ButtonVariant::Danger,
                                                     size: ButtonSize::Small,
+                                                    disabled: account_operation(),
                                                     onclick: {
                                                         let id = acc.id.clone();
                                                         let name = acc.name.clone();
@@ -1034,7 +1049,7 @@ fn AdminAccountsView() -> Element {
                         div { class: "modal-header",
                             h2 { class: "modal-title", {i18n.t("accounts.create_title")} }
                             button {
-                                class: "btn btn-ghost btn-sm",
+                                class: "modal-close btn btn-ghost btn-sm",
                                 r#type: "button",
                                 autofocus: true,
                                 aria_label: i18n.t("common.close"),
@@ -1186,7 +1201,7 @@ fn AdminAccountsView() -> Element {
                         }
                         div { class: "modal-footer",
                             Button {
-                                variant: ButtonVariant::Ghost,
+                                variant: ButtonVariant::Secondary,
                                 disabled: saving(),
                                 onclick: move |_| if !saving() { *show_create.write() = false },
                                 {i18n.t("form.cancel")}
@@ -1224,7 +1239,7 @@ fn AdminAccountsView() -> Element {
                         div { class: "modal-header",
                             h2 { class: "modal-title", {i18n.t("accounts.edit_title")} }
                             button {
-                                class: "btn btn-ghost btn-sm",
+                                class: "modal-close btn btn-ghost btn-sm",
                                 r#type: "button",
                                 autofocus: true,
                                 aria_label: i18n.t("common.close"),
@@ -1360,7 +1375,7 @@ fn AdminAccountsView() -> Element {
                         }
                         div { class: "modal-footer",
                             Button {
-                                variant: ButtonVariant::Ghost,
+                                variant: ButtonVariant::Secondary,
                                 disabled: edit_saving(),
                                 onclick: move |_| if !edit_saving() { show_edit.set(false) },
                                 {i18n.t("form.cancel")}
@@ -1399,7 +1414,7 @@ fn AdminAccountsView() -> Element {
                         div { class: "modal-header",
                             h2 { class: "modal-title", {i18n.t("accounts.delete_confirm_title")} }
                             button {
-                                class: "btn btn-ghost btn-sm",
+                                class: "modal-close btn btn-ghost btn-sm",
                                 r#type: "button",
                                 autofocus: true,
                                 aria_label: i18n.t("common.close"),
@@ -1417,7 +1432,7 @@ fn AdminAccountsView() -> Element {
                         }
                         div { class: "modal-footer",
                             Button {
-                                variant: ButtonVariant::Ghost,
+                                variant: ButtonVariant::Secondary,
                                 disabled: deleting(),
                                 onclick: move |_| if !deleting() { show_delete.set(false) },
                                 {i18n.t("form.cancel")}

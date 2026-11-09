@@ -186,6 +186,19 @@ pub(super) enum Action {
     RevokeRegistration,
 }
 impl Action {
+    pub fn is_dangerous(self) -> bool {
+        matches!(
+            self,
+            Self::Exclude
+                | Self::Revoke
+                | Self::Delete
+                | Self::Cancel
+                | Self::Reject
+                | Self::RevokeRegistration
+                | Self::Archive
+        )
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Configure => "tenant_nodes.configure",

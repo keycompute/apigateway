@@ -103,8 +103,8 @@ fn PricingWorkspace(scope: WorkspaceScope) -> Element {
                             td {details {class:"row-action-menu",
                                 summary {class:"btn btn-ghost btn-sm",aria_label:i18n.t("common.more"),title:i18n.t("common.more"),"⋯"}
                                 div {class:"btn-group row-action-menu-popover", onclick: move |_| crate::utils::close_row_action_menus(),
-                                    button {class:"btn btn-ghost btn-sm",r#type:"button",onclick:move |_|open(Operation::Edit(edit.clone())),{i18n.t("tenant_pricing.edit")}}
-                                    button {class:"btn btn-ghost btn-sm",r#type:"button",disabled:row.is_default,onclick:move |_|open(Operation::Default(default.clone())),{i18n.t("tenant_pricing.default")}}
+                                    button {class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|open(Operation::Edit(edit.clone())),{i18n.t("tenant_pricing.edit")}}
+                                    button {class:"btn btn-secondary btn-sm",r#type:"button",disabled:row.is_default,onclick:move |_|open(Operation::Default(default.clone())),{i18n.t("tenant_pricing.default")}}
                                     button {class:"btn btn-danger btn-sm",r#type:"button",onclick:move |_|open(Operation::Delete(del.clone())),{i18n.t("tenant_pricing.delete")}}
                                 }
                             }}

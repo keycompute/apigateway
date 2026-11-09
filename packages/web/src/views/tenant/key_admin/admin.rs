@@ -183,7 +183,7 @@ fn KeyRow(
         td {TechnicalId{value:row.owner_user_id.to_string()}}
         td {{i18n.t(if row.revoked{"tenant_keys.revoked"}else if types::live_key(&row){"tenant_keys.active"}else{"tenant_keys.expired"})}}
         td {{row.expires_at.as_deref().map(format_time).unwrap_or_else(||i18n.t("tenant_keys.never").into())}}
-        td { div { class:"action-buttons",style:"display:flex;flex-wrap:wrap;gap:8px",
+        td { div { class:"table-actions",
             button {class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|on_operation.call(Operation::Edit(edit.clone())),{i18n.t("tenant_keys.edit")}}
             button {class:"btn btn-secondary btn-sm",r#type:"button",disabled:!types::live_key(&row),onclick:move |_|on_operation.call(Operation::Rotate(rotate.clone())),{i18n.t("tenant_keys.rotate")}}
             button {class:"btn btn-danger btn-sm",r#type:"button",onclick:move |_|on_operation.call(Operation::Delete(delete.clone())),{i18n.t("tenant_keys.delete")}}

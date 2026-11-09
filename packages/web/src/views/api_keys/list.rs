@@ -209,7 +209,7 @@ fn ApiKeyWorkspace(scope: WorkspaceScope) -> Element {
                             IconCopy {size:15} {i18n.t("api_keys.copy")}
                         }
                     }
-                    Button {variant:ButtonVariant::Ghost,size:ButtonSize::Small,onclick:move|_|{new_key_id.set(None);new_key_value.set(None);new_key_revealed.set(false);copied.set(false);},{i18n.t("api_keys.close_saved")}}
+                    Button {variant:ButtonVariant::Secondary,size:ButtonSize::Small,onclick:move|_|{new_key_id.set(None);new_key_value.set(None);new_key_revealed.set(false);copied.set(false);},{i18n.t("api_keys.close_saved")}}
                 }
             }
             ModelUsageGuide {key:"{new_key_value().is_some()}:{new_key_revealed()}",api_key:if new_key_revealed(){new_key_value()}else{None}}
@@ -222,7 +222,7 @@ fn ApiKeyWorkspace(scope: WorkspaceScope) -> Element {
                 onclose: move |_| if !creating() { show_create.set(false) },
                 footer: rsx! {
                     Button {
-                        variant: ButtonVariant::Ghost,
+                        variant: ButtonVariant::Secondary,
                         r#type: "button".to_string(),
                         disabled: creating(),
                         onclick: move |_| {
@@ -529,7 +529,7 @@ fn OwnerKeySecret(
                     oninput:move|event|current_password.set(event.value()),
                 }
                 button {class:"btn btn-primary btn-sm",r#type:"submit",disabled:busy() || current_password().is_empty(),{i18n.t("api_keys.confirm_reveal")}}
-                button {class:"btn btn-ghost btn-sm",r#type:"button",disabled:busy(),onclick:move|_|{confirming.set(false);current_password.set(String::new());error.set(String::new());},{i18n.t("form.cancel")}}
+                button {class:"btn btn-secondary btn-sm",r#type:"button",disabled:busy(),onclick:move|_|{confirming.set(false);current_password.set(String::new());error.set(String::new());},{i18n.t("form.cancel")}}
             }
         }
         if !error().is_empty(){small{class:"text-danger",role:"alert","{error}"}}

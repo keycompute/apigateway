@@ -1982,7 +1982,7 @@ fn AdminUsersView() -> Element {
                                                     || can_current_user_manage_roles
                                                 {
                                                     Button {
-                                                        variant: ButtonVariant::Ghost,
+                                                        variant: ButtonVariant::Secondary,
                                                         size: ButtonSize::Small,
                                                         onclick: {
                                                             let uu = u.clone();
@@ -2010,7 +2010,7 @@ fn AdminUsersView() -> Element {
                                                 // Platform identities have no tenant wallet or membership.
                                                 if !matches!(u.platform_role, Some(PlatformRole::Root | PlatformRole::Operator)) {
                                                     Button {
-                                                        variant: ButtonVariant::Ghost,
+                                                        variant: ButtonVariant::Secondary,
                                                         size: ButtonSize::Small,
                                                         onclick: {
                                                             let uu = u.clone();
@@ -2119,7 +2119,7 @@ fn AdminUsersView() -> Element {
                         div { class: "modal-header",
                             h2 { class: "modal-title", {i18n.t("users.detail_title")} }
                             button {
-                                class: "btn btn-ghost",
+                                class: "modal-close btn btn-ghost btn-sm",
                                 r#type: "button",
                                 autofocus: true,
                                 aria_label: i18n.t("common.close"),
@@ -2131,7 +2131,7 @@ fn AdminUsersView() -> Element {
                                         crate::utils::restore_focus_after_dialog(&opener_id);
                                     }
                                 },
-                                "×"
+                                "✕"
                             }
                         }
                         dl { class: "audit-detail-list",
@@ -2223,7 +2223,7 @@ fn AdminUsersView() -> Element {
                         div { class: "modal-header",
                             h2 { class: "modal-title", {i18n.t("users.edit_title")} }
                             button {
-                                class: "btn btn-ghost btn-sm",
+                                class: "modal-close btn btn-ghost btn-sm",
                                 r#type: "button",
                                 autofocus: true,
                                 aria_label: i18n.t("common.close"),
@@ -2286,7 +2286,7 @@ fn AdminUsersView() -> Element {
                         }
                         div { class: "modal-footer",
                             Button {
-                                variant: ButtonVariant::Ghost,
+                                variant: ButtonVariant::Secondary,
                                 disabled: edit_saving(),
                                 onclick: move |_| if !edit_saving() { edit_user.set(None) },
                                 {i18n.t("form.cancel")}
@@ -2324,6 +2324,14 @@ fn AdminUsersView() -> Element {
                         onclick: move |e| e.stop_propagation(),
                         div { class: "modal-header",
                             h2 { class: "modal-title", {i18n.t("users.delete_confirm_title")} }
+                            button {
+                                class: "modal-close btn btn-ghost btn-sm",
+                                r#type: "button",
+                                aria_label: i18n.t("common.close"),
+                                disabled: delete_saving(),
+                                onclick: move |_| if !delete_saving() { delete_user.set(None) },
+                                "✕"
+                            }
                         }
                         div { class: "modal-body",
                             p {
@@ -2334,7 +2342,7 @@ fn AdminUsersView() -> Element {
                         }
                         div { class: "modal-footer",
                             Button {
-                                variant: ButtonVariant::Ghost,
+                                variant: ButtonVariant::Secondary,
                                 autofocus: true,
                                 disabled: delete_saving(),
                                 onclick: move |_| if !delete_saving() { delete_user.set(None) },
@@ -2393,7 +2401,7 @@ fn AdminUsersView() -> Element {
                                 "{i18n.t(\"users.balance_title\")} - {bu.name.clone().unwrap_or_else(|| bu.email.clone())}"
                             }
                             button {
-                                class: "btn btn-ghost btn-sm",
+                                class: "modal-close btn btn-ghost btn-sm",
                                 r#type: "button",
                                 autofocus: true,
                                 aria_label: i18n.t("common.close"),
@@ -2583,7 +2591,7 @@ fn AdminUsersView() -> Element {
                                                                 }
                                                                 div { style: "display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;",
                                                                     Button {
-                                                                        variant: ButtonVariant::Ghost,
+                                                                        variant: ButtonVariant::Secondary,
                                                                         size: ButtonSize::Small,
                                                                         disabled: balance_modal_busy,
                                                                         onclick: move |_| {
@@ -2729,7 +2737,7 @@ fn AdminUsersView() -> Element {
                         }
                         div { class: "modal-footer",
                             Button {
-                                variant: ButtonVariant::Ghost,
+                                variant: ButtonVariant::Secondary,
                                 disabled: balance_modal_busy,
                                 onclick: move |_| {
                                     if balance_operation_tracker.read().is_active() || release_saving() {

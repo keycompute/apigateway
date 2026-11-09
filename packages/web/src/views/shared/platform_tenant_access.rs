@@ -523,8 +523,14 @@ fn PlatformTenantAccessPanel(
                                             td { {user_status_label(i18n, member.user_status)} }
                                             td { div { class: "table-actions",
                                                 if !removed {
-                                                    button { class: "btn btn-secondary btn-sm", r#type: "button", disabled: busy(), onclick: move |_| pending_member.set(Some((role_member.clone(), MemberAction::Role))), {i18n.t("tenant.change_role")} }
-                                                    button { class: "btn btn-secondary btn-sm", r#type: "button", disabled: busy(), onclick: move |_| pending_member.set(Some((status_member.clone(), MemberAction::Status))), {i18n.t("tenant.change_status")} }
+                                                    button { class: if member.tenant_role == TenantRole::Admin { "btn btn-danger btn-sm" } else { "btn btn-secondary btn-sm" }, r#type: "button", disabled: busy(), onclick: move |_| pending_member.set(Some((role_member.clone(), MemberAction::Role))), {i18n.t("tenant.change_role")} }
+                                                    button {
+                                                        class: if member.membership_status == MembershipStatus::Active { "btn btn-danger btn-sm" } else { "btn btn-secondary btn-sm" },
+                                                        r#type: "button",
+                                                        disabled: busy(),
+                                                        onclick: move |_| pending_member.set(Some((status_member.clone(), MemberAction::Status))),
+                                                        {i18n.t("tenant.change_status")}
+                                                    }
                                                     button { class: "btn btn-danger btn-sm", r#type: "button", disabled: busy(), onclick: move |_| pending_member.set(Some((remove_member.clone(), MemberAction::Remove))), {i18n.t("tenant.remove")} }
                                                 }
                                             } }
@@ -550,6 +556,7 @@ fn PlatformTenantAccessPanel(
                     message: target,
                     confirm_text: i18n.t(action.label()).to_owned(),
                     cancel_text: i18n.t("form.cancel").to_owned(),
+                    close_label: i18n.t("common.close").to_owned(),
                     danger,
                     busy: busy(),
                     oncancel: move |_| if !busy() { pending_member.set(None); },

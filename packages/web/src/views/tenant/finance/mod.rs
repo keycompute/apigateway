@@ -248,7 +248,7 @@ fn UsageTable(
                                 td {"{row.input_tokens} / {row.output_tokens} / {row.total_tokens}"}
                                 td {"{row.currency} {row.user_amount}"}
                                 td {{format_time(&row.created_at)}}
-                                td {button {class:"btn btn-secondary",r#type:"button",onclick:move |_|on_detail.call(selected.clone()),{i18n.t("tenant_finance.details")}}}
+                                td {button {class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|on_detail.call(selected.clone()),{i18n.t("tenant_finance.details")}}}
                             }}}
                         }
                     }
@@ -286,7 +286,7 @@ fn PaymentTable(
                                 td {"{row.currency} {row.amount}"}
                                 td {{payment_status_label(row.status.as_str(), &i18n)}}
                                 td {{format_time(&row.created_at)}}
-                                td {button {class:"btn btn-secondary",r#type:"button",onclick:move |_|on_detail.call(selected.clone()),{i18n.t("tenant_finance.details")}}}
+                                td {button {class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|on_detail.call(selected.clone()),{i18n.t("tenant_finance.details")}}}
                             }}}
                         }
                     }

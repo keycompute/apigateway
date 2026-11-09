@@ -68,6 +68,7 @@ pub(super) fn CommandDialog(
     let mut busy = use_signal(|| false);
     let mut error = use_signal(String::new);
     let configure = pending.action == Action::Configure;
+    let dangerous = pending.action.is_dangerous();
     let title = i18n.t(pending.action.label());
     let resource = pending.row.id();
     let owner = pending.row.owner();
@@ -124,7 +125,7 @@ pub(super) fn CommandDialog(
             }
             div {class:"modal-footer",
                 button {class:"btn btn-secondary",r#type:"button",disabled:busy(),onclick:move |_|on_close.call(()),{i18n.t("form.cancel")}}
-                button {class:"btn btn-primary",r#type:"button",disabled:busy()||!allowed,onclick:confirm,{i18n.t("tenant.confirm")}}
+                button {class:if dangerous{"btn btn-danger"}else{"btn btn-primary"},r#type:"button",disabled:busy()||!allowed,onclick:confirm,{title}}
             }
         }
     }}

@@ -171,9 +171,9 @@ fn PassthroughRow(
         td { if row.pool_enabled { {i.t("common.yes")} } else { {i.t("common.no")} } }
         td { {i.t(runtime_health_key(row.health_status.as_deref()))} }
         td { div { class: "table-actions",
-            button { class: "btn btn-ghost btn-sm", r#type: "button", disabled: pending(), onclick: move |_| onedit.call(row.clone()), {i.t("form.edit")} }
-            button { class: "btn btn-ghost btn-sm", r#type: "button", disabled: pending(), onclick: move |_| confirm_delete.set(true), {i.t("form.delete")} }
-            button {class:"btn btn-ghost btn-sm",r#type:"button",disabled:pending(),onclick:move|_|confirm_probe.set(true),{i.t("passthrough.diagnostic")}}
+            button { class: "btn btn-secondary btn-sm", r#type: "button", disabled: pending(), onclick: move |_| onedit.call(row.clone()), {i.t("form.edit")} }
+            button { class: "btn btn-danger btn-sm", r#type: "button", disabled: pending(), onclick: move |_| confirm_delete.set(true), {i.t("form.delete")} }
+            button {class:"btn btn-secondary btn-sm",r#type:"button",disabled:pending(),onclick:move|_|confirm_probe.set(true),{i.t("passthrough.diagnostic")}}
             if confirm_probe() {div{class:"kc-action-confirm",role:"alert",
               p{{i.t("passthrough.probe_warning")}}
               button { class: "btn btn-secondary btn-sm", r#type: "button", disabled: pending(), onclick: move |_| {
@@ -195,13 +195,13 @@ fn PassthroughRow(
                     }
                 });
             }, {i.t("passthrough.confirm_probe")} }
-              button{class:"btn btn-ghost btn-sm",r#type:"button",onclick:move|_|confirm_probe.set(false),{i.t("form.cancel")}}
+              button{class:"btn btn-secondary btn-sm",r#type:"button",onclick:move|_|confirm_probe.set(false),{i.t("form.cancel")}}
             }}
             if confirm_delete() {
                 div { class: "kc-action-confirm", role: "alert",
                     p { {i.t("passthrough.delete_warning")} }
                     button { class: "btn btn-danger btn-sm", r#type: "button", disabled: pending(), onclick: delete, {i.t("passthrough.confirm_delete")} }
-                    button { class: "btn btn-ghost btn-sm", r#type: "button", disabled: pending(), onclick: move |_| confirm_delete.set(false), {i.t("form.cancel")} }
+                    button { class: "btn btn-secondary btn-sm", r#type: "button", disabled: pending(), onclick: move |_| confirm_delete.set(false), {i.t("form.cancel")} }
                 }
             }
             if !diagnostic().is_empty() { small { role: "status", "{diagnostic}" } }
@@ -401,7 +401,7 @@ fn PassthroughBindingEditor(
             div { class: "modal", role: "dialog", aria_modal: "true", aria_label:i.t("passthrough.form_title"), onclick:move|e|e.stop_propagation(),
                 div {class:"modal-header",
                     h2 {class:"modal-title", {if existing.is_some(){i.t("passthrough.edit_title")}else{i.t("passthrough.form_title")}}}
-                    button {class:"btn btn-ghost btn-sm",r#type:"button",autofocus:true,aria_label:i.t("common.close"),disabled:pending(),onclick:move|_|onclose.call(()),"✕"}
+                    button {class:"modal-close btn btn-ghost btn-sm",r#type:"button",autofocus:true,aria_label:i.t("common.close"),disabled:pending(),onclick:move|_|onclose.call(()),"✕"}
                 }
                 div {class:"modal-body",
                     if !error().is_empty(){div{class:"alert alert-error",role:"alert","{error}"}}
@@ -470,7 +470,7 @@ fn PassthroughBindingEditor(
                     if is_global()||pool_enabled(){div{class:"alert alert-warning",role:"alert",{i.t("passthrough.broadening_warning")}}}
                 }
                 div{class:"modal-footer",
-                    Button{variant:ButtonVariant::Ghost,disabled:pending(),onclick:move|_|onclose.call(()),{i.t("form.cancel")}}
+                    Button{variant:ButtonVariant::Secondary,disabled:pending(),onclick:move|_|onclose.call(()),{i.t("form.cancel")}}
                     Button{variant:ButtonVariant::Primary,disabled:pending()||account_id().is_empty()||tenant_id().is_empty(),loading:pending(),onclick:submit,{i.t("form.save")}}
                 }
             }

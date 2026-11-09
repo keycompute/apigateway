@@ -271,7 +271,7 @@ pub fn Tenants() -> Element {
                                                         }
                                                     }
                                                     Button {
-                                                        variant: if t.is_active { ButtonVariant::Secondary } else { ButtonVariant::Primary },
+                                                        variant: if t.is_active { ButtonVariant::Danger } else { ButtonVariant::Secondary },
                                                         size: ButtonSize::Small,
                                                         disabled: pending_tenant().as_deref() == Some(t.id.as_str()),
                                                         onclick: {
@@ -370,6 +370,7 @@ pub fn Tenants() -> Element {
                     .map(|tenant| i18n.t(if tenant.is_active { "tenants.disable" } else { "tenants.enable" }).to_string())
                     .unwrap_or_default(),
                 cancel_text: i18n.t("form.cancel").to_string(),
+                close_label: i18n.t("common.close").to_string(),
                 danger: status_candidate().as_ref().is_some_and(|tenant| tenant.is_active),
                 busy: pending_tenant().is_some(),
                 oncancel: move |_| {
@@ -429,6 +430,7 @@ pub fn Tenants() -> Element {
                     .unwrap_or_default(),
                 confirm_text: i18n.t("form.delete").to_string(),
                 cancel_text: i18n.t("form.cancel").to_string(),
+                close_label: i18n.t("common.close").to_string(),
                 danger: true,
                 busy: pending_tenant().is_some(),
                 oncancel: move |_| {
@@ -603,7 +605,7 @@ fn TenantCreateModal(
                 }
                 div { class: "modal-footer",
                     Button {
-                        variant: ButtonVariant::Ghost,
+                        variant: ButtonVariant::Secondary,
                         disabled: saving(),
                         onclick: move |_| if !saving() { on_close.call(()) },
                         {i18n.t("form.cancel")}

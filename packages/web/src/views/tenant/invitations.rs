@@ -249,7 +249,7 @@ fn TenantInvitationsPage() -> Element {
                 Pager {page:page(),total_pages:value.total_pages,total:value.total,on_page:move |p|page.set(p)}
             }
         }
-        if let Some(invitation)=pending(){CommandDialog {title:i18n.t("tenant.revoke").to_string(),target:invitation.email,busy:busy(),on_cancel:move |_|pending.set(None),on_confirm:revoke}}
+        if let Some(invitation)=pending(){CommandDialog {title:i18n.t("tenant.revoke").to_string(),target:invitation.email,busy:busy(),dangerous:true,on_cancel:move |_|pending.set(None),on_confirm:revoke}}
     }}
 }
 

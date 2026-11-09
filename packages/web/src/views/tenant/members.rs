@@ -212,16 +212,16 @@ fn TenantMembersPage() -> Element {
                                         td {{role_label(i18n, member.tenant_role)}}
                                         td {{status_label(i18n, member.membership_status.as_str())}}
                                         td {{status_label(i18n, member.user_status.as_str())}}
-                                        td {
+                                        td { div { class: "table-actions",
                                             if manageable {
-                                                button {class:"btn btn-secondary btn-sm",r#type:"button",disabled:busy(),onclick:move |_|pending.set(Some(Pending{member:suspend_member.clone(),action:Action::Suspend})),
+                                                button {class:if member.membership_status == MembershipStatus::Active {"btn btn-danger btn-sm"} else {"btn btn-secondary btn-sm"},r#type:"button",disabled:busy(),onclick:move |_|pending.set(Some(Pending{member:suspend_member.clone(),action:Action::Suspend})),
                                                     {i18n.t(if member.membership_status == MembershipStatus::Active {"tenant.suspend_member"} else {"tenant.resume_member"})}
                                                 }
                                                 button {class:"btn btn-danger btn-sm",r#type:"button",disabled:busy(),onclick:move |_|pending.set(Some(Pending{member:remove_member.clone(),action:Action::Remove})),{i18n.t("tenant.remove")}}
                                             }
                                             if member.tenant_role == TenantRole::Admin {span {class:"text-secondary",{i18n.t("tenant.peer_admin_protected")}}}
                                             else if removed {span {class:"text-secondary",{i18n.t("tenant.reinvite_required")}}}
-                                        }
+                                        }}
                                     }}
                                 }
                             }
@@ -232,7 +232,7 @@ fn TenantMembersPage() -> Element {
                 Pager {page:page(),total_pages:value.page.total_pages,total:value.page.total,on_page:move |p|page.set(p)}
             },
         }
-        if let Some(command)=pending(){CommandDialog {title:i18n.t(match command.action {Action::Remove=>"tenant.remove",Action::Suspend if command.member.membership_status==MembershipStatus::Active=>"tenant.suspend_member",Action::Suspend=>"tenant.resume_member"}).to_string(),target:command.member.email.clone(),busy:busy(),on_cancel:move |_|pending.set(None),on_confirm:confirm}}
+        if let Some(command)=pending(){CommandDialog {title:i18n.t(match command.action {Action::Remove=>"tenant.remove",Action::Suspend if command.member.membership_status==MembershipStatus::Active=>"tenant.suspend_member",Action::Suspend=>"tenant.resume_member"}).to_string(),target:command.member.email.clone(),busy:busy(),dangerous:command.action==Action::Remove||(command.action==Action::Suspend&&command.member.membership_status==MembershipStatus::Active),on_cancel:move |_|pending.set(None),on_confirm:confirm}}
     }}
 }
 

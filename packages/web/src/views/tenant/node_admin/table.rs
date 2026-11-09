@@ -176,7 +176,7 @@ pub(super) fn ResourceTable(scope: NodeAdminScope, kind: Kind) -> Element {
                             if !row.actions().is_empty() {details {class:"row-action-menu",
                                 summary {class:"btn btn-ghost btn-sm",aria_label:i18n.t("common.more"),title:i18n.t("common.more"),"⋯"}
                                 div {class:"btn-group row-action-menu-popover", onclick: move |_| crate::utils::close_row_action_menus(),
-                                    for action in row.actions(){button {class:"btn btn-ghost btn-sm",r#type:"button",onclick:{let row=row.clone();move |_|{message.set(String::new());pending.set(Some(Pending{row:row.clone(),action}));}},{i18n.t(action.label())}}}
+                                    for action in row.actions(){button {class:if action.is_dangerous(){"btn btn-danger btn-sm"}else{"btn btn-secondary btn-sm"},r#type:"button",onclick:{let row=row.clone();move |_|{message.set(String::new());pending.set(Some(Pending{row:row.clone(),action}));}},{i18n.t(action.label())}}}
                                 }
                             }}
                         }}

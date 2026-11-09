@@ -137,10 +137,10 @@ fn ResourceWorkspace(scope: WorkspaceScope) -> Element {
                             details { class: "row-action-menu",
                                 summary { class: "btn btn-ghost btn-sm", aria_label: i18n.t("common.more"), title: i18n.t("common.more"), "⋯" }
                                 div { class: "btn-group row-action-menu-popover", onclick: move |_| crate::utils::close_row_action_menus(),
-                                    button{class:"btn btn-ghost btn-sm",r#type:"button",onclick:move |_|inspect(Inspection{row:detail.clone(),read:ReadKind::Detail}),{i18n.t("tenant_responses.inspect")}}
-                                    button{class:"btn btn-ghost btn-sm",r#type:"button",onclick:move |_|inspect(Inspection{row:items.clone(),read:ReadKind::Items}),{i18n.t("tenant_responses.items")}}
-                                    if row.can_cancel(){button{class:"btn btn-ghost btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Cancel(cancel.clone())),{i18n.t("tenant_responses.cancel")}}}
-                                    if row.is_conversation(){button{class:"btn btn-ghost btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Metadata(meta.clone())),{i18n.t("tenant_responses.metadata")}}button{class:"btn btn-ghost btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Append(append.clone())),{i18n.t("tenant_responses.append")}}}
+                                    button{class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|inspect(Inspection{row:detail.clone(),read:ReadKind::Detail}),{i18n.t("tenant_responses.inspect")}}
+                                    button{class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|inspect(Inspection{row:items.clone(),read:ReadKind::Items}),{i18n.t("tenant_responses.items")}}
+                                    if row.can_cancel(){button{class:"btn btn-danger btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Cancel(cancel.clone())),{i18n.t("tenant_responses.cancel")}}}
+                                    if row.is_conversation(){button{class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Metadata(meta.clone())),{i18n.t("tenant_responses.metadata")}}button{class:"btn btn-secondary btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Append(append.clone())),{i18n.t("tenant_responses.append")}}}
                                     button{class:"btn btn-danger btn-sm",r#type:"button",onclick:move |_|mutate(Mutation::Delete(delete.clone())),{i18n.t("tenant_responses.delete")}}
                                 }
                             }

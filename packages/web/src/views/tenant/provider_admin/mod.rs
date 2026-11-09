@@ -198,6 +198,7 @@ fn Accounts(scope: WorkspaceScope) -> Element {
             message: delete_candidate().map(|row| i.t_with_args("tenant_providers.delete_account_confirm", &[("name", row.name.as_str())])).unwrap_or_default(),
             confirm_text: i.t("form.delete").to_string(),
             cancel_text: i.t("form.cancel").to_string(),
+            close_label: i.t("common.close").to_string(),
             danger: true,
             busy: deleting(),
             oncancel: move |_| delete_candidate.set(None),
@@ -312,9 +313,9 @@ fn AccountRow(
                 details { class:"row-action-menu",
                     summary { class:"btn btn-ghost btn-sm", aria_label:i.t("common.more"), title:i.t("common.more"), "⋯" }
                     div { class:"btn-group row-action-menu-popover", onclick: move |_| crate::utils::close_row_action_menus(),
-                        button { class:"btn btn-ghost btn-sm", r#type:"button", disabled:busy(), onclick:move |_|onedit.call(edit_row.clone()), {i.t("form.edit")} }
-                        button { class:"btn btn-ghost btn-sm", r#type:"button", disabled:busy(), onclick:move |_|action(AccountAction::Test), {i.t("tenant_providers.test")} }
-                        button { class:"btn btn-ghost btn-sm", r#type:"button", disabled:busy(), onclick:move |_|action(AccountAction::Refresh), {i.t("common.refresh")} }
+                        button { class:"btn btn-secondary btn-sm", r#type:"button", disabled:busy(), onclick:move |_|onedit.call(edit_row.clone()), {i.t("form.edit")} }
+                        button { class:"btn btn-secondary btn-sm", r#type:"button", disabled:busy(), onclick:move |_|action(AccountAction::Test), {i.t("tenant_providers.test")} }
+                        button { class:"btn btn-secondary btn-sm", r#type:"button", disabled:busy(), onclick:move |_|action(AccountAction::Refresh), {i.t("common.refresh")} }
                         button { class:"btn btn-danger btn-sm", r#type:"button", disabled:busy()||bound, onclick:move |_|ondelete.call(delete_row.clone()), {i.t("form.delete")} }
                     }
                 }
@@ -541,6 +542,7 @@ fn Bindings(scope: WorkspaceScope) -> Element {
                     .unwrap_or_default(),
                 confirm_text: i.t("form.delete").to_string(),
                 cancel_text: i.t("form.cancel").to_string(),
+                close_label: i.t("common.close").to_string(),
                 danger: true,
                 busy: deleting(),
                 oncancel: move |_| delete_candidate.set(None),
@@ -608,8 +610,8 @@ fn BindingRow(
                 details { class:"row-action-menu",
                     summary { class:"btn btn-ghost btn-sm", aria_label:i.t("common.more"), title:i.t("common.more"), "⋯" }
                     div { class:"btn-group row-action-menu-popover", onclick: move |_| crate::utils::close_row_action_menus(),
-                        button { class:"btn btn-ghost btn-sm", r#type:"button", disabled:busy(), onclick:move |_|onedit.call(edit_row.clone()), {i.t("form.edit")} }
-                        button { class:"btn btn-ghost btn-sm", r#type:"button", disabled:busy(), onclick:probe, {i.t("tenant_providers.test")} }
+                        button { class:"btn btn-secondary btn-sm", r#type:"button", disabled:busy(), onclick:move |_|onedit.call(edit_row.clone()), {i.t("form.edit")} }
+                        button { class:"btn btn-secondary btn-sm", r#type:"button", disabled:busy(), onclick:probe, {i.t("tenant_providers.test")} }
                         button { class:"btn btn-danger btn-sm", r#type:"button", disabled:busy(), onclick:move |_|ondelete.call(delete_row.clone()), {i.t("form.delete")} }
                     }
                 }

@@ -30,6 +30,7 @@ pub(super) fn Editor(
     let creating = matches!(op, Operation::Create);
     let editing = creating || matches!(op, Operation::Edit(_));
     let label = op.label();
+    let dangerous = matches!(op, Operation::Delete(_));
     let submit = move |_| {
         if busy() {
             return;
@@ -112,7 +113,7 @@ pub(super) fn Editor(
             }
             div {class:"modal-footer",
                 button {class:"btn btn-secondary",r#type:"button",disabled:busy(),onclick:move |_|on_close.call(()),{i18n.t("form.cancel")}}
-                button {class:"btn btn-primary",r#type:"button",disabled:busy(),onclick:submit,{i18n.t("tenant.confirm")}}
+                button {class:if dangerous{"btn btn-danger"}else{"btn btn-primary"},r#type:"button",disabled:busy(),onclick:submit,{i18n.t(label)}}
             }
         }
     }}

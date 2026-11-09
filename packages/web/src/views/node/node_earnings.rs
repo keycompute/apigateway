@@ -510,7 +510,7 @@ fn WithdrawModal(
         },
         footer: rsx! {
             Button {
-                variant: ButtonVariant::Ghost,
+                variant: ButtonVariant::Secondary,
                 size: ButtonSize::Medium,
                 disabled: withdraw_loading(),
                 onclick: move |_| {

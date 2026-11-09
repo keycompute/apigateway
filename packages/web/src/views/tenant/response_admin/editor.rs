@@ -31,6 +31,10 @@ pub(super) fn MutationEditor(
     let mut error = use_signal(String::new);
     let mut busy = use_signal(|| false);
     let label = op.label();
+    let dangerous = matches!(
+        op,
+        Mutation::Delete(_) | Mutation::RemoveItem(_, _) | Mutation::Cancel(_)
+    );
     let editing = matches!(op, Mutation::Metadata(_) | Mutation::Append(_));
     let id = op.row().id().to_owned();
     let owner = op.row().owner();
@@ -246,7 +250,7 @@ pub(super) fn MutationEditor(
         if editing{label{class:"form-label",r#for:"resource-content-json",{i18n.t("tenant_responses.json")}}textarea{id:"resource-content-json",class:"input-field",rows:"10",value:"{text}",maxlength:"2097152",disabled:busy(),oninput:move|e|text.set(e.value())}p{class:"text-secondary",{i18n.t(if label=="tenant_responses.metadata"{"tenant_responses.metadata_hint"}else{"tenant_responses.items_hint"})}}}
         p{class:"alert alert-info",role:"status",{i18n.t("tenant_responses.owner_preserved")}}
         p{class:"text-secondary",{i18n.t("tenant.command_hint")}}
-        div{class:"modal-footer",button{class:"btn btn-secondary",r#type:"button",onmounted:move|e|async move{let _=e.set_focus(true).await;},disabled:busy(),onclick:move |_|on_close.call(()),{i18n.t("form.cancel")}}button{class:"btn btn-primary",r#type:"button",disabled:busy()||(revision.is_none()&&!native_op),onclick:submit,{i18n.t("tenant.confirm")}}}
+        div{class:"modal-footer",button{class:"btn btn-secondary",r#type:"button",onmounted:move|e|async move{let _=e.set_focus(true).await;},disabled:busy(),onclick:move |_|on_close.call(()),{i18n.t("form.cancel")}}button{class:if dangerous{"btn btn-danger"}else{"btn btn-primary"},r#type:"button",disabled:busy()||(revision.is_none()&&!native_op),onclick:submit,{i18n.t(label)}}}
         }
     }}}
 }

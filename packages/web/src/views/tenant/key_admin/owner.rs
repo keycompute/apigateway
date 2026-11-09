@@ -140,7 +140,7 @@ fn OwnerWorkspace(scope: WorkspaceScope) -> Element {
             }
             div{class:"modal-footer",
                 button{class:"btn btn-secondary",r#type:"button",onmounted:move|e|async move{let _=e.set_focus(true).await;},disabled:busy(),onclick:move |_|choice.set(None),{i18n.t("form.cancel")}}
-                button{class:"btn btn-primary",r#type:"button",disabled:busy(),onclick:confirm,{i18n.t("tenant.confirm")}}
+                button{class:if selected.claim{"btn btn-primary"}else{"btn btn-danger"},r#type:"button",disabled:busy(),onclick:confirm,{i18n.t(if selected.claim{"tenant_keys.claim"}else{"tenant_keys.decline"})}}
             }
         }}}
     }}
@@ -240,9 +240,9 @@ fn PendingRow(intent: IssuanceIntent, blocked: bool, on_choice: EventHandler<Cho
         }}
         td {{format_time(&intent.expires_at)}}
         td {{intent.requested_expires_at.as_deref().map(format_time).unwrap_or_else(||i18n.t("tenant_keys.never").into())}}
-        td {div {class:"action-buttons",style:"display:flex;flex-wrap:wrap;gap:8px",
+        td {div {class:"table-actions",
             button {class:"btn btn-primary btn-sm",r#type:"button",disabled:blocked,onclick:move |_|on_choice.call(Choice{intent:claim.clone(),claim:true}),{i18n.t("tenant_keys.claim")}}
-            button {class:"btn btn-secondary btn-sm",r#type:"button",disabled:blocked,onclick:move |_|on_choice.call(Choice{intent:decline.clone(),claim:false}),{i18n.t("tenant_keys.decline")}}
+            button {class:"btn btn-danger btn-sm",r#type:"button",disabled:blocked,onclick:move |_|on_choice.call(Choice{intent:decline.clone(),claim:false}),{i18n.t("tenant_keys.decline")}}
         }}
     }}
 }

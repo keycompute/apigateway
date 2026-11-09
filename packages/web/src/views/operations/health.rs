@@ -199,7 +199,7 @@ pub(super) fn HealthPanel(scope: OperationsScope) -> Element {
                                                 td { "{row.queued_tasks} / {row.leased_tasks}" }
                                                 td {
                                                     button {
-                                                        class: "btn btn-ghost btn-sm",
+                                                        class: "btn btn-secondary btn-sm",
                                                         r#type: "button",
                                                         onclick: {
                                                             let id = row.tenant_id;

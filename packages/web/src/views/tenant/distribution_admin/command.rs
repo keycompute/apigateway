@@ -34,6 +34,7 @@ pub(super) fn Editor(
     let deleting = matches!(op, Operation::Delete(_));
     let policy_id = op.row().map(|row| row.id.to_string());
     let label = op.label();
+    let dangerous = deleting;
     let submit_op = op.clone();
     let members = use_resource(move || async move {
         if creating {
@@ -151,6 +152,6 @@ pub(super) fn Editor(
      label{class:"form-label",r#for:"distribution-reason",{i.t("tenant_distribution.reason")}}textarea{id:"distribution-reason",class:"input-field",maxlength:"500",value:"{draft().reason}",disabled:busy(),oninput:move|e|draft.write().reason=e.value()}
      p{class:"command-note",{i.t("tenant_distribution.effect_hint")}}
      }
-     div{class:"modal-footer",button{class:"btn btn-secondary",r#type:"button",onmounted:move|e|async move{let _=e.set_focus(true).await;},disabled:busy(),onclick:move |_|on_close.call(()),{i.t("form.cancel")}}button{class:"btn btn-primary",r#type:"button",disabled:busy(),onclick:submit,{i.t("tenant.confirm")}}}
+     div{class:"modal-footer",button{class:"btn btn-secondary",r#type:"button",onmounted:move|e|async move{let _=e.set_focus(true).await;},disabled:busy(),onclick:move |_|on_close.call(()),{i.t("form.cancel")}}button{class:if dangerous{"btn btn-danger"}else{"btn btn-primary"},r#type:"button",disabled:busy(),onclick:submit,{i.t(label)}}}
     }}}
 }

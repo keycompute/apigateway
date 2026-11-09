@@ -396,6 +396,7 @@ fn PricingRecords(
                                                                     button {
                                                                         class: "btn btn-sm btn-secondary",
                                                                         r#type: "button",
+                                                                        disabled: mutating(),
                                                                         onclick: move |_| {
                                                                             if mutating() || !identity.is_current(auth_store,user_store){return;}
                                                                             mutating.set(true);
@@ -548,11 +549,10 @@ fn PricingRecords(
                 cancel_text: i18n.t("form.cancel").to_string(),
                 close_label: i18n.t("common.close").to_string(),
                 danger: true,
+                busy: mutating(),
                 onconfirm: move |_| {
                     if mutating() || !identity.is_current(auth_store,user_store){return;}
                     let candidate = delete_candidate();
-                    delete_candidate.set(None);
-                    delete_modal_open.set(false);
                     if let Some((id, _)) = candidate {
                         mutating.set(true);
                         let token = auth_store.token().unwrap_or_default();
@@ -562,6 +562,8 @@ fn PricingRecords(
                             mutating.set(false);
                             match result {
                                 Ok(_) => {
+                                    delete_candidate.set(None);
+                                    delete_modal_open.set(false);
                                     op_ok.set(i18n.t("pricing.deleted").to_string());
                                     op_err.set(String::new());
                                     query.write().reset_page();
@@ -572,6 +574,8 @@ fn PricingRecords(
                                     });
                                 }
                                 Err(e) => {
+                                    delete_candidate.set(None);
+                                    delete_modal_open.set(false);
                                     op_err.set(format!("{}：{}", i18n.t("pricing.delete_failed"), crate::services::api_client::user_error_message(i18n, &e)));
                                 }
                             }
@@ -579,8 +583,10 @@ fn PricingRecords(
                     }
                 },
                 oncancel: move |_| {
-                    delete_candidate.set(None);
-                    delete_modal_open.set(false);
+                    if !mutating() {
+                        delete_candidate.set(None);
+                        delete_modal_open.set(false);
+                    }
                 },
             }
         }
@@ -682,7 +688,7 @@ fn CreatePricingModal(
                 div { class: "modal-header",
                     h2 { class: "modal-title", {i18n.t("pricing.create_title")} }
                     button {
-                        class: "btn btn-ghost btn-sm",
+                        class: "modal-close btn btn-ghost btn-sm",
                         r#type: "button",
                         autofocus: true,
                         aria_label: i18n.t("common.close"),
@@ -761,7 +767,7 @@ fn CreatePricingModal(
                 }
                 div { class: "modal-footer",
                     button {
-                        class: "btn btn-ghost",
+                        class: "btn btn-secondary",
                         r#type: "button",
                         disabled: saving(),
                         onclick: move |_| if !saving() { on_close.call(()) },
@@ -871,7 +877,7 @@ fn EditPricingModal(
                 div { class: "modal-header",
                     h2 { class: "modal-title", {i18n.t("pricing.edit_title")} }
                     button {
-                        class: "btn btn-ghost btn-sm",
+                        class: "modal-close btn btn-ghost btn-sm",
                         r#type: "button",
                         autofocus: true,
                         aria_label: i18n.t("common.close"),
@@ -938,7 +944,7 @@ fn EditPricingModal(
                 }
                 div { class: "modal-footer",
                     button {
-                        class: "btn btn-ghost",
+                        class: "btn btn-secondary",
                         r#type: "button",
                         disabled: saving(),
                         onclick: move |_| if !saving() { on_close.call(()) },

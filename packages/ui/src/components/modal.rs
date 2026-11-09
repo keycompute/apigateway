@@ -175,7 +175,7 @@ pub fn ConfirmModal(
 
                 div { class: "modal-footer",
                     button {
-                        class: "btn btn-ghost",
+                        class: "btn btn-secondary",
                         r#type: "button",
                         disabled: busy,
                         onclick: move |_| if !busy { oncancel.call(()) },

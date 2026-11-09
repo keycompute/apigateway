@@ -515,6 +515,7 @@ pub fn CommandDialog(
     title: String,
     target: String,
     busy: bool,
+    #[props(default = false)] dangerous: bool,
     on_cancel: EventHandler<()>,
     on_confirm: EventHandler<()>,
 ) -> Element {
@@ -539,8 +540,8 @@ pub fn CommandDialog(
             }
             div {class:"modal-body",p {"{target}"} p {class:"text-secondary",{i18n.t("tenant.command_hint")}}}
             div {class:"modal-footer",
-                button {class:"btn btn-ghost",r#type:"button",disabled:busy,onclick:move |_|on_cancel.call(()),{i18n.t("form.cancel")}}
-                button {class:"btn btn-primary",r#type:"button",disabled:busy,onclick:move |_|on_confirm.call(()),{i18n.t("tenant.confirm")}}
+                button {class:"btn btn-secondary",r#type:"button",disabled:busy,onclick:move |_|on_cancel.call(()),{i18n.t("form.cancel")}}
+                button {class:if dangerous{"btn btn-danger"}else{"btn btn-primary"},r#type:"button",disabled:busy,onclick:move |_|on_confirm.call(()),"{title}"}
             }
         }
     }}
