@@ -29,6 +29,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f202df86484c868dbad7eaa557ef785d5c66295e41b460ef922eca0723b842c"
 
 [[package]]
+name = "apigateway-types"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "regex",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -351,10 +367,10 @@ dependencies = [
 name = "client-api"
 version = "0.1.0"
 dependencies = [
+ "apigateway-types",
  "futures",
  "gloo-timers",
  "httpdate",
- "apigateway-types",
  "reqwest",
  "serde",
  "serde_json",
@@ -1834,22 +1850,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b750dcadc39a09dbadd74e118f6dd6598df77fa01df0cfcdc52c28dece74528a"
 dependencies = [
  "bitflags",
-]
-
-[[package]]
-name = "apigateway-types"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "regex",
- "rust_decimal",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "tokio",
- "tokio-util",
- "uuid",
 ]
 
 [[package]]
