@@ -1,4 +1,4 @@
-#![allow(clippy::clone_on_copy)]
+#![allow(clippy::clone_on_copy, unreachable_code)]
 
 use dioxus::prelude::*;
 
@@ -20,7 +20,7 @@ const MAIN_CSS: Asset = asset!(
     AssetOptions::css().with_static_head(true)
 );
 
-// 字体文件 — 通过 asset!() 宏注册，获取带哈希指纹的实际 URL
+//{_S�� �� asset!(){�����&�o�ߞE URL
 const FONT_INTER_LATIN: Asset = asset!("/assets/fonts/inter-latin.woff2");
 const FONT_INTER_LATIN_EXT: Asset = asset!("/assets/fonts/inter-latin-ext.woff2");
 const FONT_SPACE_GROTESK_LATIN: Asset = asset!("/assets/fonts/space-grotesk-latin.woff2");
@@ -38,16 +38,16 @@ fn Root() -> Element {
 
     rsx! {
         document::Link { rel: "icon", href: FAVICON }
-        // 字体 @font-face 规则：使用 asset!() 宏返回的带哈希指纹的实际路径
-        // 避免 CSS url() 硬编码路径与 Dioxus 构建产物的哈希文件名不匹配导致 404
+        //{_S @font-face ��( asset!() ����v�o�ߞE��
+        //�M CSS url() ~�� Dioxusg���i����_�M�� 404
         document::Style { {font_face_css()} }
-        // ECharts 用于图表渲染（本地加载）
+        // ECharts n��nw�o0��	
         document::Script { src: ECHARTS_JS, r#type: "text/javascript" }
         App {}
     }
 }
 
-/// 生成 @font-face CSS 规则，使用带哈希指纹的实际字体文件路径
+///u @font-face CSS���O~v�o�ߞE_w����
 fn font_face_css() -> String {
     format!(
         r#"/* Inter */
