@@ -175,7 +175,10 @@ async fn test_generate_invite_link_success() {
 
     assert!(result.is_ok());
     let resp = result.unwrap();
-    assert_eq!(resp.invite_link, "https://apigateway.keycompute.com/invite/xyz789");
+    assert_eq!(
+        resp.invite_link,
+        "https://apigateway.keycompute.com/invite/xyz789"
+    );
 }
 
 // ==================== Admin 端接口测试 ====================

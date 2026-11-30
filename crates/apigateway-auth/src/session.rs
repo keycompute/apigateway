@@ -1,10 +1,10 @@
 //! Console session data and explicit, verified tenant selection.
 use crate::{AuthContext, AuthService, Permission, permissions_for};
-use chrono::{DateTime, Utc};
 use apigateway_db::User;
 use apigateway_types::{
-    CredentialKind, ApiGatewayError, PlatformRole, Result, TenantRole, UserStatus,
+    ApiGatewayError, CredentialKind, PlatformRole, Result, TenantRole, UserStatus,
 };
+use chrono::{DateTime, Utc};
 use sea_orm::{DbBackend, FromQueryResult, Statement};
 use serde::Serialize;
 use uuid::Uuid;

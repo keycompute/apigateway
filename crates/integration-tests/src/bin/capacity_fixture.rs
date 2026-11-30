@@ -1,10 +1,10 @@
 //! Disposable lab fixture only; never receives production endpoints or keys.
 use anyhow::{Context, ensure};
-use integration_tests::db::{create_test_tenant, create_test_user};
 use apigateway_billing::balance::BalanceService;
 use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, CreateUserRequest, DbRouter, User,
 };
+use integration_tests::db::{create_test_tenant, create_test_user};
 use sea_orm::{ConnectionTrait, Database, DbBackend, Statement};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

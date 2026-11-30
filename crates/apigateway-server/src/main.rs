@@ -8,7 +8,6 @@
 //! 5. 初始化平台 root 身份（如果配置）
 //! 6. 启动 HTTP 服务器
 
-use futures::{StreamExt, stream};
 use apigateway_auth::PasswordHasher;
 use apigateway_config::{AppConfig, DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD};
 use apigateway_db::{
@@ -17,6 +16,7 @@ use apigateway_db::{
 };
 use apigateway_observability::{init_dev_observability, init_observability};
 use apigateway_server::{AppState, AppStateConfig, init_global_crypto, run_with_shutdown};
+use futures::{StreamExt, stream};
 use sea_orm::{
     ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait,
     sqlx::{Connection as SqlxConnection, PgConnection},

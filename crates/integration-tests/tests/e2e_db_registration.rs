@@ -1,16 +1,16 @@
 //! 注册流程测试
 
+use apigateway_auth::password::{
+    PasswordHasher, RegistrationService, RequestRegistrationCodeRequest,
+};
+use apigateway_db::{DbRouter, PendingRegistration, UpsertPendingRegistrationRequest};
+use apigateway_types::ApiGatewayError;
 use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pending_registration, create_test_pool, create_test_tenant,
     create_test_user, delete_user_by_email,
 };
-use apigateway_auth::password::{
-    PasswordHasher, RegistrationService, RequestRegistrationCodeRequest,
-};
-use apigateway_db::{DbRouter, PendingRegistration, UpsertPendingRegistrationRequest};
-use apigateway_types::ApiGatewayError;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::sync::Arc;
 use std::time::Duration;

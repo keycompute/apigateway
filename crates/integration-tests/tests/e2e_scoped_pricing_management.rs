@@ -4,15 +4,15 @@
 //! authorization contexts. The HTTP handler tests cover the legacy response
 //! envelope; this file protects scope, lock, audit and transaction behavior.
 
-use integration_tests::{
-    common::generate_test_id,
-    db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
-};
 use apigateway_db::models::pricing_model::{
     BillingDimension, PlatformPricingScope, PricingScopeType, PricingTarget, TenantPricingScope,
 };
 use apigateway_db::{AuditContext, CreatePricingRequest, PricingModel, UpdatePricingRequest, User};
 use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
+use integration_tests::{
+    common::generate_test_id,
+    db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
+};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use std::time::Duration;
 use uuid::Uuid;
@@ -1043,14 +1043,14 @@ async fn optimistic_conflict_and_outer_rollback_leave_pricing_unchanged() {
 
 #[tokio::test]
 async fn platform_price_reads_use_real_global_authority_without_tenant_role_inheritance() {
+    use apigateway_server::{
+        AppState, extractors::RequestId, handlers::admin_pricing::list_pricing,
+    };
     use axum::{
         Extension, Router,
         body::Body,
         http::{Request, StatusCode},
         routing::get,
-    };
-    use apigateway_server::{
-        AppState, extractors::RequestId, handlers::admin_pricing::list_pricing,
     };
     use tower::ServiceExt;
     let mut fixture = Fixture::new().await;

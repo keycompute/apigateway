@@ -1,4 +1,14 @@
 //! Production HTTP/SQL checks for owner-only key provisioning and tenant metadata.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::{
+    key_issuance::{self, KeyIssuanceIntent},
+    tenant_control::TenantAuthzSnapshot,
+};
+use apigateway_db::{
+    AuditContext, CreateProduceAiKeyRequest, DbRouter, ProduceAiKey, Tenant, TenantMembership, User,
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, TenantScope};
 use axum::{
     body::{Body, to_bytes},
     http::{HeaderMap, Request, StatusCode},
@@ -11,16 +21,6 @@ use integration_tests::{
         create_test_user,
     },
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::models::{
-    key_issuance::{self, KeyIssuanceIntent},
-    tenant_control::TenantAuthzSnapshot,
-};
-use apigateway_db::{
-    AuditContext, CreateProduceAiKeyRequest, DbRouter, ProduceAiKey, Tenant, TenantMembership, User,
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{CredentialKind, PlatformRole, TenantScope};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };

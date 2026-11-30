@@ -1,16 +1,16 @@
 //! Wallet projections enforce current authorization without performing financial work.
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{AuditContext, DbRouter, TenantMembership, User, UserBalance};
+use apigateway_types::{
+    CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
+    UserStatus,
+};
 use integration_tests::{
     common::generate_test_id,
     db::{
         TenantActor, TenantFixture, TestDataGuard, create_test_pool, create_test_tenant,
         create_test_user,
     },
-};
-use apigateway_billing::balance::BalanceService;
-use apigateway_db::{AuditContext, DbRouter, TenantMembership, User, UserBalance};
-use apigateway_types::{
-    CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
-    UserStatus,
 };
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};

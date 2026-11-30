@@ -5,13 +5,13 @@ use crate::{
     extractors::{GlobalConsoleAuth, RequestId},
     state::AppState,
 };
+use apigateway_db::models::platform_monitoring::{MonitoringAction, MonitoringRead};
 use axum::{
     Json,
     extract::{Path, Query, State},
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use futures::{StreamExt, stream};
-use apigateway_db::models::platform_monitoring::{MonitoringAction, MonitoringRead};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;

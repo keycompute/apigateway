@@ -1,11 +1,11 @@
 //! Real PostgreSQL regressions for the presentation-only aggregate queries.
 //! Requires an explicitly supplied isolated DATABASE_URL; never discovers credentials.
+use apigateway_db::models::console_display;
 use chrono::{DateTime, Utc};
 use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::models::console_display;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use uuid::Uuid;
 fn time(s: &str) -> DateTime<Utc> {

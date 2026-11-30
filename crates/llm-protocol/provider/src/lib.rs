@@ -5,9 +5,9 @@
 //! - `ProtocolType`：系统仅支持 openai / anthropic 两种协议
 //! - 请求/流事件/HTTP 传输层类型
 
+use apigateway_types::{ApiGatewayError, Result, SensitiveString};
 use async_trait::async_trait;
 use futures::Stream;
-use apigateway_types::{ApiGatewayError, Result, SensitiveString};
 use std::pin::Pin;
 
 pub mod http;

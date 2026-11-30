@@ -1,5 +1,16 @@
 //! PassthroughBinding contracts against PostgreSQL, the real Axum router and loopback
 //! HTTP upstreams. No real provider, production credential or fixed port is used.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
+    Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UpdateAccountRequest, User,
+    UserBalance,
+    models::passthrough_binding::{
+        AccountModelHealth, AccountModelHealthProbe, CreatePassthroughBindingRequest,
+        PassthroughBinding,
+    },
+};
+use apigateway_ratelimit::RateLimitKey;
+use apigateway_server::{AppState, create_router, state::AppStateConfig};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -12,17 +23,6 @@ use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{
-    Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UpdateAccountRequest, User,
-    UserBalance,
-    models::passthrough_binding::{
-        AccountModelHealth, AccountModelHealthProbe, CreatePassthroughBindingRequest,
-        PassthroughBinding,
-    },
-};
-use apigateway_ratelimit::RateLimitKey;
-use apigateway_server::{AppState, create_router, state::AppStateConfig};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};

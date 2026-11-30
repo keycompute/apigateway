@@ -6,8 +6,8 @@
 //! - 自定义验证规则
 //! - 边界条件测试
 
-use integration_tests::common::VerificationChain;
 use apigateway_auth::password::{EmailValidator, PasswordValidator};
+use integration_tests::common::VerificationChain;
 
 /// 测试密码验证器默认配置
 #[test]

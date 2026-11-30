@@ -1,8 +1,8 @@
-use chrono::{DateTime, Utc};
 use apigateway_types::{
     AttemptStatus, AttemptTraceFinish, BillingStatus, ErrorOrigin, NodeTaskCompleteAction,
     RequestExecutionFailure, RequestStatus, StreamEndReason, TraceErrorCategory, TraceErrorInfo,
 };
+use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 pub(crate) fn node_trace_error(code: &str) -> TraceErrorInfo {

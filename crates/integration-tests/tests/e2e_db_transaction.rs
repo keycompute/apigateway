@@ -1,5 +1,6 @@
 //! 事务和完整业务链测试
 
+use apigateway_db::{CreateProduceAiKeyRequest, CreateUsageLogRequest, Tenant, UsageLog, User};
 use bigdecimal::BigDecimal;
 use chrono::Utc;
 use integration_tests::common::VerificationChain;
@@ -7,7 +8,6 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use apigateway_db::{CreateProduceAiKeyRequest, CreateUsageLogRequest, Tenant, UsageLog, User};
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 

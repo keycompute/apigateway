@@ -2,10 +2,10 @@
 //!
 //! 验证可观测性：日志、指标、追踪
 
-use integration_tests::common::VerificationChain;
 use apigateway_observability::metrics::{
     ACTIVE_REQUESTS, INPUT_TOKENS_TOTAL, MetricsCollector, REQUEST_TOTAL, TOKENS_TOTAL,
 };
+use integration_tests::common::VerificationChain;
 
 /// 测试指标采集
 #[test]

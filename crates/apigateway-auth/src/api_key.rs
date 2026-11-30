@@ -4,7 +4,7 @@
 
 use apigateway_db::{DbRouter, ProduceAiKey, Tenant, TenantMembership};
 use apigateway_types::{
-    AuthorizationSubject, CredentialKind, ApiGatewayError, PlatformRole, Result,
+    ApiGatewayError, AuthorizationSubject, CredentialKind, PlatformRole, Result,
 };
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use serde::Deserialize;

@@ -1,6 +1,8 @@
 //! One dedicated test binary configures a 128 MiB process payload budget.
 //! Real WebSocket handshake + HTTP buffering + native SSE parsing share it.
 //! No database, upstream credentials or production services are contacted.
+use apigateway_server::{AppState, AppStateConfig, extractors::AuthExtractor};
+use apigateway_types::{CredentialKind, memory::process_memory_budget};
 use axum::{
     Json, Router,
     body::Body,
@@ -11,8 +13,6 @@ use axum::{
 };
 use futures::StreamExt;
 use http_body_util::BodyExt;
-use apigateway_server::{AppState, AppStateConfig, extractors::AuthExtractor};
-use apigateway_types::{CredentialKind, memory::process_memory_budget};
 use serde_json::{Value, json};
 use std::time::Duration;
 use tower::ServiceExt;

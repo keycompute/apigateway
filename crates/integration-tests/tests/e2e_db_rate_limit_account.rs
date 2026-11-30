@@ -2,18 +2,18 @@
 //!
 //! 验证数据库中的 accounts 账号配置会被路由限流链路命中。
 
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode};
-use integration_tests::common::generate_test_id;
-use integration_tests::db::{
-    TestDataGuard, cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_auth::ProduceAiKeyValidator;
 use apigateway_db::{
     CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UpdateTenantRequest,
 };
 use apigateway_ratelimit::{RateLimitConfig, RateLimitKey};
 use apigateway_server::{create_router, state::AppState};
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
+use integration_tests::common::generate_test_id;
+use integration_tests::db::{
+    TestDataGuard, cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
+};
 use rust_decimal::Decimal;
 use serde_json::json;
 use tower::ServiceExt;

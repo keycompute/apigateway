@@ -1,4 +1,14 @@
 //! Current platform identity/lifecycle and fixed financial owners, with isolated PostgreSQL.
+use apigateway_db::{
+    AuditContext, CreateProduceAiKeyRequest, CreateTenantRequest, CreateUserRequest, DbRouter,
+    UpdateTenantRequest, User,
+    models::{
+        financial_scope::{FinancialScope, FinancialSession},
+        platform_identity::{PlatformIdentity, PlatformUserFilter, PlatformUserPatch},
+    },
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, UserStatus};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -10,16 +20,6 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{
-    AuditContext, CreateProduceAiKeyRequest, CreateTenantRequest, CreateUserRequest, DbRouter,
-    UpdateTenantRequest, User,
-    models::{
-        financial_scope::{FinancialScope, FinancialSession},
-        platform_identity::{PlatformIdentity, PlatformUserFilter, PlatformUserPatch},
-    },
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, UserStatus};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,

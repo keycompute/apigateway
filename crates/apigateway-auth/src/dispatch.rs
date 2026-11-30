@@ -1,7 +1,7 @@
 //! Current primary authority for a new physical inference attempt.
 use apigateway_db::DbRouter;
 use apigateway_types::{
-    DispatchAuthorizer, DispatchIdentity, ApiGatewayError, RequestContext, Result,
+    ApiGatewayError, DispatchAuthorizer, DispatchIdentity, RequestContext, Result,
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use std::sync::Arc;

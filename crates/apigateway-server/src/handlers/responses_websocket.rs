@@ -23,6 +23,7 @@ use crate::{
     },
     state::AppState,
 };
+use apigateway_auth::Permission;
 use axum::{
     body::Body,
     extract::{
@@ -33,7 +34,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures::{Sink, SinkExt, Stream, StreamExt};
-use apigateway_auth::Permission;
 use llm_protocol_provider::estimated_json_parse_working_set_bytes;
 use serde::Deserialize;
 use serde_json::{Value, json};

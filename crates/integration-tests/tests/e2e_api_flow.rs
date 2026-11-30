@@ -5,12 +5,12 @@
 //! 注意：生产环境需要数据库连接进行 API Key 验证
 //! 测试中使用无数据库连接时，验证会失败（安全默认行为）
 
+use apigateway_server::create_router;
+use apigateway_server::state::AppState;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use integration_tests::common::{TestContext, VerificationChain};
 use integration_tests::mocks::provider::MockProviderFactory;
-use apigateway_server::create_router;
-use apigateway_server::state::AppState;
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -116,10 +116,10 @@ async fn test_api_request_flow_requires_database() {
 /// - 缺失 Authorization 头被拒绝
 #[tokio::test]
 async fn test_auth_flow_requires_database() {
-    use axum::http::HeaderMap;
-    use axum::http::header::AUTHORIZATION;
     use apigateway_auth::{AuthService, ProduceAiKeyValidator};
     use apigateway_server::extractors::AuthExtractor;
+    use axum::http::HeaderMap;
+    use axum::http::header::AUTHORIZATION;
 
     let mut chain = VerificationChain::new();
 
@@ -211,8 +211,8 @@ async fn test_health_endpoint() {
 /// 测试请求 ID 提取
 #[tokio::test]
 async fn test_request_id_extraction() {
-    use axum::http::HeaderMap;
     use apigateway_server::extractors::RequestId;
+    use axum::http::HeaderMap;
 
     let mut chain = VerificationChain::new();
 

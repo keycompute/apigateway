@@ -2,9 +2,9 @@
 //!
 //! 验证全局规则回退、per-user override、优先级约定和 upsert 幂等性
 
+use apigateway_distribution::{DistributionLevel, calculate_shares};
 use bigdecimal::BigDecimal;
 use integration_tests::common::VerificationChain;
-use apigateway_distribution::{DistributionLevel, calculate_shares};
 use rust_decimal::Decimal;
 use std::str::FromStr;
 use uuid::Uuid;
@@ -736,8 +736,8 @@ fn test_equal_priority_global_rules_deterministic_match() {
 
 mod db_tests {
     use super::*;
-    use integration_tests::db::{create_test_pool, create_test_tenant};
     use apigateway_db::{BeneficiaryScope, TenantDistributionRule, UpdateDistributionRuleRequest};
+    use integration_tests::db::{create_test_pool, create_test_tenant};
     use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
     use std::str::FromStr;
     async fn admin_id(db: &DatabaseConnection, tenant_id: Uuid) -> Uuid {

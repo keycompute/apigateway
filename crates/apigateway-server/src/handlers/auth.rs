@@ -8,18 +8,18 @@ use crate::{
     middleware::extract_client_ip_from_headers,
     state::AppState,
 };
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
-};
 use apigateway_auth::{
     CompleteRegistrationRequest, JwtValidator, LoginRequest, PasswordResetService,
     RegistrationService, RequestPasswordResetRequest, RequestRegistrationCodeRequest,
     ResetPasswordRequest,
 };
 use apigateway_db::models::system_setting::setting_keys;
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+    response::IntoResponse,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 

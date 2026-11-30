@@ -8,11 +8,11 @@ pub mod permission;
 pub mod session;
 pub mod user;
 pub use api_key::{ProduceAiKeyAuth, ProduceAiKeyValidator};
-pub use jwt::{JwtClaims, JwtValidator};
 use apigateway_db::DbRouter;
 use apigateway_types::{
-    AuthorizationSubject, CredentialKind, ApiGatewayError, PlatformRole, Result, TenantRole,
+    ApiGatewayError, AuthorizationSubject, CredentialKind, PlatformRole, Result, TenantRole,
 };
+pub use jwt::{JwtClaims, JwtValidator};
 pub use password::{
     CompleteRegistrationRequest, CompleteRegistrationResponse, DEFAULT_LOCK_DURATION_MINUTES,
     DEFAULT_MAX_FAILED_ATTEMPTS, EmailConfig, EmailService, EmailValidator, LoginRequest,

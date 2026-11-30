@@ -1,8 +1,8 @@
 //! Resource safety is separate from authorization and billable rate limiting.
 use crate::{ApiError, extractors::AuthExtractor, state::AppState};
-use axum::{body::Body, response::Response};
 use apigateway_config::gateway::GenerationAdmissionConfig;
 use apigateway_runtime::admission::{AdmissionLimits, AdmissionPermit, BoundedAdmission};
+use axum::{body::Body, response::Response};
 use std::{
     pin::Pin,
     sync::Arc,

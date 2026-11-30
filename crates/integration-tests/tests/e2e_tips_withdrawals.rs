@@ -5,9 +5,6 @@
 //! - 小费计算流程 (create_from_usage_log)
 //! - 提现流程 (创建、审批、完成、拒绝)
 
-use bigdecimal::BigDecimal;
-use chrono::Utc;
-use integration_tests::common::{VerificationChain, resolve_database_url};
 use apigateway_db::models::system_setting::setting_keys::NODE_TIP_RATIO;
 use apigateway_db::models::{
     AuditContext,
@@ -21,6 +18,9 @@ use apigateway_db::models::{
     user::*,
     user_node_gateway_token::*,
 };
+use bigdecimal::BigDecimal;
+use chrono::Utc;
+use integration_tests::common::{VerificationChain, resolve_database_url};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, FromQueryResult, Statement,
     TransactionTrait,

@@ -5,6 +5,11 @@ use crate::{
     extractors::GlobalConsoleAuth,
     state::AppState,
 };
+use apigateway_auth::AuthorizationAction;
+use apigateway_db::{
+    PlatformAuditCursor, PlatformAuditFilter, PlatformAuditOptions, PlatformAuditRecord,
+    PlatformAuditScope, PlatformAuditSession,
+};
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -12,11 +17,6 @@ use axum::{
     routing::get,
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use apigateway_auth::AuthorizationAction;
-use apigateway_db::{
-    PlatformAuditCursor, PlatformAuditFilter, PlatformAuditOptions, PlatformAuditRecord,
-    PlatformAuditScope, PlatformAuditSession,
-};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

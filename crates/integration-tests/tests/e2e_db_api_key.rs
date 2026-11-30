@@ -1,11 +1,11 @@
 //! API Key 操作测试
 
+use apigateway_db::{CreateProduceAiKeyRequest, ProduceAiKey, Tenant};
 use integration_tests::common::VerificationChain;
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use apigateway_db::{CreateProduceAiKeyRequest, ProduceAiKey, Tenant};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use std::time::Duration;
 use uuid::Uuid;

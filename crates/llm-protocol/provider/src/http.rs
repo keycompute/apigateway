@@ -3,11 +3,11 @@
 //! 定义统一的 HTTP 客户端接口，供 Provider Adapter 使用。
 //! 具体实现由 llm-gateway 提供，避免循环依赖。
 
+use apigateway_types::Result;
 use async_trait::async_trait;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt};
-use apigateway_types::Result;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::pin::Pin;

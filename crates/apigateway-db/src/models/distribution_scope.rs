@@ -1,8 +1,8 @@
 //! Current-authority distribution reporting. No ledger or policy mutation rights.
 use crate::{DbError, TenantDistributionRule};
+use apigateway_types::{PlatformRole, PlatformScope, TenantRole, TenantScope};
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
-use apigateway_types::{PlatformRole, PlatformScope, TenantRole, TenantScope};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement};
 use serde::Serialize;
 use uuid::Uuid;

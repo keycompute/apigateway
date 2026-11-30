@@ -11,13 +11,13 @@ use crate::{
     extractors::{ConsoleAuth, GlobalConsoleAuth, RequestId},
     state::AppState,
 };
+use apigateway_auth::AuthorizationAction;
+use apigateway_db::{AuditContext, models::tenant_control::TenantAuthzSnapshot};
+use apigateway_types::{TenantRole, TenantScope};
 use axum::{
     extract::{FromRequestParts, Path},
     http::request::Parts,
 };
-use apigateway_auth::AuthorizationAction;
-use apigateway_db::{AuditContext, models::tenant_control::TenantAuthzSnapshot};
-use apigateway_types::{TenantRole, TenantScope};
 use std::collections::HashMap;
 use uuid::Uuid;
 

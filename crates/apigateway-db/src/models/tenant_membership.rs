@@ -1,10 +1,10 @@
 //! One authoritative assignment per (tenant, global user).
 use super::tenant_audit_event::{AuditContext, TenantAuditEvent, lock_identity_admin};
 use crate::DbError;
-use chrono::{DateTime, Utc};
 use apigateway_types::{
     AuditResult, AuditScopeType, MembershipStatus, PlatformRole, TenantRole, TenantScope,
 };
+use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

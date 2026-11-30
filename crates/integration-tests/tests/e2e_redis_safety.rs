@@ -1,14 +1,14 @@
 //! Fault injection requires an explicitly marked disposable Redis instance.
 //! Never point FAULT_REDIS_URL at production or the ordinary shared test Redis.
-use deadpool_redis::{
-    Pool,
-    redis::{self, aio::MultiplexedConnection},
-};
 use apigateway_config::RedisConfig;
 use apigateway_db::DbRouter;
 use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
 use apigateway_runtime::{redis_roles::RedisConnectionRole, redis_store::RedisRuntimeStore};
 use apigateway_server::{AppState, AppStateConfig, state::RateLimitBackendConfig};
+use deadpool_redis::{
+    Pool,
+    redis::{self, aio::MultiplexedConnection},
+};
 use node_gateway::NodeGatewayRedis;
 use serial_test::serial;
 use std::{sync::Arc, time::Duration};

@@ -1,17 +1,5 @@
 //! Protocol-fidelity regressions through the real router, database and task service.
 //! Every account and worker is local to the fixture. No real inference is used.
-use axum::{
-    Json, Router,
-    body::{Body, to_bytes},
-    extract::{Path, State},
-    http::{HeaderMap, Method, Request, StatusCode},
-    response::{IntoResponse, Response},
-    routing::post,
-};
-use chrono::{Duration as ChronoDuration, Utc};
-use integration_tests::db::{
-    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_auth::ProduceAiKeyValidator;
 use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
@@ -29,6 +17,18 @@ use apigateway_types::{
     node::{NodeTaskEnvelope, NodeTaskResult},
     node_capability::{NativeFeature, NativeModelProfile},
     node_native::{NodeNativeHttpResult, NodeNativeOperation as Op},
+};
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    extract::{Path, State},
+    http::{HeaderMap, Method, Request, StatusCode},
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use chrono::{Duration as ChronoDuration, Utc};
+use integration_tests::db::{
+    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
@@ -926,8 +926,8 @@ async fn passthrough_disconnect_settlement() {
 
 #[tokio::test]
 async fn node_stream_generic_failure_after_head_closes_before_deadline() {
-    use http_body_util::BodyExt;
     use apigateway_types::node::{NodeNativeStreamEvent, NodeTaskStreamEventRequest};
+    use http_body_util::BodyExt;
     let mut f = Fixture::with_sse(true).await;
     let gateway = f.state.node_gateway.as_ref().unwrap().clone();
     let node = f.node.id;

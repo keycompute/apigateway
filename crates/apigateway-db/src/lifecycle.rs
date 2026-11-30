@@ -1,12 +1,12 @@
 //! PostgreSQL request lifecycle recorder.
 
-use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use apigateway_types::{
     AttemptRef, AttemptResponseMeta, AttemptTraceFinish, AttemptTraceStart,
     RequestLifecycleRecorder, RequestStatus, RequestTraceFinish, RequestTraceStart, RouteType,
     TraceWriteError,
 };
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::{
     collections::{HashMap, HashSet},

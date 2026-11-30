@@ -17,11 +17,11 @@ use super::{
     user::User,
 };
 use crate::DbError;
-use chrono::{DateTime, Duration, Utc};
 use apigateway_types::{
     AuditResult, AuditScopeType, CredentialKind, MembershipStatus, PlatformScope, TenantRole,
     TenantScope,
 };
+use chrono::{DateTime, Duration, Utc};
 use rand::RngCore;
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement, TransactionTrait,

@@ -1,5 +1,8 @@
 //! Post-audit credential expiry must not commit a key change or reveal a one-time secret.
 //! Every delay runs in a fresh, explicitly isolated local test database.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -7,9 +10,6 @@ use axum::{
 use integration_tests::db::{
     TenantFixture, create_test_api_key, create_test_pool, create_test_tenant, create_test_user,
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, TenantMembership, User};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
 };

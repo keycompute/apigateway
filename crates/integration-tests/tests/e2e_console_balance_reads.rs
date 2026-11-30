@@ -1,5 +1,9 @@
 //! Ordinary console reads must not materialize, lock, reclaim, or mutate funds.
 //! All fixtures use the explicit integration-test DATABASE_URL, never production.
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{DbError, DbRouter, User, UserBalance};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{TenantRole, TenantScope};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -9,10 +13,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_billing::balance::BalanceService;
-use apigateway_db::{DbError, DbRouter, User, UserBalance};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{TenantRole, TenantScope};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use std::time::Duration;

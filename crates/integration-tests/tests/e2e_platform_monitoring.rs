@@ -1,4 +1,13 @@
 //! Raw platform monitoring authorization and audit regressions with isolated PostgreSQL.
+use apigateway_db::{
+    AuditContext, CreateProduceAiKeyRequest, DbRouter, User,
+    models::{
+        financial_scope::{FinancialScope, FinancialSession},
+        platform_monitoring::{MonitoringAction, MonitoringRead},
+    },
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -10,15 +19,6 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{
-    AuditContext, CreateProduceAiKeyRequest, DbRouter, User,
-    models::{
-        financial_scope::{FinancialScope, FinancialSession},
-        platform_monitoring::{MonitoringAction, MonitoringRead},
-    },
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{CredentialKind, PlatformRole, PlatformScope};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,

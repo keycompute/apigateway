@@ -5,8 +5,8 @@
 //! authentication may sample again. Shutdown may lose a sample. Consumers must
 //! not use last_used_at as an exact audit, billing, or key-expiration signal.
 
-use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use apigateway_db::{DbRouter, ProduceAiKey};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;

@@ -3,9 +3,9 @@
 //! 限流模块，支持内存后端和 Redis 后端，按 user/tenant/key 多维度限流。
 //! 支持从租户配置动态加载 RPM/TPM 限制。
 
+use apigateway_types::{ApiGatewayError, Result};
 use async_trait::async_trait;
 use dashmap::DashMap;
-use apigateway_types::{ApiGatewayError, Result};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;

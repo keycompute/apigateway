@@ -1,9 +1,9 @@
+use apigateway_types::{MembershipStatus, TenantRole};
 use client_api::api::tenant_control::{
     self as client, CreateInvitation, GrantMember, InvitationToken, MemberPatch, TenantAuditQuery,
     TenantPatch,
 };
 use client_api::{ClientError, TenantControlApi};
-use apigateway_types::{MembershipStatus, TenantRole};
 use serde_json::json;
 use uuid::Uuid;
 use wiremock::matchers::{body_json, header, method, path};

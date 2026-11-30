@@ -7,9 +7,9 @@
 //! - 欢迎邮件发送
 //! - 错误处理
 
+use apigateway_emailserver::EmailConfig;
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::email::{MockEmailService, MockEmailType};
-use apigateway_emailserver::EmailConfig;
 
 const TEST_PUBLIC_APP_BASE_URL: &str = "https://app.example.com";
 

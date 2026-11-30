@@ -17,9 +17,9 @@
 //! 并且每次只处理已过期记录，而不扫描整个活跃窗口。
 
 use crate::{DEFAULT_RPM_LIMIT, RateLimitKey, RateLimiter, WINDOW_SECS};
+use apigateway_types::{ApiGatewayError, Result};
 use async_trait::async_trait;
 use deadpool_redis::redis::AsyncCommands;
-use apigateway_types::{ApiGatewayError, Result};
 use std::time::{Duration, SystemTime};
 use uuid::Uuid;
 

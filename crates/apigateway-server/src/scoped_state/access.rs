@@ -5,9 +5,9 @@ use crate::{
     extractors::AuthExtractor,
     state::AppState,
 };
-use axum::http::HeaderMap;
 use apigateway_auth::Permission;
 use apigateway_types::CredentialKind;
+use axum::http::HeaderMap;
 use uuid::Uuid;
 
 /// Parameters $1..$4 are the immutable resource scope and ID; $5..$9 are

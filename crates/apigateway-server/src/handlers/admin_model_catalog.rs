@@ -10,13 +10,13 @@ use crate::{
     handlers::pagination::{normalize_list_pagination, total_pages},
     state::AppState,
 };
+use apigateway_auth::AuthorizationAction;
+use apigateway_db::models::account::AccountManagementScope;
+use apigateway_types::{ModelAccessMode, ModelAvailability, ModelCatalogEntry, ModelCatalogPage};
 use axum::{
     Json,
     extract::{Query, State},
 };
-use apigateway_auth::AuthorizationAction;
-use apigateway_db::models::account::AccountManagementScope;
-use apigateway_types::{ModelAccessMode, ModelAvailability, ModelCatalogEntry, ModelCatalogPage};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement};
 use serde::Deserialize;
 use std::time::Duration;

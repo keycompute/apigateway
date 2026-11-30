@@ -1,4 +1,7 @@
 //! Real owner-only issuance client -> HTTP -> isolated PostgreSQL. No external providers.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, User};
+use apigateway_server::{AppState, create_router};
 use client_api::{ApiClient, ClientConfig, ClientError, api::key_control::*};
 use integration_tests::{
     common::generate_test_id,
@@ -6,9 +9,6 @@ use integration_tests::{
         TestDataGuard, create_test_api_key, create_test_pool, create_test_tenant, create_test_user,
     },
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, User};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 struct Server(tokio::task::JoinHandle<()>);

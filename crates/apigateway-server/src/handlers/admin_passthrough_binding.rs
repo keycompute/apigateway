@@ -4,11 +4,6 @@ use crate::{
     extractors::{GlobalConsoleAuth, RequestId},
     state::AppState,
 };
-use axum::{
-    Json,
-    extract::{Path, Query, State},
-};
-use chrono::Duration as ChronoDuration;
 use apigateway_auth::AuthorizationAction;
 use apigateway_db::{
     AuditContext, DbError,
@@ -19,6 +14,11 @@ use apigateway_db::{
         UpdatePassthroughBindingRequest as DbUpdate,
     },
 };
+use axum::{
+    Json,
+    extract::{Path, Query, State},
+};
+use chrono::Duration as ChronoDuration;
 use serde::{Deserialize, Serialize};
 use std::{
     sync::{Arc, LazyLock},

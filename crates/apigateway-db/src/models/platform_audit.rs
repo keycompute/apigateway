@@ -5,8 +5,8 @@
 //! returning immutable audit records.
 
 use crate::DbError;
-use chrono::{DateTime, Utc};
 use apigateway_types::{CredentialKind, PlatformRole, PlatformScope};
+use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, Value};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

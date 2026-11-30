@@ -1,17 +1,5 @@
 //! Scoped Responses resource semantics through the actual router and isolated database.
 //! Every account and worker is local to the fixture. No real inference is used.
-use axum::{
-    Json, Router,
-    body::{Body, Bytes, to_bytes},
-    extract::{Path, State},
-    http::{HeaderMap, Method, Request, StatusCode},
-    response::{IntoResponse, Response},
-    routing::any,
-};
-use chrono::{Duration as ChronoDuration, Utc};
-use integration_tests::db::{
-    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_auth::ProduceAiKeyValidator;
 use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
@@ -29,6 +17,18 @@ use apigateway_types::{
     node::{NodeTaskEnvelope, NodeTaskResult},
     node_capability::{NativeFeature, NativeModelProfile},
     node_native::{NodeNativeHttpResult, NodeNativeOperation as Op},
+};
+use axum::{
+    Json, Router,
+    body::{Body, Bytes, to_bytes},
+    extract::{Path, State},
+    http::{HeaderMap, Method, Request, StatusCode},
+    response::{IntoResponse, Response},
+    routing::any,
+};
+use chrono::{Duration as ChronoDuration, Utc};
+use integration_tests::db::{
+    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};

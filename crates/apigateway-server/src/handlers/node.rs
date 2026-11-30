@@ -7,14 +7,14 @@ use crate::{
     extractors::{NodeSessionAuth, NodeSessionCompletionAuth},
     state::AppState,
 };
-use axum::{
-    Json,
-    extract::{Path, State},
-};
 use apigateway_types::node::{
     NodeHeartbeatRequest, NodeHeartbeatResponse, NodePollRequest, NodePollResponse,
     NodeRegisterRequest, NodeRegisterResponse, NodeTaskCompleteRequest, NodeTaskCompleteResponse,
     NodeTaskStreamEventRequest, NodeTaskStreamEventResponse,
+};
+use axum::{
+    Json,
+    extract::{Path, State},
 };
 use node_gateway::NodeGatewayService;
 use std::sync::Arc;

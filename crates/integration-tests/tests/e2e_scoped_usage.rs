@@ -1,4 +1,12 @@
 //! Real SQL and HTTP checks for personal, tenant and aggregate usage scopes.
+use apigateway_db::models::usage_log::{PlatformUsageScope, TenantUsageScope, UserUsageScope};
+use apigateway_db::{
+    AuditContext, CreateUsageLogRequest, DbRouter, TenantMembership, UsageLog, User,
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{
+    CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
+};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -11,14 +19,6 @@ use integration_tests::{
         TenantActor, TenantFixture, TestDataGuard, create_test_pool, create_test_tenant,
         create_test_user,
     },
-};
-use apigateway_db::models::usage_log::{PlatformUsageScope, TenantUsageScope, UserUsageScope};
-use apigateway_db::{
-    AuditContext, CreateUsageLogRequest, DbRouter, TenantMembership, UsageLog, User,
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{
-    CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};

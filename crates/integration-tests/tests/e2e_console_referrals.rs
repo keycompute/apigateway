@@ -1,4 +1,8 @@
 //! Real SQL tests for bounded referral pages and constant database round trips.
+use apigateway_db::{
+    CreateUserRequest, DbRouter, User, models::referral_display::find_referral_display_page,
+};
+use apigateway_server::{AppState, create_router};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -7,10 +11,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{
-    CreateUserRequest, DbRouter, User, models::referral_display::find_referral_display_page,
-};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, DbErr, ExecResult, QueryResult, Statement,
 };

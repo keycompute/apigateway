@@ -1,12 +1,12 @@
 //! Authoritative, idempotent post-ledger work and bounded hot-user waiters.
-use integration_tests::db::{
-    TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_billing::{BillingService, balance::BalanceService};
 use apigateway_db::{
     CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, UsageLog, models::node_tip::NodeTip,
 };
 use apigateway_types::{PricingSnapshot, RequestContext};
+use integration_tests::db::{
+    TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
+};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DbBackend, Statement, TransactionTrait};
 use std::{sync::Arc, time::Duration};

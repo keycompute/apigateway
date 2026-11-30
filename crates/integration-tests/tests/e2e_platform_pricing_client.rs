@@ -1,4 +1,7 @@
 //! Actual platform-pricing SDK -> Axum -> isolated PostgreSQL contracts.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use client_api::{
     AdminApi, ApiClient, ClientConfig, ClientError,
     api::admin::{
@@ -10,9 +13,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_api_key, create_test_pool, create_test_tenant},
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, TenantMembership, User};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::json;
 use uuid::Uuid;

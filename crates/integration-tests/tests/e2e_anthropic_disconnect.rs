@@ -9,11 +9,11 @@
 //! handler 在 SSE 发送失败时通过 `ctx.mark_client_disconnected()` 显式传播断开，
 //! executor 据此取消活动上游并中止 fallback 链。
 
-use futures::StreamExt;
-use integration_tests::mocks::provider::MockProviderFactory;
 use apigateway_billing::BillingService;
 use apigateway_routing::{AccountStateStore, ProviderHealthStore};
-use apigateway_types::{ExecutionPlan, ExecutionTarget, ApiGatewayError, Message, RequestContext};
+use apigateway_types::{ApiGatewayError, ExecutionPlan, ExecutionTarget, Message, RequestContext};
+use futures::StreamExt;
+use integration_tests::mocks::provider::MockProviderFactory;
 use llm_gateway::{GatewayConfig, GatewayExecutor};
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamRequest,

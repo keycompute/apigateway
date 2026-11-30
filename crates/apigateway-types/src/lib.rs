@@ -25,7 +25,7 @@ pub mod user;
 // 重新导出最常用的类型
 pub use account::AccountApiCapability;
 pub use dispatch::{DispatchAuthorizer, DispatchIdentity};
-pub use error::{ErrorCategory, ApiGatewayError, PassthroughBindingError, Result};
+pub use error::{ApiGatewayError, ErrorCategory, PassthroughBindingError, Result};
 pub use execution_plan::{
     AccountSelection, ExecutionPlan, ExecutionTarget, PassthroughBindingSelection, SensitiveString,
 };

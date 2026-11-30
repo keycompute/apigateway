@@ -7,6 +7,12 @@ use crate::{
     state::AppState,
     tenant_access::TenantAdmin,
 };
+use apigateway_auth::AuthorizationAction;
+use apigateway_db::{
+    AuditContext,
+    models::{account::Account, response_affinity::ResponseAffinity},
+};
+use apigateway_types::ModelAccessMode;
 use axum::{
     Json, Router,
     extract::{Path, Query, RawQuery, State},
@@ -17,12 +23,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
-use apigateway_auth::AuthorizationAction;
-use apigateway_db::{
-    AuditContext,
-    models::{account::Account, response_affinity::ResponseAffinity},
-};
-use apigateway_types::ModelAccessMode;
 use llm_gateway::{JsonRequestMethod, PassthroughBody};
 use llm_protocol_provider::ProtocolType;
 use sea_orm::TransactionTrait;

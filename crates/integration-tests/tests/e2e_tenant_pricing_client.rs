@@ -1,4 +1,7 @@
 //! Actual tenant pricing client -> Axum -> PostgreSQL contract, no upstream/payment IO.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, User};
+use apigateway_server::{AppState, create_router};
 use client_api::{
     ApiClient, ClientConfig, ClientError,
     api::tenant_pricing::{
@@ -12,9 +15,6 @@ use integration_tests::{
         create_test_tenant, create_test_user,
     },
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, User};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 struct Server(tokio::task::JoinHandle<()>);

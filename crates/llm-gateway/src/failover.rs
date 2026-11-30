@@ -2,7 +2,7 @@
 //!
 //! 管理 fallback 链和故障切换逻辑。
 
-use apigateway_types::{ExecutionTarget, ApiGatewayError};
+use apigateway_types::{ApiGatewayError, ExecutionTarget};
 
 /// 故障转移管理器
 #[derive(Debug)]

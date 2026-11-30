@@ -1,9 +1,9 @@
 //! 租户 CRUD 测试
 
+use apigateway_db::Tenant;
 use integration_tests::common::VerificationChain;
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{cleanup_test_data, create_test_pool, create_test_tenant};
-use apigateway_db::Tenant;
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use std::time::Duration;
 use uuid::Uuid;
@@ -11,11 +11,6 @@ use uuid::Uuid;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{
-        Json,
-        extract::{Path, State},
-    };
-    use bigdecimal::BigDecimal;
     use apigateway_db::models::pricing_model::{BillingDimension, PricingScopeType};
     use apigateway_db::{
         Account, CreateAccountRequest, CreateDistributionRuleRequest, CreatePaymentOrderRequest,
@@ -25,6 +20,11 @@ mod tests {
     };
     use apigateway_server::AppState;
     use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
+    use axum::{
+        Json,
+        extract::{Path, State},
+    };
+    use bigdecimal::BigDecimal;
     use rust_decimal::Decimal;
     use std::{str::FromStr, sync::Arc};
 

@@ -7,10 +7,10 @@
 //! - 错误模拟
 //! - 流式响应模拟
 
+use apigateway_types::{ApiGatewayError, Result};
 use async_trait::async_trait;
 use bytes::Bytes;
 use futures::stream;
-use apigateway_types::{ApiGatewayError, Result};
 use llm_protocol_provider::{ByteStream, GetBinaryResponse, HttpTransport};
 use std::collections::VecDeque;
 use std::sync::Mutex;

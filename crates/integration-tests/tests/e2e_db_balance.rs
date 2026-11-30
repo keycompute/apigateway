@@ -1,11 +1,5 @@
 //! 余额冻结/解冻测试
 
-use bigdecimal::BigDecimal;
-use chrono::Utc;
-use integration_tests::common::generate_test_id;
-use integration_tests::db::{
-    cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_billing::BillingService;
 use apigateway_billing::balance::{
     BalanceService, ManualBalanceOperationDecision, ManualBalanceOperationKind,
@@ -14,6 +8,12 @@ use apigateway_billing::balance::{
 use apigateway_db::{BalanceReservationEvent, CreateUsageLogRequest, DbRouter, UsageLog};
 use apigateway_routing::AccountStateStore;
 use apigateway_types::{ExecutionPlan, ExecutionTarget, Message, PricingSnapshot, RequestContext};
+use bigdecimal::BigDecimal;
+use chrono::Utc;
+use integration_tests::common::generate_test_id;
+use integration_tests::db::{
+    cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
+};
 use llm_gateway::{GatewayConfig, GatewayExecutor};
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamFailure, UpstreamFailureKind,
@@ -3168,8 +3168,8 @@ mod tests {
 
     #[tokio::test]
     async fn admin_balance_http_api_requires_keys_replays_results_and_returns_conflict() {
-        use axum::http::StatusCode;
         use apigateway_server::{create_router, state::AppState};
+        use axum::http::StatusCode;
 
         let pool = create_test_pool().await;
         let test_id = generate_test_id();

@@ -5,12 +5,12 @@
 use crate::balance::BalanceService;
 use crate::calculator::{calculate_amount, calculate_amount_with_prices};
 use crate::usage_source::UsageSource;
-use chrono::{DateTime, Utc};
 use apigateway_db::{CreateUsageLogRequest, DbRouter, UsageLog, models::node_tip::NodeTip};
 use apigateway_distribution::{
     DistributionContext, DistributionService, calculator::calculate_shares,
 };
 use apigateway_types::{ApiGatewayError, RequestContext, Result};
+use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::{sync::Arc, time::Duration};
@@ -1043,8 +1043,8 @@ fn bigdecimal_to_decimal(value: &bigdecimal::BigDecimal) -> Result<Decimal> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use async_trait::async_trait;
     use apigateway_types::PricingSnapshot;
+    use async_trait::async_trait;
     use rust_decimal::Decimal;
     use sea_orm::{Database, DbErr, ProxyDatabaseTrait, ProxyExecResult, ProxyRow, Value};
     use std::collections::BTreeMap;

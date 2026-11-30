@@ -1,4 +1,9 @@
 //! Real tenant-reporting routes: stable filters, currency groups and safe fields.
+use apigateway_db::{
+    CreatePaymentOrderRequest, CreateUsageLogRequest, DbRouter, PaymentMethod, PaymentOrder,
+    UsageLog, User, UserBalance,
+};
+use apigateway_server::{AppState, create_router};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -9,11 +14,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{
-    CreatePaymentOrderRequest, CreateUsageLogRequest, DbRouter, PaymentMethod, PaymentOrder,
-    UsageLog, User, UserBalance,
-};
-use apigateway_server::{AppState, create_router};
 
 use rust_decimal::Decimal;
 use sea_orm::DatabaseConnection;
@@ -327,12 +327,12 @@ async fn ordinary_member_reports_are_denied_and_wallet_views_stay_read_only() {
 /// The actual Rust SDK consumes the production tenant financial DTOs over HTTP.
 #[tokio::test]
 async fn real_reporting_client_preserves_tenant_member_decimal_and_metadata_contracts() {
+    use apigateway_auth::ProduceAiKeyValidator;
+    use apigateway_db::CreateProduceAiKeyRequest;
     use client_api::{
         ApiClient, ClientConfig,
         api::tenant_reporting::{PaymentState, ReportQuery, ReportWindow, TenantReportingApi},
     };
-    use apigateway_auth::ProduceAiKeyValidator;
-    use apigateway_db::CreateProduceAiKeyRequest;
     struct Server(tokio::task::JoinHandle<()>);
     impl Drop for Server {
         fn drop(&mut self) {

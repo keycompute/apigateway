@@ -1,8 +1,8 @@
 //! Test-only transport fixtures for protocol adapters.
 
 use crate::{ByteStream, GetBinaryResponse, HttpTransport};
-use async_trait::async_trait;
 use apigateway_types::{ApiGatewayError, Result};
+use async_trait::async_trait;
 use std::{sync::Mutex, time::Duration};
 
 pub type RecordedRequest = (String, Vec<(String, String)>);

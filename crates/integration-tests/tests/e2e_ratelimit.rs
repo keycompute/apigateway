@@ -2,10 +2,10 @@
 //
 //! 验证限流模块在各场景下的行为
 
-use integration_tests::common::VerificationChain;
 use apigateway_ratelimit::{
     MemoryRateLimiter, RateLimitConfig, RateLimitKey, RateLimitService, RateLimiter,
 };
+use integration_tests::common::VerificationChain;
 use std::sync::Arc;
 use uuid::Uuid;
 

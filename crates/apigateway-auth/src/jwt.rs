@@ -1,8 +1,8 @@
 //! Identity-only JWT parsing and signing.
 use crate::AuthContext;
+use apigateway_types::{ApiGatewayError, CredentialKind, PlatformRole, Result};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use apigateway_types::{CredentialKind, ApiGatewayError, PlatformRole, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

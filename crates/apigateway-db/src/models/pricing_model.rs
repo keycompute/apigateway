@@ -4,9 +4,9 @@ use self::pricing_model_scope::{
 use super::query::escape_like_pattern;
 use super::tenant_audit_event::{AuditContext, TenantAuditEvent};
 use crate::DbError;
+use apigateway_types::{AuditResult, AuditScopeType, CredentialKind};
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
-use apigateway_types::{AuditResult, AuditScopeType, CredentialKind};
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };

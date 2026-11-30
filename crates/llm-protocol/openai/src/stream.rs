@@ -2,8 +2,8 @@
 //!
 //! 将 OpenAI 的 SSE 流解析为标准化的 StreamEvent
 
-use futures::{Stream, StreamExt};
 use apigateway_types::{ApiGatewayError, Result};
+use futures::{Stream, StreamExt};
 use llm_protocol_provider::ByteStream;
 use llm_protocol_provider::stream::sse;
 use llm_protocol_provider::{LARGE_NATIVE_EVENT_CHANNEL_CAPACITY, NativeStreamEvent, StreamEvent};

@@ -7,13 +7,13 @@
 //! - 租户状态检查
 //! - Produce AI Key 验证链路
 
-use integration_tests::common::VerificationChain;
-use integration_tests::mocks::database::{
-    MockProduceAiKey, MockTenant, MockUser, MockUserTenantDatabase,
-};
 use apigateway_auth::{
     AuthService, JwtValidator, Permission, ProduceAiKeyValidator,
     user::{TenantConfig, TenantInfo, UserInfo, UserService},
+};
+use integration_tests::common::VerificationChain;
+use integration_tests::mocks::database::{
+    MockProduceAiKey, MockTenant, MockUser, MockUserTenantDatabase,
 };
 use uuid::Uuid;
 

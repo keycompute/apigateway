@@ -2,9 +2,9 @@
 //!
 //! 负责任务队列管理和结果通知
 
-use deadpool_redis::{Connection, Pool, redis::AsyncCommands};
 use apigateway_config::RedisConfig;
 use apigateway_runtime::redis_store::RedisRuntimeStore;
+use deadpool_redis::{Connection, Pool, redis::AsyncCommands};
 use std::{sync::Arc, time::Duration};
 use tokio::time::{Instant, timeout_at};
 use tracing;

@@ -2,10 +2,6 @@
 //! No provider or node process is mocked: claims and event authorization use
 //! the same NodeGatewayStore transactions as production.
 
-use chrono::{Duration as ChronoDuration, Utc};
-use integration_tests::db::{
-    TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_db::DbRouter;
 use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
@@ -19,6 +15,10 @@ use apigateway_types::{
     },
     node_capability::{NativeFeature, NativeModelProfile},
     node_native::{NodeNativeHttpResult, NodeNativeOperation, NodeNativeRequest},
+};
+use chrono::{Duration as ChronoDuration, Utc};
+use integration_tests::db::{
+    TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
 use node_gateway::{config::NodeGatewayAppConfig, store::NodeGatewayStore};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};

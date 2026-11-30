@@ -1,11 +1,11 @@
 //! Compact, permission-checked display endpoints. No financial command uses these snapshots.
 use crate::{ApiError, AppState, Result, display_cache::DisplayCache, extractors::AuthExtractor};
+use apigateway_auth::Permission;
 use axum::{
     Json,
     extract::{Query, State},
 };
 use chrono::{DateTime, Duration, Utc};
-use apigateway_auth::Permission;
 use serde::Deserialize;
 use serde_json::Value;
 

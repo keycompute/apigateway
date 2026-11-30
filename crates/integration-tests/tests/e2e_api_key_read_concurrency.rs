@@ -4,13 +4,13 @@
 //! throughput thresholds, to distinguish overlapping readers from the old
 //! tenant/user/key serialization. DATABASE_URL must point to a test database.
 
+use apigateway_auth::{AuthContext, ProduceAiKeyValidator};
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, ProduceAiKey};
+use apigateway_types::{ApiGatewayError, Result};
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use apigateway_auth::{AuthContext, ProduceAiKeyValidator};
-use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, ProduceAiKey};
-use apigateway_types::{ApiGatewayError, Result};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
     TransactionTrait,

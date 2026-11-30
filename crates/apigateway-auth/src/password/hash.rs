@@ -2,6 +2,7 @@
 //!
 //! 使用 Argon2id 算法进行密码哈希和验证
 
+use apigateway_types::{ApiGatewayError, Result};
 use argon2::{
     Algorithm, Argon2, Params,
     password_hash::{
@@ -9,7 +10,6 @@ use argon2::{
         SaltString, rand_core::OsRng,
     },
 };
-use apigateway_types::{ApiGatewayError, Result};
 
 /// 密码哈希器
 ///

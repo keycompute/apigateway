@@ -6,9 +6,9 @@
 //! - 超时模拟
 //! - 连续失败后恢复
 
+use apigateway_types::ApiGatewayError;
 use async_trait::async_trait;
 use futures::stream;
-use apigateway_types::ApiGatewayError;
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamRequest,
 };

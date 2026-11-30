@@ -1,15 +1,4 @@
 //! Actual PostgreSQL/router node-control isolation; workers and credentials are fixture-only.
-use axum::{
-    Extension, Router,
-    body::{Body, to_bytes},
-    http::{HeaderMap, Request, StatusCode},
-    routing::post,
-};
-use chrono::{Duration, Utc};
-use integration_tests::{
-    common::{generate_test_id, resolve_redis_url},
-    db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
-};
 use apigateway_db::{
     AuditContext, DbRouter, Tenant, User,
     models::{
@@ -30,6 +19,17 @@ use apigateway_server::{
 };
 use apigateway_types::{
     CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope, node::NodeTaskResult,
+};
+use axum::{
+    Extension, Router,
+    body::{Body, to_bytes},
+    http::{HeaderMap, Request, StatusCode},
+    routing::post,
+};
+use chrono::{Duration, Utc};
+use integration_tests::{
+    common::{generate_test_id, resolve_redis_url},
+    db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,

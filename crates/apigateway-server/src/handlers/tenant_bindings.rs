@@ -15,11 +15,6 @@ use crate::{
     state::AppState,
     tenant_access::TenantAdmin,
 };
-use axum::{
-    Json, Router,
-    extract::{Path, Query, State},
-    routing::{get, post},
-};
 use apigateway_auth::AuthorizationAction;
 use apigateway_db::{
     AuditContext,
@@ -31,6 +26,11 @@ use apigateway_db::{
             UpdatePassthroughBindingRequest as DbUpdate,
         },
     },
+};
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{get, post},
 };
 use sea_orm::{DatabaseTransaction, TransactionTrait};
 use serde::{Deserialize, Serialize};

@@ -20,8 +20,8 @@
 //! - 这些值通常从数据库 Account 表获取，而非配置文件
 //! - 管理员可通过前端界面动态配置，无需重启系统
 
+use apigateway_types::{ApiGatewayError, ContentPart, MessageContent, Result, SensitiveString};
 use async_trait::async_trait;
-use apigateway_types::{ContentPart, ApiGatewayError, MessageContent, Result, SensitiveString};
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamFailure, UpstreamFailureKind,
     UpstreamRequest, UpstreamResponse, UpstreamResponseMeta,

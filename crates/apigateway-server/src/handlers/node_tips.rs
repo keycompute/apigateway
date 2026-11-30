@@ -4,9 +4,9 @@ use crate::{
     extractors::{GlobalConsoleAuth, RequestId},
     state::AppState,
 };
+use apigateway_db::models::node_tip_setting::{TipRatioSetting, UpdateTipRatio};
 use axum::{Json, Router, extract::State, response::Response, routing::get};
 use chrono::{DateTime, Utc};
-use apigateway_db::models::node_tip_setting::{TipRatioSetting, UpdateTipRatio};
 use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

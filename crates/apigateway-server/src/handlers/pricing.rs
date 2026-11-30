@@ -7,11 +7,11 @@ use crate::{
     extractors::AuthExtractor,
     state::AppState,
 };
+use apigateway_types::ModelAccessMode;
 use axum::{
     Json,
     extract::{Query, State},
 };
-use apigateway_types::ModelAccessMode;
 use serde::{Deserialize, Serialize};
 
 /// 定价查询请求

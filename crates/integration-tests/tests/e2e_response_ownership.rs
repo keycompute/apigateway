@@ -1,5 +1,11 @@
 //! Actual-router ownership regressions against an isolated DB and loopback upstream.
 //! No production identities, credentials, or provider endpoints are used.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
+    Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, ResponseAffinity,
+    UserBalance,
+};
+use apigateway_server::{AppState, create_router};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -14,12 +20,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{
-    Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, ResponseAffinity,
-    UserBalance,
-};
-use apigateway_server::{AppState, create_router};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};

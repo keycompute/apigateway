@@ -7,8 +7,8 @@
 //! normalized usage and completion events keep ApiGateway's billing and
 //! lifecycle machinery intact.
 
-use futures::{Stream, StreamExt};
 use apigateway_types::{ApiGatewayError, Result};
+use futures::{Stream, StreamExt};
 use llm_protocol_provider::{
     ByteStream, LARGE_JSON_BODY_ADMISSION_BYTES, LARGE_JSON_WORKING_SET_ADMISSION_BYTES,
     LARGE_NATIVE_EVENT_CHANNEL_CAPACITY, LargeBodyPermit, MAX_JSON_PASSTHROUGH_WORKING_SET_BYTES,

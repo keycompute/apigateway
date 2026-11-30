@@ -6,13 +6,13 @@
 //! - get_or_insert_with_lock 防击穿路径
 //! - 跨租户定价隔离（租户特定定价永不泄漏到 nil_tenant 共享 key）
 
-use integration_tests::db::initialize_test_schema;
 use apigateway_cache::CacheService;
 use apigateway_db::{
     CreatePricingRequest,
     models::pricing_model::{BillingDimension, PricingScopeType},
 };
 use apigateway_pricing::PricingService;
+use integration_tests::db::initialize_test_schema;
 use sea_orm::ConnectionTrait;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -340,15 +340,15 @@ async fn test_cross_tenant_pricing_isolation_with_db() {
 
 #[tokio::test]
 async fn committed_price_revisions_fence_other_process_caches_and_future_boundaries() {
-    use chrono::{Duration as ChronoDuration, Utc};
-    use integration_tests::db::{
-        TestDataGuard, create_test_pool, create_test_pricing, create_test_tenant,
-    };
     use apigateway_db::{
         AuditContext, TenantMembership, User,
         models::pricing_model::{TenantPricingScope, UpdatePricingRequest},
     };
     use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
+    use chrono::{Duration as ChronoDuration, Utc};
+    use integration_tests::db::{
+        TestDataGuard, create_test_pool, create_test_pricing, create_test_tenant,
+    };
     use sea_orm::{ConnectionTrait, TransactionTrait};
     let db = create_test_pool().await;
     let run = generate_test_id();

@@ -1,4 +1,6 @@
 //! Actual personal-Key SDK -> Axum -> isolated PostgreSQL; no real inference/payment.
+use apigateway_db::{DbRouter, Tenant, User};
+use apigateway_server::{AppState, create_router};
 use client_api::{
     ApiClient, ClientConfig, ClientError,
     api::api_key::{ApiKeyApi, CreateApiKeyRequest},
@@ -9,8 +11,6 @@ use integration_tests::{
         TEST_USER_PASSWORD, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
     },
 };
-use apigateway_db::{DbRouter, Tenant, User};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 struct Server(tokio::task::JoinHandle<()>);

@@ -1,9 +1,4 @@
 //! Credential races retained across the global-identity tenancy cutover.
-use chrono::{Duration as ChronoDuration, Utc};
-use integration_tests::{
-    common::generate_test_id,
-    db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
-};
 use apigateway_auth::{
     JwtValidator, LoginRequest, LoginService, PasswordHasher, PasswordResetService,
     ResetPasswordRequest,
@@ -11,6 +6,11 @@ use apigateway_auth::{
 use apigateway_db::{
     CreatePasswordResetRequest, DbRouter, PasswordReset, UpdateUserCredentialRequest, User,
     UserCredential,
+};
+use chrono::{Duration as ChronoDuration, Utc};
+use integration_tests::{
+    common::generate_test_id,
+    db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement, TransactionTrait,

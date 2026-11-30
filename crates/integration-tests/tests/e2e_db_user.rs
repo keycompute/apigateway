@@ -1,11 +1,11 @@
 //! Global identity and tenant membership database tests.
 
+use apigateway_db::{CreateUserRequest, TenantMembership, UpdateUserRequest, User};
+use apigateway_types::{MembershipStatus, PlatformRole, TenantRole};
 use integration_tests::{
     common::{VerificationChain, generate_test_id},
     db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{CreateUserRequest, TenantMembership, UpdateUserRequest, User};
-use apigateway_types::{MembershipStatus, PlatformRole, TenantRole};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 #[tokio::test]

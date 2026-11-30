@@ -5,12 +5,6 @@ use crate::{
     extractors::{AuthExtractor, ClientRequestId, RequestId, RequestReceivedAt},
     state::{AppState, GenerationHttpBodyPermit},
 };
-use axum::{
-    Json,
-    extract::{Extension, State},
-    http::{HeaderMap, StatusCode},
-    response::Response,
-};
 use apigateway_auth::Permission;
 use apigateway_types::{
     AccountApiCapability, AccountModelHealthObserver, ClientResponseOutcome, ExecutionPlan,
@@ -18,6 +12,12 @@ use apigateway_types::{
     RequestTraceStart, RouteType,
     node::NodeTaskPayload,
     node_native::{NodeNativeHttpResult, NodeNativeOperation as Op, NodeNativeRequest},
+};
+use axum::{
+    Json,
+    extract::{Extension, State},
+    http::{HeaderMap, StatusCode},
+    response::Response,
 };
 use llm_protocol_provider::{LargeBodyPermit, NativeStreamEvent, StreamEvent};
 use serde_json::Value;

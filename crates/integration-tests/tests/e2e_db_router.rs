@@ -19,8 +19,6 @@
 //!   DATABASE_URL=postgres://apigateway:change-me-strong-password@localhost:5432/apigateway
 //!   DATABASE_READ_URLS=postgres://apigateway:change-me-strong-password@localhost:5433/apigateway,postgres://apigateway:change-me-strong-password@localhost:5434/apigateway
 
-use integration_tests::common::{VerificationChain, generate_test_id};
-use integration_tests::db::{cleanup_test_data, create_test_pool, initialize_test_schema};
 use apigateway_db::DbError;
 use apigateway_db::db_router::{
     DatabaseConfig as RouterDbConfig, DatabaseReadConfig as RouterReadConfig,
@@ -28,6 +26,8 @@ use apigateway_db::db_router::{
 };
 use apigateway_db::{AuditContext, CreateTenantRequest, CreateUserRequest, DbRouter, Tenant, User};
 use apigateway_types::{CredentialKind, PlatformRole};
+use integration_tests::common::{VerificationChain, generate_test_id};
+use integration_tests::db::{cleanup_test_data, create_test_pool, initialize_test_schema};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::sync::Arc;
 use std::time::Duration;

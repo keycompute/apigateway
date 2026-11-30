@@ -2,16 +2,16 @@
 //! Bindings grant all declared models; health observations never activate or
 //! expand a grant. No database lock is held over upstream HTTP or SSE.
 use crate::state::AppState;
-use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use apigateway_db::{Account, DbRouter, models::passthrough_binding::AccountModelHealth};
 use apigateway_routing::{AccountStateStore, ProviderHealthStore};
 use apigateway_runtime::{EncryptedApiKey, decrypt_api_key};
 use apigateway_types::{
     AccountApiCapability, AccountModelHealthObserver, AccountModelHealthSnapshot, AccountSelection,
-    ExecutionPlan, ExecutionTarget, ApiGatewayError, ModelHealthObservation,
+    ApiGatewayError, ExecutionPlan, ExecutionTarget, ModelHealthObservation,
     PassthroughBindingError as Failure, PassthroughBindingSelection, PassthroughBindingValidator,
     RequestContext, Result,
 };
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use llm_protocol_provider::{ProtocolType, normalize_base_url};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement};
 use std::{collections::BTreeMap, sync::Arc, time::Duration};

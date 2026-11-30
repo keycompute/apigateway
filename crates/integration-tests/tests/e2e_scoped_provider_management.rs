@@ -4,11 +4,6 @@
 //! construct an alternate authorization object or rely on a handler-only
 //! tenant filter.
 
-use chrono::{Duration, Utc};
-use integration_tests::common::generate_test_id;
-use integration_tests::db::{
-    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_db::models::account::{AccountListFilter, ProviderAuthzSnapshot};
 use apigateway_db::models::passthrough_binding::PassthroughBindingListFilter;
 use apigateway_db::{
@@ -16,6 +11,11 @@ use apigateway_db::{
     Tenant, UpdateAccountRequest, User,
 };
 use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole};
+use chrono::{Duration, Utc};
+use integration_tests::common::generate_test_id;
+use integration_tests::db::{
+    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
+};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };

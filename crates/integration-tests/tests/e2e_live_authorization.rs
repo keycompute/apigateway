@@ -1,16 +1,5 @@
 //! Live authorization checks use production verifiers/extractors and isolated DB fixtures.
 //! Probe routes test the phase-two boundary; tenant CRUD acceptance is a later gate.
-use axum::{
-    Json, Router,
-    body::{Body, to_bytes},
-    extract::Path,
-    http::{Request, StatusCode},
-    routing::get,
-};
-use integration_tests::{
-    common::generate_test_id,
-    db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
-};
 use apigateway_auth::{
     AuthorizationAction as Action, AuthorizationDecision, Permission, ProduceAiKeyValidator,
     ResourceScope, authorize,
@@ -25,6 +14,17 @@ use apigateway_server::{
     extractors::{AuthExtractor, ConsoleAuth, GlobalConsoleAuth},
 };
 use apigateway_types::{CredentialKind, MembershipStatus, PlatformRole, TenantRole};
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    extract::Path,
+    http::{Request, StatusCode},
+    routing::get,
+};
+use integration_tests::{
+    common::generate_test_id,
+    db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
+};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};
 use tower::ServiceExt;

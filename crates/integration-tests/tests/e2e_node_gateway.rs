@@ -9,9 +9,6 @@
 //! - 并发安全和幂等性
 //! - 失败恢复和节点排除
 
-use deadpool_redis::redis::AsyncCommands;
-use integration_tests::common::VerificationChain;
-use integration_tests::common::resolve_redis_url;
 use apigateway_db::DbRouter;
 use apigateway_db::models::{
     AuditContext,
@@ -33,6 +30,9 @@ use apigateway_types::{
     RequestLifecycleRecorder, RequestStatus, RequestTraceFinish, StreamEndReason,
     TestRequestLifecycleRecorder, TraceErrorCategory, TraceErrorInfo,
 };
+use deadpool_redis::redis::AsyncCommands;
+use integration_tests::common::VerificationChain;
+use integration_tests::common::resolve_redis_url;
 use node_gateway::NodeGatewaySweeper;
 use node_gateway::config::NodeGatewayAppConfig;
 use node_gateway::redis::NodeGatewayRedis;

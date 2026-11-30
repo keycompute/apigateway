@@ -1,17 +1,5 @@
 //! Explicit node ingress tested through the actual HTTP router, PostgreSQL,
 //! Redis task transport and a deterministic in-process worker. No paid model.
-use axum::{
-    Json, Router,
-    body::{Body, to_bytes},
-    extract::{Path, State},
-    http::{Method, Request, StatusCode},
-    response::{IntoResponse, Response},
-    routing::post,
-};
-use chrono::{Duration as ChronoDuration, Utc};
-use integration_tests::db::{
-    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
-};
 use apigateway_auth::ProduceAiKeyValidator;
 use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
@@ -28,6 +16,18 @@ use apigateway_server::{
     state::{AppStateConfig, RateLimitBackendConfig},
 };
 use apigateway_types::node::{NodeTaskEnvelope, NodeTaskResult};
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    extract::{Path, State},
+    http::{Method, Request, StatusCode},
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use chrono::{Duration as ChronoDuration, Utc};
+use integration_tests::db::{
+    TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
+};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};

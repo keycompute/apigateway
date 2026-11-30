@@ -1,4 +1,13 @@
 //! SQL ownership, current authority, auditing and HTTP key-management boundaries.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::api_key::KeyRemoval;
+use apigateway_db::{
+    AuditContext, CreateProduceAiKeyRequest, DbRouter, ProduceAiKey, Tenant, TenantMembership, User,
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{
+    CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
+};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -9,15 +18,6 @@ use integration_tests::{
         TenantActor, TestDataGuard, create_test_api_key, create_test_pool, create_test_tenant,
         create_test_user,
     },
-};
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::models::api_key::KeyRemoval;
-use apigateway_db::{
-    AuditContext, CreateProduceAiKeyRequest, DbRouter, ProduceAiKey, Tenant, TenantMembership, User,
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{
-    CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};

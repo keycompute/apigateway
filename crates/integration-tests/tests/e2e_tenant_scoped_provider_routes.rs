@@ -1,6 +1,8 @@
 //! Real HTTP coverage for tenant provider and binding routes.
 //! Production routers, signed sessions and database constraints remain active.
 
+use apigateway_db::{DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use axum::{
     body::{Body, to_bytes},
     http::{Method, Request, StatusCode},
@@ -9,8 +11,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{DbRouter, Tenant, TenantMembership, User};
-use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;

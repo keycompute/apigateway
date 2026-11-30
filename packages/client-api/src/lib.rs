@@ -48,10 +48,10 @@ pub use api::settings::SettingsApi;
 pub use api::tenant::TenantApi;
 pub use api::usage::UsageApi;
 pub use api::user::UserApi;
+pub use apigateway_types::{MembershipStatus, PlatformRole, TenantRole, UserStatus};
 pub use client::{ApiClient, OpenAiClient};
 pub use config::ClientConfig;
 pub use error::{ClientError, Result};
-pub use apigateway_types::{MembershipStatus, PlatformRole, TenantRole, UserStatus};
 
 mod query_cache;
 mod retry;

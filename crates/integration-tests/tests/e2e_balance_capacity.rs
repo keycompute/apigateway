@@ -1,10 +1,10 @@
 //! Hot-user reservations must queue before borrowing shared writer connections.
 //! Monetary semantics use the real PostgreSQL schema; no production DB is used.
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{DbRouter, UserBalance};
 use integration_tests::db::{
     TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use apigateway_billing::balance::BalanceService;
-use apigateway_db::{DbRouter, UserBalance};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DbBackend, Statement, TransactionTrait};
 use std::time::Duration;

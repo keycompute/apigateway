@@ -9,12 +9,12 @@
 //! 方便后续同邮箱继续复用并刷新验证码。
 
 use crate::password::{EmailValidator, PasswordHasher, PasswordValidator};
-use chrono::{Duration, Utc};
 use apigateway_db::{
     DbRouter, PendingRegistration, UpsertPendingRegistrationRequest, User, UserCredential,
 };
 use apigateway_emailserver::EmailService;
 use apigateway_types::{ApiGatewayError, Result};
+use chrono::{Duration, Utc};
 use rand::Rng;
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement, TransactionTrait,

@@ -3,9 +3,9 @@
 //! 写入 distribution_records
 
 use crate::{DistributionContext, DistributionLevel, calculator::DistributionShare};
-use chrono::{DateTime, Utc};
 use apigateway_db::CreateDistributionRecordRequest;
 use apigateway_db::DbRouter;
+use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use std::sync::Arc;
 use uuid::Uuid;

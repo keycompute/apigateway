@@ -1,5 +1,5 @@
 //! Identity/version proof carried by new work, never a bearer credential.
-use crate::{CredentialKind, ApiGatewayError, RequestContext, Result};
+use crate::{ApiGatewayError, CredentialKind, RequestContext, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

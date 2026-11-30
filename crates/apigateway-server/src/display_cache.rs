@@ -1,12 +1,12 @@
 //! Bounded presentation-only cache. Live authorization belongs to the handler.
 //! Local mutations fence delivery/refill; other instances may lag at most TTL.
 use crate::{ApiError, Result, extractors::AuthExtractor};
+use apigateway_cache::CacheService;
+use apigateway_runtime::admission::BoundedAdmission;
 use futures::{
     FutureExt,
     future::{BoxFuture, Shared},
 };
-use apigateway_cache::CacheService;
-use apigateway_runtime::admission::BoundedAdmission;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};

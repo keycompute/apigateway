@@ -10,18 +10,18 @@ use crate::{
     extractors::{AuthExtractor, GlobalConsoleAuth},
     state::AppState,
 };
-use axum::{
-    extract::{Request, State},
-    http::{HeaderValue, StatusCode, header},
-    middleware::Next,
-    response::{IntoResponse, Response},
-};
 use apigateway_config::ConsoleConfig;
 use apigateway_ratelimit::{RateLimitConfig, RateLimitKey};
 use apigateway_runtime::admission::{
     AdmissionError, AdmissionLimits, AdmissionPermit, BoundedAdmission,
 };
 use apigateway_types::console::ConsoleClass;
+use axum::{
+    extract::{Request, State},
+    http::{HeaderValue, StatusCode, header},
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
 use sha2::{Digest, Sha256};
 use std::{
     sync::{

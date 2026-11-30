@@ -1,11 +1,11 @@
 //! JWT identity tokens are invalidated by the global user's token version.
 
+use apigateway_auth::{AuthService, JwtValidator, ProduceAiKeyValidator, UserService};
+use apigateway_db::{DbRouter, User};
 use integration_tests::{
     common::generate_test_id,
     db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_auth::{AuthService, JwtValidator, ProduceAiKeyValidator, UserService};
-use apigateway_db::{DbRouter, User};
 use std::sync::Arc;
 
 fn auth(router: Arc<DbRouter>) -> AuthService {

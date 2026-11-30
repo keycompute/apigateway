@@ -5,9 +5,9 @@
 //! - 分布式限流测试
 //! - 多实例同步测试
 
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
 use integration_tests::common::VerificationChain;
 use integration_tests::common::resolve_redis_url;
-use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
 use std::sync::Arc;
 use uuid::Uuid;
 

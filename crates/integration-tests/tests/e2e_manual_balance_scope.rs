@@ -1,4 +1,11 @@
 //! Actual primary-DB authority, savepoint rollback and queued console commands.
+use apigateway_db::{
+    AuditContext, DbRouter, ManualBalanceCommand, ManualBalanceOperationDecision as Decision,
+    ManualBalanceOperationKind as Kind, User, UserBalance,
+    models::financial_scope::{FinancialMembership, FinancialScope, FinancialSession},
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -9,13 +16,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{
-    AuditContext, DbRouter, ManualBalanceCommand, ManualBalanceOperationDecision as Decision,
-    ManualBalanceOperationKind as Kind, User, UserBalance,
-    models::financial_scope::{FinancialMembership, FinancialScope, FinancialSession},
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use rust_decimal::Decimal;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,

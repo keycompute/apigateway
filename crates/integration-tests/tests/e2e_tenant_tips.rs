@@ -1,4 +1,16 @@
 //! Real PostgreSQL/router financial boundaries; no external payment or SMTP.
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
+    AuditContext, CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, NodeTip,
+    NodeTipWithdrawal, Tenant, UsageLog, User,
+    models::{
+        financial_scope::{FinancialMembership, FinancialScope, FinancialSession},
+        node::{CreateNodeRequest, Node},
+        node_tip_withdrawal::{WithdrawalFilter, WithdrawalIntent},
+    },
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -12,18 +24,6 @@ use integration_tests::{
         fixture_dispatch_identity,
     },
 };
-use apigateway_auth::ProduceAiKeyValidator;
-use apigateway_db::{
-    AuditContext, CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, NodeTip,
-    NodeTipWithdrawal, Tenant, UsageLog, User,
-    models::{
-        financial_scope::{FinancialMembership, FinancialScope, FinancialSession},
-        node::{CreateNodeRequest, Node},
-        node_tip_withdrawal::{WithdrawalFilter, WithdrawalIntent},
-    },
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};

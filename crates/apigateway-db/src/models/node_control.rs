@@ -3,11 +3,11 @@
 use super::tenant_audit_event::lock_identity_admin;
 use super::tenant_control::{self, TenantAuthzSnapshot};
 use crate::{AuditContext, DbError, Tenant, TenantAuditEvent, User};
-use chrono::{DateTime, Utc};
 use apigateway_types::{
     AuditResult, AuditScopeType, CredentialKind, PlatformRole, PlatformScope, TenantRole,
     TenantScope,
 };
+use chrono::{DateTime, Utc};
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement, TransactionTrait,
     Value,

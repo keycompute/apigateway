@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::ModelAccessMode;
 use crate::{
-    ExecutionTarget, ApiGatewayError, PassthroughBindingSelection, PricingSnapshot,
+    ApiGatewayError, ExecutionTarget, PassthroughBindingSelection, PricingSnapshot,
     RequestExecutionFailure, UsageAccumulator,
 };
 

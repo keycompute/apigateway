@@ -13,16 +13,16 @@
 //! - 请求追踪
 
 use crate::{GatewayConfig, HttpProxy, streaming::StreamPipeline};
-use futures::StreamExt;
 use apigateway_routing::{AccountStateStore, ProviderHealthStore};
 use apigateway_types::{
-    AccountModelHealthSnapshot, AttemptKind, AttemptRef, AttemptResponseMeta, AttemptStatus,
-    AttemptTraceFinish, AttemptTraceStart, BillingStatus, ClientUpstreamResponse, ErrorOrigin,
-    ExecutionPlan, ExecutionTarget, ApiGatewayError, ModelHealthObservation,
+    AccountModelHealthSnapshot, ApiGatewayError, AttemptKind, AttemptRef, AttemptResponseMeta,
+    AttemptStatus, AttemptTraceFinish, AttemptTraceStart, BillingStatus, ClientUpstreamResponse,
+    ErrorOrigin, ExecutionPlan, ExecutionTarget, ModelHealthObservation,
     NoopRequestLifecycleRecorder, PassthroughBindingError, RequestContext, RequestExecutionFailure,
     RequestLifecycleRecorder, RequestStatus, Result, RouteType, StreamEndReason,
     TraceErrorCategory, TraceErrorInfo, sanitize_error_summary,
 };
+use futures::StreamExt;
 use llm_protocol_provider::{
     DefaultHttpTransport, HttpTransport, LARGE_NATIVE_EVENT_CHANNEL_CAPACITY,
     NativeResponsesRequest, NativeStreamEvent, ProviderAdapter, StreamEvent, UpstreamMessage,
@@ -2498,8 +2498,8 @@ fn collect_responses_output_fragments<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use async_trait::async_trait;
     use apigateway_types::{Message, PricingSnapshot};
+    use async_trait::async_trait;
     use rust_decimal::Decimal;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;

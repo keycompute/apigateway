@@ -1,4 +1,6 @@
 //! Personal payment URLs never inherit tenant-administration resource scope.
+use apigateway_db::{CreatePaymentOrderRequest, DbRouter, PaymentMethod, PaymentOrder, User};
+use apigateway_server::{AppState, create_router};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -8,8 +10,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{CreatePaymentOrderRequest, DbRouter, PaymentMethod, PaymentOrder, User};
-use apigateway_server::{AppState, create_router};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};

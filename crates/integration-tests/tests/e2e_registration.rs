@@ -7,12 +7,12 @@
 //! - 邮件发送集成
 //! - 错误处理
 
+use apigateway_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::database::{
     MockEmailVerification, MockTenant, MockUser, MockUserCredential, MockUserTenantDatabase,
 };
 use integration_tests::mocks::email::MockEmailService;
-use apigateway_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
 use uuid::Uuid;
 
 /// 测试邮箱验证器

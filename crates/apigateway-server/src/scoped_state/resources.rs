@@ -5,12 +5,12 @@ use crate::{
     extractors::AuthExtractor,
     state::AppState,
 };
+use apigateway_types::ModelAccessMode;
 use axum::{
     Json,
     extract::{Path, RawQuery, State},
     response::{IntoResponse, Response},
 };
-use apigateway_types::ModelAccessMode;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

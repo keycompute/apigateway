@@ -7,10 +7,10 @@
 //! - 邮件发送集成
 //! - 安全考虑（防枚举）
 
+use apigateway_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::database::{MockPasswordReset, MockUserTenantDatabase};
 use integration_tests::mocks::email::{MockEmailService, MockEmailType};
-use apigateway_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
 use uuid::Uuid;
 
 const TEST_PUBLIC_APP_BASE_URL: &str = "https://app.example.com";

@@ -1,4 +1,11 @@
 //! Actual PostgreSQL and router acceptance for scoped, audited policy mutations.
+use apigateway_db::models::{distribution_policy as dao, tenant_control::TenantAuthzSnapshot};
+use apigateway_db::{
+    AuditContext, BeneficiaryScope, CreateDistributionRuleRequest, DbRouter, Tenant,
+    TenantDistributionRule, TenantMembership, User,
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -10,13 +17,6 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::models::{distribution_policy as dao, tenant_control::TenantAuthzSnapshot};
-use apigateway_db::{
-    AuditContext, BeneficiaryScope, CreateDistributionRuleRequest, DbRouter, Tenant,
-    TenantDistributionRule, TenantMembership, User,
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,

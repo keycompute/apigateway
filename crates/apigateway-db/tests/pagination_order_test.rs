@@ -1,5 +1,5 @@
-use async_trait::async_trait;
 use apigateway_db::{DistributionRecord, ProduceAiKey};
+use async_trait::async_trait;
 use sea_orm::{
     Database, DatabaseConnection, DbBackend, DbErr, ProxyDatabaseTrait, ProxyExecResult, ProxyRow,
     Statement, Value,

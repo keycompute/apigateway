@@ -1,12 +1,12 @@
 //! 数据库连接测试
 
-use integration_tests::common::VerificationChain;
-use integration_tests::db::create_test_pool;
 use apigateway_types::{
     AttemptStatus, AttemptTraceFinish, BillingStatus, ErrorOrigin, RequestLifecycleRecorder,
     RequestStatus, RequestTraceFinish, RequestTraceStart, RouteType, StreamEndReason,
     TraceErrorCategory, TraceErrorInfo,
 };
+use integration_tests::common::VerificationChain;
+use integration_tests::db::create_test_pool;
 use rust_decimal::Decimal;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
@@ -3211,8 +3211,8 @@ mod tests {
 
     #[tokio::test]
     async fn ledger_backed_consumption_records_overage_as_idempotent_debt() {
-        use bigdecimal::BigDecimal;
         use apigateway_db::CreateUsageLogRequest;
+        use bigdecimal::BigDecimal;
 
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
@@ -3552,8 +3552,8 @@ mod tests {
 
     #[tokio::test]
     async fn saved_usage_side_effects_are_safe_to_replay_after_a_crash() {
-        use bigdecimal::BigDecimal;
         use apigateway_db::CreateUsageLogRequest;
+        use bigdecimal::BigDecimal;
         use rust_decimal::Decimal;
 
         let (admin, schema, _schema_permit) = create_isolated_schema().await;

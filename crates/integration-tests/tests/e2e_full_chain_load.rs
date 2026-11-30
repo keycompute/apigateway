@@ -1,5 +1,8 @@
 //! Opt-in, open-loop HTTP load profile. This is NOT a mock-only component test.
 //! Requires an explicitly isolated local database and marked test Redis.
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter};
+use apigateway_server::{AppState, AppStateConfig, create_router, state::RateLimitBackendConfig};
 use axum::{
     Json, Router,
     body::Body,
@@ -11,9 +14,6 @@ use futures::StreamExt;
 use integration_tests::db::{
     TestDataGuard, create_test_tenant, create_test_user, initialize_test_schema,
 };
-use apigateway_billing::balance::BalanceService;
-use apigateway_db::{Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter};
-use apigateway_server::{AppState, AppStateConfig, create_router, state::RateLimitBackendConfig};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DbBackend, Statement};
 use serde::Serialize;
 use serde_json::{Value, json};

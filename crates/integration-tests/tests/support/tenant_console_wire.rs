@@ -1,11 +1,11 @@
 //! The real Rust SDK speaks to the real router and PostgreSQL, not invented JSON.
 use super::*;
+use apigateway_types::{MembershipStatus, TenantRole};
 use client_api::api::{
     auth::SelectTenantRequest,
     tenant_control::{self as client, CreateInvitation, InvitationToken, MemberPatch, TenantPatch},
 };
 use client_api::{ApiClient, AuthApi, ClientConfig, TenantControlApi, UserApi};
-use apigateway_types::{MembershipStatus, TenantRole};
 use uuid::Uuid;
 
 struct Server {

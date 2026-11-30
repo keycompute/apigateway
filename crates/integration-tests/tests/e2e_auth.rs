@@ -2,9 +2,9 @@
 //!
 //! 验证认证流程：Produce AI Key 验证、JWT 解析、权限检查
 
-use integration_tests::common::VerificationChain;
 use apigateway_auth::user::{TenantInfo, UserInfo};
 use apigateway_auth::{JwtValidator, Permission, PermissionChecker, ProduceAiKeyValidator};
+use integration_tests::common::VerificationChain;
 use uuid::Uuid;
 
 /// 测试 Produce AI Key 验证流程

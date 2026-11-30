@@ -1,7 +1,5 @@
 //! Low-cardinality Prometheus instrumentation for request lifecycle tracing.
 
-use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use apigateway_observability::metrics::{
     BILLING_WRITE_FAILURE_TOTAL, FALLBACK_TOTAL, MONITORING_ACTIVE_REQUESTS,
     MONITORING_ATTEMPT_LATENCY, MONITORING_ATTEMPT_TOTAL, MONITORING_NODE_TASK_TOTAL,
@@ -12,6 +10,8 @@ use apigateway_types::{
     RequestLifecycleRecorder, RequestStatus, RequestTraceFinish, RequestTraceStart, RouteType,
     TraceWriteError,
 };
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;

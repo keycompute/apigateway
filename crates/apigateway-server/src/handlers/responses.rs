@@ -16,17 +16,6 @@ use crate::{
         AppState, GENERATION_LARGE_HTTP_BODY_BYTES, GenerationHttpBodyPermit, ResponsesAffinity,
     },
 };
-use axum::{
-    Json,
-    body::Body,
-    extract::{Extension, Path, RawQuery, State},
-    http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
-    response::{
-        IntoResponse, Response,
-        sse::{Event, Sse},
-    },
-};
-use futures::{Stream, StreamExt};
 use apigateway_auth::Permission;
 use apigateway_db::models::{
     account::Account,
@@ -45,6 +34,17 @@ use apigateway_types::{
     NoopRequestLifecycleRecorder, RequestContext, RequestLifecycleRecorder, RequestStatus,
     RequestTraceStart, RouteType, TraceErrorCategory,
 };
+use axum::{
+    Json,
+    body::Body,
+    extract::{Extension, Path, RawQuery, State},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
+    response::{
+        IntoResponse, Response,
+        sse::{Event, Sse},
+    },
+};
+use futures::{Stream, StreamExt};
 use llm_gateway::{JsonRequestMethod, PassthroughBody};
 use llm_protocol_provider::{
     ByteStream, LARGE_JSON_BODY_ADMISSION_BYTES, LARGE_JSON_WORKING_SET_ADMISSION_BYTES,

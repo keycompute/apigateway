@@ -1,4 +1,13 @@
 //! Actual root/operator platform reads. No raw-resource or business-write grants.
+use apigateway_db::{
+    AuditContext, CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, TenantAuditEvent,
+    UsageLog, User,
+    models::platform_operations::{
+        OperationsSession, OperationsTarget, PlatformOperationsScope, TenantHealthQuery,
+    },
+};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{AuditResult, AuditScopeType, CredentialKind, PlatformRole, PlatformScope};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -10,15 +19,6 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use apigateway_db::{
-    AuditContext, CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, TenantAuditEvent,
-    UsageLog, User,
-    models::platform_operations::{
-        OperationsSession, OperationsTarget, PlatformOperationsScope, TenantHealthQuery,
-    },
-};
-use apigateway_server::{AppState, create_router};
-use apigateway_types::{AuditResult, AuditScopeType, CredentialKind, PlatformRole, PlatformScope};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
 };

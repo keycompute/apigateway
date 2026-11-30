@@ -2,9 +2,9 @@
 //!
 //! 验证定价服务：价格快照、成本计算
 
-use integration_tests::common::VerificationChain;
 use apigateway_pricing::PricingService;
 use apigateway_types::PricingSnapshot;
+use integration_tests::common::VerificationChain;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 

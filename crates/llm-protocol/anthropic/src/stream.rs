@@ -2,8 +2,8 @@
 //!
 //! 将 Anthropic Messages API 的 SSE 流解析为标准化的 StreamEvent
 
-use futures::{Stream, StreamExt};
 use apigateway_types::{ApiGatewayError, Result};
+use futures::{Stream, StreamExt};
 use llm_protocol_provider::ByteStream;
 use llm_protocol_provider::StreamEvent;
 use std::pin::Pin;

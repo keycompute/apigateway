@@ -1,9 +1,9 @@
 //! Writer-fresh node profile lookup shared with model discovery.
-use async_trait::async_trait;
 use apigateway_db::DbRouter;
 use apigateway_routing::NodeCapabilityIndex;
 use apigateway_types::node_capability::NativeRequirements;
 use apigateway_types::{ApiGatewayError, Result};
+use async_trait::async_trait;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use std::sync::Arc;
 use uuid::Uuid;

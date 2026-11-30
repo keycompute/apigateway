@@ -14,16 +14,16 @@
 //! 并行隔离：各测试使用独立租户与独特模型名（kc-e2e-*），互不干扰；
 //! 结尾删除自己创建的账号，避免污染 `find_enabled_all`。
 
-use axum::Router;
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use integration_tests::common::generate_test_id;
-use integration_tests::db::{cleanup_test_data, create_test_tenant, initialize_test_schema};
 use apigateway_db::models::account::CreateAccountRequest;
 use apigateway_db::{Account, CreateUserRequest, DbRouter, User};
 use apigateway_runtime::{ApiKeyCrypto, encrypt_api_key, set_global_crypto};
 use apigateway_server::create_router;
 use apigateway_server::state::AppState;
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use integration_tests::common::generate_test_id;
+use integration_tests::db::{cleanup_test_data, create_test_tenant, initialize_test_schema};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::Value;
 use tower::ServiceExt;
