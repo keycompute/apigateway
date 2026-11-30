@@ -91,6 +91,7 @@ impl std::fmt::Display for NodeEarningsQuery {
     }
 }
 
+#[allow(clippy::duplicated_attributes, unreachable_code)]
 #[derive(Debug, Clone, Routable, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {
