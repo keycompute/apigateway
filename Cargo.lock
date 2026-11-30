@@ -783,7 +783,7 @@ dependencies = [
  "futures",
  "gloo-timers",
  "httpdate",
- "keycompute-types",
+ "apigateway-types",
  "reqwest",
  "serde",
  "serde_json",
@@ -3395,20 +3395,20 @@ dependencies = [
  "futures",
  "hex",
  "http-body-util",
- "keycompute-auth",
- "keycompute-billing",
- "keycompute-cache",
- "keycompute-config",
- "keycompute-db",
- "keycompute-distribution",
- "keycompute-emailserver",
- "keycompute-observability",
- "keycompute-pricing",
- "keycompute-ratelimit",
- "keycompute-routing",
- "keycompute-runtime",
- "keycompute-server",
- "keycompute-types",
+ "apigateway-auth",
+ "apigateway-billing",
+ "apigateway-cache",
+ "apigateway-config",
+ "apigateway-db",
+ "apigateway-distribution",
+ "apigateway-emailserver",
+ "apigateway-observability",
+ "apigateway-pricing",
+ "apigateway-ratelimit",
+ "apigateway-routing",
+ "apigateway-runtime",
+ "apigateway-server",
+ "apigateway-types",
  "llm-gateway",
  "llm-protocol-anthropic",
  "llm-protocol-openai",
@@ -3650,12 +3650,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-alipay"
+name = "apigateway-alipay"
 version = "0.1.0"
 dependencies = [
  "base64",
  "chrono",
- "keycompute-db",
+ "apigateway-db",
  "percent-encoding",
  "reqwest",
  "rsa",
@@ -3673,7 +3673,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-auth"
+name = "apigateway-auth"
 version = "0.1.0"
 dependencies = [
  "argon2",
@@ -3681,10 +3681,10 @@ dependencies = [
  "chrono",
  "hex",
  "jsonwebtoken",
- "keycompute-db",
- "keycompute-emailserver",
- "keycompute-observability",
- "keycompute-types",
+ "apigateway-db",
+ "apigateway-emailserver",
+ "apigateway-observability",
+ "apigateway-types",
  "password-hash",
  "rand 0.8.5",
  "regex",
@@ -3699,18 +3699,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-billing"
+name = "apigateway-billing"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "bigdecimal",
  "chrono",
- "keycompute-config",
- "keycompute-db",
- "keycompute-distribution",
- "keycompute-observability",
- "keycompute-runtime",
- "keycompute-types",
+ "apigateway-config",
+ "apigateway-db",
+ "apigateway-distribution",
+ "apigateway-observability",
+ "apigateway-runtime",
+ "apigateway-types",
  "rust_decimal",
  "sea-orm",
  "tokio",
@@ -3719,7 +3719,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-cache"
+name = "apigateway-cache"
 version = "0.1.0"
 dependencies = [
  "deadpool-redis",
@@ -3734,7 +3734,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-config"
+name = "apigateway-config"
 version = "0.1.0"
 dependencies = [
  "config",
@@ -3748,7 +3748,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-db"
+name = "apigateway-db"
 version = "0.2.0"
 dependencies = [
  "async-trait",
@@ -3756,10 +3756,10 @@ dependencies = [
  "chrono",
  "hex",
  "hmac",
- "keycompute-config",
- "keycompute-observability",
- "keycompute-runtime",
- "keycompute-types",
+ "apigateway-config",
+ "apigateway-observability",
+ "apigateway-runtime",
+ "apigateway-types",
  "parking_lot",
  "rand 0.8.5",
  "rust_decimal",
@@ -3775,15 +3775,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-distribution"
+name = "apigateway-distribution"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "bigdecimal",
  "chrono",
- "keycompute-config",
- "keycompute-db",
- "keycompute-types",
+ "apigateway-config",
+ "apigateway-db",
+ "apigateway-types",
  "rust_decimal",
  "sea-orm",
  "thiserror 1.0.69",
@@ -3793,11 +3793,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-emailserver"
+name = "apigateway-emailserver"
 version = "0.1.0"
 dependencies = [
- "keycompute-config",
- "keycompute-types",
+ "apigateway-config",
+ "apigateway-types",
  "lettre",
  "serde",
  "thiserror 1.0.69",
@@ -3807,7 +3807,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-observability"
+name = "apigateway-observability"
 version = "0.1.0"
 dependencies = [
  "chrono",
@@ -3822,15 +3822,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-pricing"
+name = "apigateway-pricing"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "bigdecimal",
  "chrono",
- "keycompute-cache",
- "keycompute-db",
- "keycompute-types",
+ "apigateway-cache",
+ "apigateway-db",
+ "apigateway-types",
  "lru",
  "rust_decimal",
  "sea-orm",
@@ -3841,14 +3841,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-ratelimit"
+name = "apigateway-ratelimit"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "dashmap",
  "deadpool-redis",
- "keycompute-observability",
- "keycompute-types",
+ "apigateway-observability",
+ "apigateway-types",
  "redis",
  "serde",
  "serde_json",
@@ -3858,18 +3858,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-routing"
+name = "apigateway-routing"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
  "dashmap",
  "futures",
- "keycompute-config",
- "keycompute-db",
- "keycompute-observability",
- "keycompute-runtime",
- "keycompute-types",
+ "apigateway-config",
+ "apigateway-db",
+ "apigateway-observability",
+ "apigateway-runtime",
+ "apigateway-types",
  "llm-protocol-provider",
  "rust_decimal",
  "sea-orm",
@@ -3880,7 +3880,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-runtime"
+name = "apigateway-runtime"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
@@ -3900,7 +3900,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-server"
+name = "apigateway-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3915,21 +3915,21 @@ dependencies = [
  "futures",
  "hex",
  "http-body",
- "keycompute-alipay",
- "keycompute-auth",
- "keycompute-billing",
- "keycompute-cache",
- "keycompute-config",
- "keycompute-db",
- "keycompute-distribution",
- "keycompute-emailserver",
- "keycompute-observability",
- "keycompute-pricing",
- "keycompute-ratelimit",
- "keycompute-routing",
- "keycompute-runtime",
- "keycompute-types",
- "keycompute-wechatpay",
+ "apigateway-alipay",
+ "apigateway-auth",
+ "apigateway-billing",
+ "apigateway-cache",
+ "apigateway-config",
+ "apigateway-db",
+ "apigateway-distribution",
+ "apigateway-emailserver",
+ "apigateway-observability",
+ "apigateway-pricing",
+ "apigateway-ratelimit",
+ "apigateway-routing",
+ "apigateway-runtime",
+ "apigateway-types",
+ "apigateway-wechatpay",
  "llm-gateway",
  "llm-protocol-anthropic",
  "llm-protocol-openai",
@@ -3957,7 +3957,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-types"
+name = "apigateway-types"
 version = "0.1.0"
 dependencies = [
  "async-trait",
@@ -3973,7 +3973,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-wechatpay"
+name = "apigateway-wechatpay"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
@@ -4191,10 +4191,10 @@ dependencies = [
  "bytes",
  "chrono",
  "futures",
- "keycompute-observability",
- "keycompute-routing",
- "keycompute-runtime",
- "keycompute-types",
+ "apigateway-observability",
+ "apigateway-routing",
+ "apigateway-runtime",
+ "apigateway-types",
  "llm-protocol-provider",
  "reqwest",
  "rust_decimal",
@@ -4214,7 +4214,7 @@ dependencies = [
  "async-trait",
  "bytes",
  "futures",
- "keycompute-types",
+ "apigateway-types",
  "llm-protocol-provider",
  "serde",
  "serde_json",
@@ -4231,7 +4231,7 @@ dependencies = [
  "async-trait",
  "bytes",
  "futures",
- "keycompute-types",
+ "apigateway-types",
  "llm-protocol-provider",
  "serde",
  "serde_json",
@@ -4249,7 +4249,7 @@ dependencies = [
  "bytes",
  "chrono",
  "futures",
- "keycompute-types",
+ "apigateway-types",
  "reqwest",
  "serde",
  "serde_json",
@@ -4661,13 +4661,13 @@ dependencies = [
  "fastrand",
  "hex",
  "hmac",
- "keycompute-config",
- "keycompute-db",
- "keycompute-observability",
- "keycompute-ratelimit",
- "keycompute-routing",
- "keycompute-runtime",
- "keycompute-types",
+ "apigateway-config",
+ "apigateway-db",
+ "apigateway-observability",
+ "apigateway-ratelimit",
+ "apigateway-routing",
+ "apigateway-runtime",
+ "apigateway-types",
  "sea-orm",
  "serde",
  "serde_json",

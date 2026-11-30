@@ -7,9 +7,9 @@ use axum::{
 use integration_tests::db::{
     TenantFixture, create_test_api_key, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, TenantMembership, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
 };
@@ -26,7 +26,7 @@ struct Fixture {
 }
 impl Fixture {
     async fn new(db: DatabaseConnection, database_url: String) -> Self {
-        keycompute_db::initialize_schema(&db).await.unwrap();
+        apigateway_db::initialize_schema(&db).await.unwrap();
         let boot = db.begin().await.unwrap();
         User::bootstrap_root(&boot, "key-expiry-bootstrap@fixture.invalid", None)
             .await

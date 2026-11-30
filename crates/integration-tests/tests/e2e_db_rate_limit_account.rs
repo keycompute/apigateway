@@ -8,12 +8,12 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     TestDataGuard, cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
     CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UpdateTenantRequest,
 };
-use keycompute_ratelimit::{RateLimitConfig, RateLimitKey};
-use keycompute_server::{create_router, state::AppState};
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey};
+use apigateway_server::{create_router, state::AppState};
 use rust_decimal::Decimal;
 use serde_json::json;
 use tower::ServiceExt;
@@ -83,7 +83,7 @@ fn assert_rate_limit_error(body: &serde_json::Value) {
 }
 
 fn encrypted_account_key(provider: &str) -> String {
-    keycompute_runtime::encrypt_api_key(&format!("test-{provider}-key"))
+    apigateway_runtime::encrypt_api_key(&format!("test-{provider}-key"))
         .expect("test provider key should be encrypted")
         .into_inner()
 }
@@ -96,7 +96,7 @@ async fn fund_rate_limit_test_user(
     // Generation admission reserves balance before recording RPM. Keep these
     // tests focused on account-aware rate limits by providing enough credit to
     // pass the billing gate and reach the limiter under test.
-    keycompute_db::UserBalance::recharge(
+    apigateway_db::UserBalance::recharge(
         pool,
         tenant_id,
         user_id,
@@ -140,7 +140,7 @@ async fn postgres_account_rpm_limit_from_db_is_enforced_for_all_generation_endpo
     let chat_model = format!("gpt-all-routes-chat-{test_id}");
     let anthropic_model = format!("claude-all-routes-{test_id}");
     let responses_model = format!("gpt-all-routes-responses-{test_id}");
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -160,7 +160,7 @@ async fn postgres_account_rpm_limit_from_db_is_enforced_for_all_generation_endpo
     .await
     .expect("test openai account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -332,7 +332,7 @@ async fn postgres_tenant_rpm_cap_is_not_widened_by_a_provider_account() {
     .await
     .expect("test API key should be created");
     let model = format!("gpt-tenant-cap-{test_id}");
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -414,7 +414,7 @@ async fn postgres_account_rpm_limit_from_db_is_account_specific_for_same_triplet
     let pass_model = format!("gpt-triplet-pass-{test_id}");
     let block_model = format!("gpt-triplet-block-{test_id}");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -434,7 +434,7 @@ async fn postgres_account_rpm_limit_from_db_is_account_specific_for_same_triplet
     .await
     .expect("test pass account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -556,7 +556,7 @@ async fn postgres_account_rpm_limit_from_db_is_account_specific_for_same_triplet
     let pass_model = format!("claude-rpm-triplet-pass-messages-{test_id}");
     let block_model = format!("claude-rpm-triplet-block-messages-{test_id}");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -576,7 +576,7 @@ async fn postgres_account_rpm_limit_from_db_is_account_specific_for_same_triplet
     .await
     .expect("test pass messages account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -701,7 +701,7 @@ async fn postgres_account_rpm_limit_from_db_is_account_specific_for_same_triplet
     let pass_model = format!("gpt-rpm-triplet-pass-responses-{test_id}");
     let block_model = format!("gpt-rpm-triplet-block-responses-{test_id}");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -721,7 +721,7 @@ async fn postgres_account_rpm_limit_from_db_is_account_specific_for_same_triplet
     .await
     .expect("test pass responses account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -856,7 +856,7 @@ async fn postgres_account_tpm_limit_from_db_is_enforced_for_all_generation_endpo
     let chat_model = format!("gpt-all-tpm-chat-{test_id}");
     let anthropic_model = format!("claude-all-tpm-{test_id}");
     let responses_model = format!("gpt-all-tpm-responses-{test_id}");
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -876,7 +876,7 @@ async fn postgres_account_tpm_limit_from_db_is_enforced_for_all_generation_endpo
     .await
     .expect("test openai account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1037,7 +1037,7 @@ async fn postgres_account_tpm_limit_from_db_is_account_specific_for_same_triplet
     let pass_model = format!("gpt-tpm-triplet-pass-{test_id}");
     let block_model = format!("gpt-tpm-triplet-block-{test_id}");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1057,7 +1057,7 @@ async fn postgres_account_tpm_limit_from_db_is_account_specific_for_same_triplet
     .await
     .expect("test pass account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1180,7 +1180,7 @@ async fn postgres_account_tpm_limit_from_db_is_account_specific_for_same_triplet
     let pass_model = format!("claude-tpm-triplet-pass-messages-{test_id}");
     let block_model = format!("claude-tpm-triplet-block-messages-{test_id}");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1200,7 +1200,7 @@ async fn postgres_account_tpm_limit_from_db_is_account_specific_for_same_triplet
     .await
     .expect("test pass messages account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1325,7 +1325,7 @@ async fn postgres_account_tpm_limit_from_db_is_account_specific_for_same_triplet
     let pass_model = format!("gpt-tpm-triplet-pass-responses-{test_id}");
     let block_model = format!("gpt-tpm-triplet-block-responses-{test_id}");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1345,7 +1345,7 @@ async fn postgres_account_tpm_limit_from_db_is_account_specific_for_same_triplet
     .await
     .expect("test pass responses account should be created");
 
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1470,7 +1470,7 @@ async fn postgres_account_rpm_limit_from_db_is_enforced_for_request_key_triplet(
     .expect("test API key should be created");
 
     let model = format!("gpt-rpm-{test_id}");
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1590,7 +1590,7 @@ async fn postgres_responses_rpm_rejection_releases_idempotency_claim_for_retry()
     .await
     .expect("test API key should be created");
     let model = format!("gpt-rpm-responses-cleanup-{test_id}");
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),
@@ -1691,7 +1691,7 @@ async fn postgres_account_tpm_limit_from_db_is_enforced_for_triplet_key() {
     .expect("test API key should be created");
 
     let model = format!("gpt-tpm-{test_id}");
-    keycompute_db::Account::create(
+    apigateway_db::Account::create(
         &pool,
         &CreateAccountRequest {
             tenant_id: Some(tenant.id),

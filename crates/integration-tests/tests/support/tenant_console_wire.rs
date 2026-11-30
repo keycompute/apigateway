@@ -5,7 +5,7 @@ use client_api::api::{
     tenant_control::{self as client, CreateInvitation, InvitationToken, MemberPatch, TenantPatch},
 };
 use client_api::{ApiClient, AuthApi, ClientConfig, TenantControlApi, UserApi};
-use keycompute_types::{MembershipStatus, TenantRole};
+use apigateway_types::{MembershipStatus, TenantRole};
 use uuid::Uuid;
 
 struct Server {

@@ -416,7 +416,7 @@ mod tests {
             .split_once("\n        }")
             .expect("model-bound chat location must be closed")
             .0;
-        assert!(chat.contains("proxy_pass         http://keycompute_backend;"));
+        assert!(chat.contains("proxy_pass         http://apigateway_backend;"));
         assert!(chat.contains("client_max_body_size 96m;"));
         assert!(chat.contains("proxy_request_buffering off;"));
         assert!(chat.contains("proxy_buffering    off;"));
@@ -435,7 +435,7 @@ mod tests {
             .split_once("\n        }")
             .expect("NodeDispatch chat location must be closed")
             .0;
-        assert!(chat.contains("proxy_pass         http://keycompute_backend;"));
+        assert!(chat.contains("proxy_pass         http://apigateway_backend;"));
         assert!(chat.contains("client_max_body_size 96m;"));
         assert!(chat.contains("proxy_request_buffering off;"));
         assert!(chat.contains("proxy_buffering    off;"));

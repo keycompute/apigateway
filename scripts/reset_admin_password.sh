@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# reset_admin_password.sh — KeyCompute 管理员密码一键重置脚本
+# reset_admin_password.sh — ApiGateway 管理员密码一键重置脚本
 #
 # 使用方法：
 #   chmod +x reset_admin_password.sh
@@ -35,7 +35,7 @@ DB_NAME_OVERRIDE="${KC_RESET_DB_NAME:-}"
 DB_PASSWORD_OVERRIDE="${KC_RESET_DB_PASSWORD:-}"
 
 # 默认管理员参数（用于脚本自动补齐）。密码按产品约定固定为 12345，脚本不读取 stdin。
-DEFAULT_ADMIN_EMAIL="${KC_RESET_ADMIN_EMAIL:-${KC__DEFAULT_ADMIN_EMAIL:-admin@keycompute.local}}"
+DEFAULT_ADMIN_EMAIL="${KC_RESET_ADMIN_EMAIL:-${KC__DEFAULT_ADMIN_EMAIL:-admin@apigateway.local}}"
 DEFAULT_ADMIN_NAME="${KC_RESET_ADMIN_NAME:-Platform Administrator}"
 DEFAULT_PASSWORD="12345"
 PYTHON_BIN="python3"
@@ -168,7 +168,7 @@ resolve_database_container() {
 
     # 兼容仓库历史上两个固定容器名。只接受精确名称，不做
     # `*postgres*` 模糊匹配，避免选中 ains-postgres 等无关数据库。
-    for container_id in keycompute-postgres keycompute-postgres-primary; do
+    for container_id in apigateway-postgres apigateway-postgres-primary; do
         if container_is_running "${container_id}"; then
             printf '%s\n' "${container_id}"
             return 0
@@ -185,7 +185,7 @@ fi
 
 # ── 前置检查 ────────────────────────────────────────────────────────────────
 
-info "=== KeyCompute 管理员密码重置 ==="
+info "=== ApiGateway 管理员密码重置 ==="
 echo ""
 
 # 检查 Docker 是否可用
@@ -196,7 +196,7 @@ fi
 
 # 自动解析当前编排的写库容器
 if ! DB_CONTAINER="$(resolve_database_container)"; then
-    error "未找到当前 KeyCompute 项目正在运行的数据库容器！"
+    error "未找到当前 ApiGateway 项目正在运行的数据库容器！"
     info "可用的容器："
     docker ps --format '  {{.Names}}  ({{.Status}})'
     info "如使用自定义容器，可设置 KC_RESET_DB_CONTAINER=<name-or-id>"
@@ -206,8 +206,8 @@ DB_CONTAINER_NAME="$(container_display_name "${DB_CONTAINER}")"
 DB_USER="${DB_USER_OVERRIDE:-$(container_env_value "${DB_CONTAINER}" POSTGRES_USER)}"
 DB_NAME="${DB_NAME_OVERRIDE:-$(container_env_value "${DB_CONTAINER}" POSTGRES_DB)}"
 DB_PASSWORD="${DB_PASSWORD_OVERRIDE:-$(container_env_value "${DB_CONTAINER}" POSTGRES_PASSWORD)}"
-DB_USER="${DB_USER:-keycompute}"
-DB_NAME="${DB_NAME:-keycompute}"
+DB_USER="${DB_USER:-apigateway}"
+DB_NAME="${DB_NAME:-apigateway}"
 ok "数据库容器 ${DB_CONTAINER_NAME} 运行正常"
 info "数据库：${DB_NAME}（用户 ${DB_USER}）"
 
@@ -228,7 +228,7 @@ fi
 trap cleanup_argon2_venv EXIT
 if ! "${PYTHON_BIN}" -c "import argon2" 2>/dev/null; then
     warn "argon2-cffi 未安装，正在临时虚拟环境中安装固定版本..."
-    if ! "${PYTHON_BIN}" -m venv --clear "${ARGON2_VENV:=$(mktemp -d "${TMPDIR:-/tmp}/keycompute-argon2.XXXXXX")}"; then
+    if ! "${PYTHON_BIN}" -m venv --clear "${ARGON2_VENV:=$(mktemp -d "${TMPDIR:-/tmp}/apigateway-argon2.XXXXXX")}"; then
         error "无法创建临时 Python 虚拟环境，请安装 python3-venv"
         exit 1
     fi

@@ -10,7 +10,7 @@
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::database::{MockPasswordReset, MockUserTenantDatabase};
 use integration_tests::mocks::email::{MockEmailService, MockEmailType};
-use keycompute_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
+use apigateway_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
 use uuid::Uuid;
 
 const TEST_PUBLIC_APP_BASE_URL: &str = "https://app.example.com";
@@ -201,7 +201,7 @@ async fn test_password_reset_full_flow() {
     let new_hash = password_hasher.hash(new_password).unwrap();
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "step5_hash_new_password",
         "新密码哈希成功",
         !new_hash.is_empty(),
@@ -209,7 +209,7 @@ async fn test_password_reset_full_flow() {
 
     // 6. 验证新旧密码不同
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "step6_different_hashes",
         "新旧密码哈希不同",
         old_hash != new_hash,
@@ -218,7 +218,7 @@ async fn test_password_reset_full_flow() {
     // 7. 验证新密码有效
     let verify_new = password_hasher.verify(new_password, &new_hash).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "step7_verify_new_password",
         "新密码验证通过",
         verify_new,
@@ -227,7 +227,7 @@ async fn test_password_reset_full_flow() {
     // 8. 验证旧密码不再有效（使用新哈希时）
     let verify_old_with_new = password_hasher.verify(old_password, &new_hash).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "step8_old_password_invalid",
         "旧密码在新哈希下无效",
         !verify_old_with_new,
@@ -248,14 +248,14 @@ async fn test_password_reset_security() {
     let invalid_email = "not-an-email";
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "validate_email_format",
         "有效邮箱通过验证",
         email_validator.validate(valid_email).is_ok(),
     );
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "reject_invalid_email",
         "无效邮箱被拒绝",
         email_validator.validate(invalid_email).is_err(),
@@ -280,7 +280,7 @@ async fn test_password_reset_security() {
     // 3. 验证邮箱规范化
     let normalized = email_validator.normalize("  User@Example.COM  ");
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_normalization",
         format!("规范化: '{}' -> '{}'", "  User@Example.COM  ", normalized),
         normalized == "user@example.com",
@@ -302,7 +302,7 @@ fn test_password_strength_on_reset() {
     for pwd in strong_passwords {
         let result = validator.validate(pwd);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "validate_strong",
             format!("强密码通过: {}", &pwd[..8]),
             result.is_ok(),
@@ -321,7 +321,7 @@ fn test_password_strength_on_reset() {
     for (pwd, reason) in weak_passwords {
         let result = validator.validate(pwd);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "reject_weak",
             format!("拒绝弱密码 ({}): {}", reason, pwd),
             result.is_err(),
@@ -444,7 +444,7 @@ fn test_password_hash_update() {
     // 1. 初始密码哈希
     let hash1 = hasher.hash(password1).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "initial_hash",
         "初始密码哈希成功",
         !hash1.is_empty(),
@@ -452,7 +452,7 @@ fn test_password_hash_update() {
 
     // 2. 验证初始密码
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "verify_initial",
         "初始密码验证通过",
         hasher.verify(password1, &hash1).unwrap(),
@@ -461,7 +461,7 @@ fn test_password_hash_update() {
     // 3. 新密码哈希（模拟重置后）
     let hash2 = hasher.hash(password2).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "new_hash",
         "新密码哈希成功",
         !hash2.is_empty(),
@@ -469,7 +469,7 @@ fn test_password_hash_update() {
 
     // 4. 验证哈希不同
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "hashes_different",
         "新旧哈希不同",
         hash1 != hash2,
@@ -477,7 +477,7 @@ fn test_password_hash_update() {
 
     // 5. 验证新密码
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "verify_new",
         "新密码验证通过",
         hasher.verify(password2, &hash2).unwrap(),
@@ -485,7 +485,7 @@ fn test_password_hash_update() {
 
     // 6. 旧密码在新哈希下无效
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "old_password_invalid",
         "旧密码在新哈希下无效",
         !hasher.verify(password1, &hash2).unwrap(),

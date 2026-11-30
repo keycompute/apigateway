@@ -125,7 +125,7 @@ pub struct PublicSettings {
 impl Default for PublicSettings {
     fn default() -> Self {
         Self {
-            site_name: "KeyCompute".to_string(),
+            site_name: "ApiGateway".to_string(),
             site_description: Some("AI token compute service platform".to_string()),
             site_logo_url: None,
             site_favicon_url: None,

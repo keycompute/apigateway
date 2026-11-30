@@ -36,7 +36,7 @@ impl Default for ProxyConfig {
             pool_idle_timeout: Duration::from_secs(10),
             tcp_keepalive: Some(Duration::from_secs(15)),
             enable_tracing: true,
-            user_agent: format!("KeyCompute-Gateway/{}", env!("CARGO_PKG_VERSION")),
+            user_agent: format!("ApiGateway-Gateway/{}", env!("CARGO_PKG_VERSION")),
         }
     }
 }

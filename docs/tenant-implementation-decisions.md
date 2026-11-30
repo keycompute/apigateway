@@ -55,7 +55,7 @@ is `github.com/QuantumNous/new-api`, not a Cargo workspace member. Its user IDs
 are integers, roles are Common/Admin/Root, and authorization uses its own
 session/Casbin model. Its compose file names a separate `new-api` database.
 Tracked Rust sources and deployment configuration have no integration with it;
-the running KeyCompute compose services do not contain this Go application.
+the running ApiGateway compose services do not contain this Go application.
 
 These are independent identity namespaces. Go roles, cookies, sessions, JWTs,
 and database tables are not Rust memberships or platform roles. Any optional

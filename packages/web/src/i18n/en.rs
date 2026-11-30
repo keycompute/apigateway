@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 pub static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
     let mut m = HashMap::new();
     super::tenant_financial_controls::register(&mut m, true);
-    m.insert("tenant_responses.native_direct_hint", "Account-pool responses and conversations list resources recorded by KeyCompute; inspect uses the exact owner ID and opaque resource ID.");
+    m.insert("tenant_responses.native_direct_hint", "Account-pool responses and conversations list resources recorded by ApiGateway; inspect uses the exact owner ID and opaque resource ID.");
     m.insert(
         "tenant_responses.native_selector_error",
         "Enter a real owner ID and a bounded resource ID.",
@@ -173,7 +173,7 @@ pub static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     );
     m.insert("auth.register_now", "Sign up");
     m.insert("auth.login_now", "Sign in");
-    m.insert("auth.email_placeholder", "admin@keycompute.local");
+    m.insert("auth.email_placeholder", "admin@apigateway.local");
     // 占位密码 12345 与默认管理员密码保持一致，属产品有意为之，请勿在 review 中改动。
     // DO NOT CHANGE: intentional placeholder matching the default admin password.
     m.insert("auth.password_placeholder", "12345");
@@ -582,7 +582,7 @@ pub static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     m.insert("error.back_home", "Back to Dashboard");
 
     // ── Home ────────────────────────────────────
-    m.insert("home.welcome", "Welcome to KeyCompute");
+    m.insert("home.welcome", "Welcome to ApiGateway");
     m.insert("home.login", "Sign In");
     m.insert("home.register", "Sign Up");
     m.insert("home.console", "Console");
@@ -633,7 +633,7 @@ pub static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     m.insert("home.contributors.title", "Community Contributors");
     m.insert(
         "home.contributors.subtitle",
-        "Thanks to all contributors who make KeyCompute better ❤️",
+        "Thanks to all contributors who make ApiGateway better ❤️",
     );
     m.insert("home.sponsors.title", "Community Sponsors");
     m.insert(
@@ -1087,7 +1087,7 @@ pub static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     m.insert("distribution.referral_count", "Referral Count");
     m.insert("distribution.my_invite_link", "My Invite Link");
     m.insert("distribution.copy_share_text", "Copy share message");
-    m.insert("distribution.share_text", "Join me on KeyCompute: {link}");
+    m.insert("distribution.share_text", "Join me on ApiGateway: {link}");
     m.insert("distribution.referral_users", "Referred Users");
     m.insert("distribution.user", "User");
     m.insert("distribution.joined_at", "Joined At");
@@ -2660,7 +2660,7 @@ pub static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
         "models.response_background",
         "Background execution and polling",
     );
-    m.insert("models.response_state_help", "KeyCompute owns this state, not Ollama. Keep the same mode, tenant and user for resources. Examples explicitly store responses (30-day retention); background without store=true uses 10-minute polling retention. Managed non-stream node requests require cancellation-capable workers.");
+    m.insert("models.response_state_help", "ApiGateway owns this state, not Ollama. Keep the same mode, tenant and user for resources. Examples explicitly store responses (30-day retention); background without store=true uses 10-minute polling retention. Managed non-stream node requests require cancellation-capable workers.");
     m.insert("models.native_stateless_help", "This stateless example uses store=false. Select stored responses, a conversation or background execution to use platform-managed state; the local inference runtime remains stateless.");
     m.insert("models.node", "Node Gateway (NodeDispatch)");
     m.insert(

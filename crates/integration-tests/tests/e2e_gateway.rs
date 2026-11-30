@@ -117,7 +117,7 @@ fn test_gateway_backoff() {
 /// 测试 Failover 管理
 #[test]
 fn test_gateway_failover() {
-    use keycompute_types::ExecutionTarget;
+    use apigateway_types::ExecutionTarget;
     use uuid::Uuid;
 
     let mut chain = VerificationChain::new();

@@ -54,7 +54,7 @@ class Database:
             ["docker", "exec", self.container, "createdb", "-U", self.role, self.name],
             check=True, capture_output=True, text=True,
         )
-        schema = (ROOT / "crates/keycompute-db/migrations/001_init.sql").read_text()
+        schema = (ROOT / "crates/apigateway-db/migrations/001_init.sql").read_text()
         self.sql("BEGIN;\n" + schema + "\nCOMMIT;")
 
     def sql(self, sql: str, success: bool = True) -> str:
@@ -213,7 +213,7 @@ def run(db: Database) -> None:
     print("PASS: tenant and actor deletion preserve historical audit identity")
 
     before = db.sql("SELECT COUNT(*) FROM tenant_audit_events;")
-    schema = (ROOT / "crates/keycompute-db/migrations/001_init.sql").read_text()
+    schema = (ROOT / "crates/apigateway-db/migrations/001_init.sql").read_text()
     db.sql("BEGIN;\n" + schema + "\nCOMMIT;")
     assert db.sql("SELECT COUNT(*) FROM tenant_audit_events;") == before
     assert db.sql("SELECT COUNT(*) FROM users WHERE platform_role='root' AND status='active';") == "1"

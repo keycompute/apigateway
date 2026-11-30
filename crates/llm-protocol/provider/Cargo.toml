@@ -7,7 +7,7 @@ edition = "2024"
 test-support = []
 
 [dependencies]
-keycompute-types = { workspace = true }
+apigateway-types = { workspace = true }
 async-trait = "0.1"
 bytes = "1"
 futures = "0.3"

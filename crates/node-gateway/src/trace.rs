@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use keycompute_types::{
+use apigateway_types::{
     AttemptStatus, AttemptTraceFinish, BillingStatus, ErrorOrigin, NodeTaskCompleteAction,
     RequestExecutionFailure, RequestStatus, StreamEndReason, TraceErrorCategory, TraceErrorInfo,
 };

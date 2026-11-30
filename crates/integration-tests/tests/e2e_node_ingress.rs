@@ -12,22 +12,22 @@ use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::models::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
     node_session::{CreateNodeSessionRequest, NodeSession},
     passthrough_binding::{CreatePassthroughBindingRequest, PassthroughBinding},
     pricing_model::{BillingDimension, CreatePricingRequest, PricingScopeType},
 };
-use keycompute_db::{
+use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UserBalance,
 };
-use keycompute_ratelimit::RateLimitKey;
-use keycompute_server::{
+use apigateway_ratelimit::RateLimitKey;
+use apigateway_server::{
     AppState, create_router,
     state::{AppStateConfig, RateLimitBackendConfig},
 };
-use keycompute_types::node::{NodeTaskEnvelope, NodeTaskResult};
+use apigateway_types::node::{NodeTaskEnvelope, NodeTaskResult};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
@@ -129,11 +129,11 @@ fn expect(r: HttpResult, status: StatusCode) -> Value {
 }
 
 async fn scoped_jwt(state: &AppState, db: &DatabaseConnection, user: &TenantActor) -> String {
-    let tenant = keycompute_db::Tenant::find_by_id(db, user.tenant_id)
+    let tenant = apigateway_db::Tenant::find_by_id(db, user.tenant_id)
         .await
         .unwrap()
         .unwrap();
-    let membership = keycompute_db::TenantMembership::find(db, user.tenant_id, user.id)
+    let membership = apigateway_db::TenantMembership::find(db, user.tenant_id, user.id)
         .await
         .unwrap()
         .unwrap();
@@ -211,7 +211,7 @@ impl Fixture {
         .unwrap();
         let owner_tenant = tenant.clone(); // Private nodes serve their own tenant only.
         let owner = create_test_user(&db, owner_tenant.id, "nt-worker", &run).await;
-        keycompute_runtime::set_global_crypto("LXmXUgcaoZePsWayXJN2E5Wa9/zpkl/vOTwnLNy/oLc=")
+        apigateway_runtime::set_global_crypto("LXmXUgcaoZePsWayXJN2E5Wa9/zpkl/vOTwnLNy/oLc=")
             .unwrap();
         let shared = format!("{prefix}gemma3:{run}");
         let node_only = format!("node-only-{run}");
@@ -235,7 +235,7 @@ impl Fixture {
                         provider: "openai".into(),
                         name: format!("nt-{channel}-{run}"),
                         endpoint: format!("http://{address}/{channel}/v1"),
-                        upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(
+                        upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(
                             "local-test-upstream",
                         )
                         .unwrap()
@@ -294,15 +294,15 @@ impl Fixture {
             &db,
             &CreateNodeSessionRequest {
                 native_profiles_json: serde_json::json!([
-                    keycompute_types::node_capability::NativeModelProfile::plain_chat(
+                    apigateway_types::node_capability::NativeModelProfile::plain_chat(
                         shared.clone()
                     ),
-                    keycompute_types::node_capability::NativeModelProfile::plain_chat(
+                    apigateway_types::node_capability::NativeModelProfile::plain_chat(
                         node_only.clone()
                     )
                 ]),
                 native_operations_json: serde_json::json!(["chat"]),
-                scope: keycompute_db::NodeSessionScope::for_node(&node),
+                scope: apigateway_db::NodeSessionScope::for_node(&node),
                 session_token_hash: hex::encode(Sha256::digest(Uuid::new_v4().as_bytes())),
                 expires_at: Utc::now() + ChronoDuration::hours(1),
                 accepted_models_json: json!([shared, node_only]),
@@ -318,14 +318,14 @@ impl Fixture {
         .await
         .unwrap();
         let config = AppStateConfig {
-            rate_limit: RateLimitBackendConfig::Redis(keycompute_config::RedisConfig {
+            rate_limit: RateLimitBackendConfig::Redis(apigateway_config::RedisConfig {
                 url: integration_tests::common::resolve_redis_url(),
                 pool_size: 8,
                 node_poll_pool_size: 4,
                 node_result_pool_size: 4,
                 ..Default::default()
             }),
-            node_gateway: Some(keycompute_config::NodeGatewayConfig {
+            node_gateway: Some(apigateway_config::NodeGatewayConfig {
                 poll_timeout_secs: Some(2),
                 task_deadline_secs: Some(10),
                 complete_grace_secs: Some(2),
@@ -415,7 +415,7 @@ impl Fixture {
             })
             .await
             .expect("no Node task arrived");
-            let response = keycompute_types::node_native::NodeNativeHttpResult {
+            let response = apigateway_types::node_native::NodeNativeHttpResult {
                 status: 200,
                 headers: vec![],
                 body: completion(&task.model, "node-worker"),
@@ -1135,7 +1135,7 @@ async fn native_claim_uses_immutable_session_permission_not_node_metadata() {
         &f.db,
         &CreateNodeSessionRequest {
             native_profiles_json: json!([]),
-            scope: keycompute_db::NodeSessionScope::for_node(&f.node),
+            scope: apigateway_db::NodeSessionScope::for_node(&f.node),
             session_token_hash: hex::encode(Sha256::digest(Uuid::new_v4().as_bytes())),
             accepted_models_json: json!([f.shared]),
             native_operations_json: json!([]),
@@ -1146,7 +1146,7 @@ async fn native_claim_uses_immutable_session_permission_not_node_metadata() {
     .unwrap();
     f.db.execute(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE nodes SET capabilities_json=capabilities_json || '{\"native_operations\":[\"chat\"]}'::jsonb WHERE id=$1",[f.node.id.into()])).await.unwrap();
-    let payload = keycompute_types::node::NodeTaskPayload {
+    let payload = apigateway_types::node::NodeTaskPayload {
         dispatch_identity: integration_tests::db::fixture_dispatch_identity(
             &f.db,
             f.user.tenant_id,
@@ -1157,8 +1157,8 @@ async fn native_claim_uses_immutable_session_permission_not_node_metadata() {
         chat: None,
         image_generation: None,
         image_edit: None,
-        native: Some(keycompute_types::node_native::NodeNativeRequest {
-            operation: keycompute_types::node_native::NodeNativeOperation::Chat,
+        native: Some(apigateway_types::node_native::NodeNativeRequest {
+            operation: apigateway_types::node_native::NodeNativeOperation::Chat,
             body: f.body(&f.shared, false),
             headers: vec![],
         }),
@@ -1183,7 +1183,7 @@ async fn native_claim_uses_immutable_session_permission_not_node_metadata() {
         .unwrap()
         .unwrap();
     assert!(envelope.payload.native.is_some());
-    let response = keycompute_types::node_native::NodeNativeHttpResult {
+    let response = apigateway_types::node_native::NodeNativeHttpResult {
         status: 200,
         headers: vec![],
         body: completion(&f.shared, "native"),
@@ -1217,7 +1217,7 @@ async fn uncertain_native_execution_failure_is_terminal_and_cannot_be_requeued()
             f.user.tenant_id,
             f.user.id,
             f.shared.clone(),
-            keycompute_types::node::NodeTaskPayload {
+            apigateway_types::node::NodeTaskPayload {
                 dispatch_identity: integration_tests::db::fixture_dispatch_identity(
                     &f.db,
                     f.user.tenant_id,
@@ -1228,8 +1228,8 @@ async fn uncertain_native_execution_failure_is_terminal_and_cannot_be_requeued()
                 chat: None,
                 image_generation: None,
                 image_edit: None,
-                native: Some(keycompute_types::node_native::NodeNativeRequest {
-                    operation: keycompute_types::node_native::NodeNativeOperation::Chat,
+                native: Some(apigateway_types::node_native::NodeNativeRequest {
+                    operation: apigateway_types::node_native::NodeNativeOperation::Chat,
                     body: f.body(&f.shared, false),
                     headers: vec![],
                 }),
@@ -1260,10 +1260,10 @@ async fn uncertain_native_execution_failure_is_terminal_and_cannot_be_requeued()
     assert_eq!(response.task_status, "failed");
     assert_eq!(
         response.action,
-        keycompute_types::node::NodeTaskCompleteAction::Failed
+        apigateway_types::node::NodeTaskCompleteAction::Failed
     );
     assert!(
-        keycompute_db::models::node_task::NodeTask::requeue(&f.db, task.id)
+        apigateway_db::models::node_task::NodeTask::requeue(&f.db, task.id)
             .await
             .is_err()
     );
@@ -1275,7 +1275,7 @@ async fn uncertain_native_execution_failure_is_terminal_and_cannot_be_requeued()
             .unwrap()
             .is_none()
     );
-    let row = keycompute_db::models::node_task::NodeTask::find_by_id(&f.db, task.id)
+    let row = apigateway_db::models::node_task::NodeTask::find_by_id(&f.db, task.id)
         .await
         .unwrap()
         .unwrap();
@@ -1300,13 +1300,13 @@ async fn native_capable_worker_can_claim_legacy_work_without_native_queue_starva
                 tenant,
                 user,
                 model.clone(),
-                keycompute_types::node::NodeTaskPayload {
+                apigateway_types::node::NodeTaskPayload {
                     dispatch_identity,
                     request_id: Uuid::new_v4(),
                     native: None,
                     image_generation: None,
                     image_edit: None,
-                    chat: Some(keycompute_types::ChatCompletionRequest::new(model, vec![])),
+                    chat: Some(apigateway_types::ChatCompletionRequest::new(model, vec![])),
                 },
             )
             .await
@@ -1350,16 +1350,16 @@ async fn native_capable_worker_can_claim_legacy_work_without_native_queue_starva
 
 fn native_caps(
     model: &str,
-    features: Vec<keycompute_types::node_capability::NativeFeature>,
-) -> keycompute_types::node::NodeCapabilities {
-    let mut profile = keycompute_types::node_capability::NativeModelProfile::plain_chat(model);
+    features: Vec<apigateway_types::node_capability::NativeFeature>,
+) -> apigateway_types::node::NodeCapabilities {
+    let mut profile = apigateway_types::node_capability::NativeModelProfile::plain_chat(model);
     profile.features = features;
-    keycompute_types::node::NodeCapabilities {
+    apigateway_types::node::NodeCapabilities {
         runtime: "ollama".into(),
-        models: vec![keycompute_types::node::NodeModelCapability {
+        models: vec![apigateway_types::node::NodeModelCapability {
             model: model.into(),
         }],
-        native_operations: vec![keycompute_types::node_native::NodeNativeOperation::Chat],
+        native_operations: vec![apigateway_types::node_native::NodeNativeOperation::Chat],
         native_profiles: vec![profile],
         runtime_version: Some("0.16.0-test".into()),
     }
@@ -1382,7 +1382,7 @@ async fn native_tool_requirements_are_checked_before_route_and_again_at_claim() 
             f.user.tenant_id,
             f.user.id,
             f.shared.clone(),
-            keycompute_types::node::NodeTaskPayload {
+            apigateway_types::node::NodeTaskPayload {
                 dispatch_identity: integration_tests::db::fixture_dispatch_identity(
                     &f.db,
                     f.user.tenant_id,
@@ -1393,8 +1393,8 @@ async fn native_tool_requirements_are_checked_before_route_and_again_at_claim() 
                 chat: None,
                 image_generation: None,
                 image_edit: None,
-                native: Some(keycompute_types::node_native::NodeNativeRequest {
-                    operation: keycompute_types::node_native::NodeNativeOperation::Chat,
+                native: Some(apigateway_types::node_native::NodeNativeRequest {
+                    operation: apigateway_types::node_native::NodeNativeOperation::Chat,
                     body: body.clone(),
                     headers: vec![],
                 }),
@@ -1420,7 +1420,7 @@ async fn native_tool_requirements_are_checked_before_route_and_again_at_claim() 
     );
     let caps = native_caps(
         &f.shared,
-        vec![keycompute_types::node_capability::NativeFeature::Tools],
+        vec![apigateway_types::node_capability::NativeFeature::Tools],
     );
     let upgraded = service
         .store
@@ -1442,7 +1442,7 @@ async fn native_tool_requirements_are_checked_before_route_and_again_at_claim() 
             f.node.id,
             upgraded.session_id,
             NodeTaskResult::NativeSucceeded {
-                response: keycompute_types::node_native::NodeNativeHttpResult {
+                response: apigateway_types::node_native::NodeNativeHttpResult {
                     status: 200,
                     headers: vec![],
                     body: completion(&f.shared, "tools"),
@@ -1461,17 +1461,17 @@ async fn capability_renewal_is_retry_safe_and_old_session_only_finishes_existing
     let secret = format!("isolated-session-{}", Uuid::new_v4());
     // A credential hash is immutable. Give this fixture a real fresh session
     // with a known credential before any task is leased to it.
-    keycompute_db::models::node_session::NodeSession::revoke_in_scope(
+    apigateway_db::models::node_session::NodeSession::revoke_in_scope(
         &f.db,
         f.session.scope(),
         f.session.id,
     )
     .await
     .unwrap();
-    f.session = keycompute_db::models::node_session::NodeSession::create(
+    f.session = apigateway_db::models::node_session::NodeSession::create(
         &f.db,
-        &keycompute_db::models::node_session::CreateNodeSessionRequest {
-            scope: keycompute_db::NodeSessionScope::for_node(&f.node),
+        &apigateway_db::models::node_session::CreateNodeSessionRequest {
+            scope: apigateway_db::NodeSessionScope::for_node(&f.node),
             session_token_hash: hex::encode(Sha256::digest(secret.as_bytes())),
             expires_at: f.session.expires_at,
             accepted_models_json: f.session.accepted_models_json.clone(),
@@ -1488,7 +1488,7 @@ async fn capability_renewal_is_retry_safe_and_old_session_only_finishes_existing
             f.user.tenant_id,
             f.user.id,
             f.shared.clone(),
-            keycompute_types::node::NodeTaskPayload {
+            apigateway_types::node::NodeTaskPayload {
                 dispatch_identity: integration_tests::db::fixture_dispatch_identity(
                     &f.db,
                     f.user.tenant_id,
@@ -1499,8 +1499,8 @@ async fn capability_renewal_is_retry_safe_and_old_session_only_finishes_existing
                 chat: None,
                 image_generation: None,
                 image_edit: None,
-                native: Some(keycompute_types::node_native::NodeNativeRequest {
-                    operation: keycompute_types::node_native::NodeNativeOperation::Chat,
+                native: Some(apigateway_types::node_native::NodeNativeRequest {
+                    operation: apigateway_types::node_native::NodeNativeOperation::Chat,
                     body: f.body(&f.shared, false),
                     headers: vec![],
                 }),
@@ -1526,7 +1526,7 @@ async fn capability_renewal_is_retry_safe_and_old_session_only_finishes_existing
     let old = f.session.native_profiles_json.clone();
     let caps = native_caps(
         &f.shared,
-        vec![keycompute_types::node_capability::NativeFeature::Tools],
+        vec![apigateway_types::node_capability::NativeFeature::Tools],
     );
     let request = json!({"protocol_version":"node.v1","node_id":f.node.id,"session_id":f.session.id,"capabilities":caps});
     let renewed = expect(
@@ -1575,7 +1575,7 @@ async fn capability_renewal_is_retry_safe_and_old_session_only_finishes_existing
         StatusCode::UNAUTHORIZED,
     );
     let result = NodeTaskResult::NativeSucceeded {
-        response: keycompute_types::node_native::NodeNativeHttpResult {
+        response: apigateway_types::node_native::NodeNativeHttpResult {
             status: 200,
             headers: vec![],
             body: completion(&f.shared, "completed-old-lease"),
@@ -1606,7 +1606,7 @@ async fn native_byte_and_output_limits_are_enforced_by_sql_claim() {
             f.user.tenant_id,
             f.user.id,
             f.shared.clone(),
-            keycompute_types::node::NodeTaskPayload {
+            apigateway_types::node::NodeTaskPayload {
                 dispatch_identity: integration_tests::db::fixture_dispatch_identity(
                     &f.db,
                     f.user.tenant_id,
@@ -1617,8 +1617,8 @@ async fn native_byte_and_output_limits_are_enforced_by_sql_claim() {
                 chat: None,
                 image_generation: None,
                 image_edit: None,
-                native: Some(keycompute_types::node_native::NodeNativeRequest {
-                    operation: keycompute_types::node_native::NodeNativeOperation::Chat,
+                native: Some(apigateway_types::node_native::NodeNativeRequest {
+                    operation: apigateway_types::node_native::NodeNativeOperation::Chat,
                     body: f.body(&f.shared, false),
                     headers: vec![],
                 }),
@@ -1684,7 +1684,7 @@ async fn native_byte_and_output_limits_are_enforced_by_sql_claim() {
             f.node.id,
             ready.session_id,
             NodeTaskResult::NativeSucceeded {
-                response: keycompute_types::node_native::NodeNativeHttpResult {
+                response: apigateway_types::node_native::NodeNativeHttpResult {
                     status: 200,
                     headers: vec![],
                     body: completion(&f.shared, "bounded"),
@@ -1731,19 +1731,19 @@ async fn a_native_backlog_does_not_starve_queued_legacy_work() {
     let service = f.state.node_gateway.as_ref().unwrap();
     let redis = node_gateway::NodeGatewayRedis::new(
         Arc::new(
-            keycompute_runtime::redis_store::RedisRuntimeStore::new(
+            apigateway_runtime::redis_store::RedisRuntimeStore::new(
                 &std::env::var("REDIS_URL").unwrap(),
             )
             .unwrap(),
         ),
-        &keycompute_config::RedisConfig {
+        &apigateway_config::RedisConfig {
             url: std::env::var("REDIS_URL").unwrap(),
             ..Default::default()
         },
     )
     .unwrap();
     for native in [true, true, false] {
-        let payload = keycompute_types::node::NodeTaskPayload {
+        let payload = apigateway_types::node::NodeTaskPayload {
             dispatch_identity: integration_tests::db::fixture_dispatch_identity(
                 &f.db,
                 f.user.tenant_id,
@@ -1754,9 +1754,9 @@ async fn a_native_backlog_does_not_starve_queued_legacy_work() {
             image_generation: None,
             image_edit: None,
             chat: (!native)
-                .then(|| keycompute_types::ChatCompletionRequest::new(&f.shared, vec![])),
-            native: native.then(|| keycompute_types::node_native::NodeNativeRequest {
-                operation: keycompute_types::node_native::NodeNativeOperation::Chat,
+                .then(|| apigateway_types::ChatCompletionRequest::new(&f.shared, vec![])),
+            native: native.then(|| apigateway_types::node_native::NodeNativeRequest {
+                operation: apigateway_types::node_native::NodeNativeOperation::Chat,
                 body: f.body(&f.shared, false),
                 headers: vec![],
             }),

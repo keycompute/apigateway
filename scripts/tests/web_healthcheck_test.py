@@ -51,7 +51,7 @@ class ProbeConfigurationTests(unittest.TestCase):
                     args.extend(("-f", str(ROOT / filename)))
                 # Inspect only the probe; never emit the resolved environment.
                 config = json.loads(run(*args, "config", "--format", "json").stdout)
-                health = config["services"]["keycompute-web"]["healthcheck"]
+                health = config["services"]["apigateway-web"]["healthcheck"]
                 self.assertEqual(health["test"], ["CMD", *PROBE])
                 self.assertEqual(health["interval"], "30s")
                 self.assertEqual(health["timeout"], "5s")

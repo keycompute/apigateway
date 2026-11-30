@@ -3,7 +3,7 @@
 # Redis，因此生产启动会拒绝默认 JWT、默认节点 HMAC、缺失或无效的 Provider
 # API Key 加密密钥；全新数据库还会拒绝默认管理员引导密码。数据库、Redis、
 # 复制角色、SMTP 和支付示例凭据不会被应用统一拦截，生产部署仍须全部替换。
-# docker-compose.replicas.yml — KeyCompute 一主多从读写分离部署编排
+# docker-compose.replicas.yml — ApiGateway 一主多从读写分离部署编排
 #
 # 纯 docker-compose.yml 实现，零外部依赖（无需 Patroni / repmgr / pgpool-II）。
 # 主库（postgres-primary）通过 docker-entrypoint-initdb.d 机制自动创建复制角色
@@ -15,8 +15,8 @@
 #   postgres-replica1     — PostgreSQL 读从库 1（hot_standby）
 #   postgres-replica2     — PostgreSQL 读从库 2（hot_standby）
 #   redis                 — Redis 缓存（限流、会话存储）
-#   keycompute-server     — Axum 后端 API 服务（读写分离）
-#   keycompute-web        — Nginx + Dioxus WASM 前端
+#   apigateway-server     — Axum 后端 API 服务（读写分离）
+#   apigateway-web        — Nginx + Dioxus WASM 前端
 #   ollama                — Ollama 本地模型服务
 #   ollama-model-init     — 启动后自动拉取并预热指定模型
 #
@@ -25,7 +25,7 @@
 #   docker compose -f docker-compose.replicas.yml up -d
 #
 # 查看复制状态：
-#   docker exec keycompute-postgres-primary psql -U keycompute -d keycompute -c \
+#   docker exec apigateway-postgres-primary psql -U apigateway -d apigateway -c \
 #     "SELECT application_name, state, sync_state FROM pg_stat_replication;"
 #
 # 环境变量（需在 .env 或 shell 中设置）：
@@ -39,7 +39,7 @@
 #   KC__DEFAULT_ADMIN_PASSWORD    — 首次创建 platform root 身份的密码（首次必填，至少 12 字符）
 # =============================================================================
 
-name: keycompute-replicas
+name: apigateway-replicas
 
 x-replica-base: &replica-base
   image: postgres:16-alpine
@@ -49,10 +49,10 @@ x-replica-base: &replica-base
     postgres-primary:
       condition: service_healthy
   networks:
-    - keycompute-internal
+    - apigateway-internal
   restart: unless-stopped
   healthcheck:
-    test: ["CMD-SHELL", "pg_isready -U keycompute"]
+    test: ["CMD-SHELL", "pg_isready -U apigateway"]
     interval: 10s
     timeout: 5s
     retries: 5
@@ -79,7 +79,7 @@ services:
   postgres-primary:
     image: postgres:16-alpine
     pull_policy: missing
-    container_name: keycompute-postgres-primary
+    container_name: apigateway-postgres-primary
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |-
@@ -106,9 +106,9 @@ services:
           -c max_replication_slots=10 \
           -c wal_keep_size=512
     environment:
-      POSTGRES_USER: keycompute
+      POSTGRES_USER: apigateway
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-strong-password}
-      POSTGRES_DB: ${POSTGRES_DB:-keycompute}
+      POSTGRES_DB: ${POSTGRES_DB:-apigateway}
       REPLICATION_USER: replicator
       REPLICATION_PASSWORD: ${POSTGRES_REPLICA_PASSWORD:-${POSTGRES_PASSWORD:-change-me-strong-password}}
     ports:
@@ -116,10 +116,10 @@ services:
     volumes:
       - postgres-primary-data:/var/lib/postgresql/data
     networks:
-      - keycompute-internal
+      - apigateway-internal
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keycompute"]
+      test: ["CMD-SHELL", "pg_isready -U apigateway"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -142,7 +142,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   postgres-replica1:
     <<: *replica-base
-    container_name: keycompute-postgres-replica1
+    container_name: apigateway-postgres-replica1
     command:
       - |-
         set -eo pipefail
@@ -152,7 +152,7 @@ services:
         echo "Waiting for primary (postgres-primary:5432) to be ready..."
         for i in $(seq 1 30); do
           if PGPASSWORD="$${POSTGRES_PASSWORD}" pg_isready \
-            -h postgres-primary -U keycompute -q 2>/dev/null; then
+            -h postgres-primary -U apigateway -q 2>/dev/null; then
             echo "Primary ready after $${i}s"
             break
           fi
@@ -165,7 +165,7 @@ services:
           echo "=== PGDATA empty -- running pg_basebackup from primary ==="
 
           if ! PGPASSWORD="$${POSTGRES_PASSWORD}" pg_isready \
-            -h postgres-primary -U keycompute -q 2>/dev/null; then
+            -h postgres-primary -U apigateway -q 2>/dev/null; then
             echo "ERROR: Primary unreachable after 60s, cannot bootstrap replica"
             exit 1
           fi
@@ -200,7 +200,7 @@ services:
       PRIMARY_PORT: 5432
       REPLICATION_USER: replicator
       REPLICATION_PASSWORD: ${POSTGRES_REPLICA_PASSWORD:-${POSTGRES_PASSWORD:-change-me-strong-password}}
-      REPLICA_APP_NAME: keycompute-postgres-replica1
+      REPLICA_APP_NAME: apigateway-postgres-replica1
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -211,7 +211,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   postgres-replica2:
     <<: *replica-base
-    container_name: keycompute-postgres-replica2
+    container_name: apigateway-postgres-replica2
     command:
       - |-
         set -eo pipefail
@@ -220,7 +220,7 @@ services:
         echo "Waiting for primary (postgres-primary:5432) to be ready..."
         for i in $(seq 1 30); do
           if PGPASSWORD="$${POSTGRES_PASSWORD}" pg_isready \
-            -h postgres-primary -U keycompute -q 2>/dev/null; then
+            -h postgres-primary -U apigateway -q 2>/dev/null; then
             echo "Primary ready after $${i}s"
             break
           fi
@@ -232,7 +232,7 @@ services:
           echo "=== PGDATA empty -- running pg_basebackup from primary ==="
 
           if ! PGPASSWORD="$${POSTGRES_PASSWORD}" pg_isready \
-            -h postgres-primary -U keycompute -q 2>/dev/null; then
+            -h postgres-primary -U apigateway -q 2>/dev/null; then
             echo "ERROR: Primary unreachable after 60s, cannot bootstrap replica"
             exit 1
           fi
@@ -262,7 +262,7 @@ services:
       PRIMARY_PORT: 5432
       REPLICATION_USER: replicator
       REPLICATION_PASSWORD: ${POSTGRES_REPLICA_PASSWORD:-${POSTGRES_PASSWORD:-change-me-strong-password}}
-      REPLICA_APP_NAME: keycompute-postgres-replica2
+      REPLICA_APP_NAME: apigateway-postgres-replica2
     ports:
       - "127.0.0.1:5434:5432"
     volumes:
@@ -273,7 +273,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: keycompute-redis
+    container_name: apigateway-redis
     restart: unless-stopped
     command: >
       redis-server
@@ -286,7 +286,7 @@ services:
     volumes:
       - redis_data:/data
     networks:
-      - keycompute-internal
+      - apigateway-internal
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-change-me-redis-password}", "ping"]
       interval: 10s
@@ -300,7 +300,7 @@ services:
           cpus: "0.5"
 
   # ─────────────────────────────────────────────────────────────────────────
-  # keycompute-server — Axum 后端 API 服务（读写分离）
+  # apigateway-server — Axum 后端 API 服务（读写分离）
   #
   # 通过 KC__DATABASE_READ_URLS 将 SELECT 查询路由到两个从库，
   # 写操作（INSERT/UPDATE/DELETE）自动走主库。
@@ -323,7 +323,7 @@ services:
       - --appendonly
       - "no"
     networks:
-      - keycompute-internal
+      - apigateway-internal
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${CACHE_REDIS_PASSWORD:-change-me-cache-redis-password}", "ping"]
       interval: 10s
@@ -336,13 +336,13 @@ services:
           memory: 256m
           cpus: "0.5"
 
-  keycompute-server:
+  apigateway-server:
     build:
       context: .
       dockerfile: Dockerfile.server
     pull_policy: build
-    image: keycompute-server:latest
-    container_name: keycompute-server
+    image: apigateway-server:latest
+    container_name: apigateway-server
     restart: unless-stopped
     # Must exceed the application drain timeout plus final IO cleanup.
     stop_grace_period: ${KC_SERVER_STOP_GRACE_PERIOD:-130s}
@@ -363,7 +363,7 @@ services:
       KC__LOG_FORMAT: json
 
       # 数据库配置（写库 -> postgres-primary）
-      KC__DATABASE__URL: "postgres://${POSTGRES_USER:-keycompute}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres-primary:5432/${POSTGRES_DB:-keycompute}"
+      KC__DATABASE__URL: "postgres://${POSTGRES_USER:-apigateway}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres-primary:5432/${POSTGRES_DB:-apigateway}"
       KC__DATABASE__MAX_CONNECTIONS: ${KC__DATABASE__MAX_CONNECTIONS:-${DB_MAX_CONNECTIONS:-10}}
       KC__DATABASE__MIN_CONNECTIONS: ${KC__DATABASE__MIN_CONNECTIONS:-${DB_MIN_CONNECTIONS:-2}}
       KC__DATABASE__CONNECT_TIMEOUT_SECS: ${KC__DATABASE__CONNECT_TIMEOUT_SECS:-30}
@@ -371,7 +371,7 @@ services:
       KC__DATABASE__MAX_LIFETIME_SECS: ${KC__DATABASE__MAX_LIFETIME_SECS:-1800}
 
       # 读写分离：读库连接 URL（逗号分隔，由 config-rs list_separator 解析为 Vec）
-      KC__DATABASE_READ_URLS: "postgres://${POSTGRES_USER:-keycompute}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres-replica1:5432/${POSTGRES_DB:-keycompute},postgres://${POSTGRES_USER:-keycompute}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres-replica2:5432/${POSTGRES_DB:-keycompute}"
+      KC__DATABASE_READ_URLS: "postgres://${POSTGRES_USER:-apigateway}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres-replica1:5432/${POSTGRES_DB:-apigateway},postgres://${POSTGRES_USER:-apigateway}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres-replica2:5432/${POSTGRES_DB:-apigateway}"
 
       # 读写分离路由配置
       KC__DATABASE_ROUTING__STRATEGY: ${KC__DATABASE_ROUTING__STRATEGY:-round_robin}
@@ -417,7 +417,7 @@ services:
 
       # 认证配置（生产环境必须修改）
       KC__AUTH__JWT_SECRET: ${KC__AUTH__JWT_SECRET:-change-me-in-production}
-      KC__AUTH__JWT_ISSUER: ${KC__AUTH__JWT_ISSUER:-keycompute}
+      KC__AUTH__JWT_ISSUER: ${KC__AUTH__JWT_ISSUER:-apigateway}
       KC__AUTH__JWT_EXPIRY_SECS: ${KC__AUTH__JWT_EXPIRY_SECS:-3600}
 
       # 加密配置（生产环境必须配置；未配置时服务拒绝启动）
@@ -429,7 +429,7 @@ services:
       KC__EMAIL__SMTP_USERNAME: ${KC__EMAIL__SMTP_USERNAME:-}
       KC__EMAIL__SMTP_PASSWORD: ${KC__EMAIL__SMTP_PASSWORD:-}
       KC__EMAIL__FROM_ADDRESS: ${KC__EMAIL__FROM_ADDRESS:-}
-      KC__EMAIL__FROM_NAME: ${KC__EMAIL__FROM_NAME:-KeyCompute}
+      KC__EMAIL__FROM_NAME: ${KC__EMAIL__FROM_NAME:-ApiGateway}
       KC__EMAIL__TIMEOUT_SECS: ${KC__EMAIL__TIMEOUT_SECS:-30}
       KC__EMAIL__USE_TLS: ${KC__EMAIL__USE_TLS:-true}
       KC__EMAIL__REQUIREMENT_RECIPIENT: ${KC__EMAIL__REQUIREMENT_RECIPIENT:-}
@@ -472,7 +472,7 @@ services:
       KC__SERVER__SHUTDOWN_TIMEOUT_SECS: ${KC__SERVER__SHUTDOWN_TIMEOUT_SECS:-120}
 
       # 平台 root 身份配置（仅首次初始化时使用；创建后可删除密码变量）
-      KC__DEFAULT_ADMIN_EMAIL: ${KC__DEFAULT_ADMIN_EMAIL:-admin@keycompute.local}
+      KC__DEFAULT_ADMIN_EMAIL: ${KC__DEFAULT_ADMIN_EMAIL:-admin@apigateway.local}
       KC__DEFAULT_ADMIN_PASSWORD: ${KC__DEFAULT_ADMIN_PASSWORD:-}
 
       # 节点网关配置（Node Gateway）
@@ -487,8 +487,8 @@ services:
       KC__NODE_GATEWAY__SWEEPER_HEARTBEAT_TTL_SECS: ${KC__NODE_GATEWAY__SWEEPER_HEARTBEAT_TTL_SECS:-600}
       KC__NODE_GATEWAY__SWEEPER_REPUSH_INTERVAL_SECS: ${KC__NODE_GATEWAY__SWEEPER_REPUSH_INTERVAL_SECS:-10}
     networks:
-      - keycompute-public
-      - keycompute-internal
+      - apigateway-public
+      - apigateway-internal
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/ready"]
       interval: 30s
@@ -502,26 +502,26 @@ services:
           cpus: "2.0"
 
   # ─────────────────────────────────────────────────────────────────────────
-  # keycompute-web — Nginx + Dioxus WASM 前端
+  # apigateway-web — Nginx + Dioxus WASM 前端
   # ─────────────────────────────────────────────────────────────────────────
-  keycompute-web:
+  apigateway-web:
     build:
       context: .
       dockerfile: Dockerfile.web
       args:
         API_BASE_URL: ${API_BASE_URL:-}
     pull_policy: build
-    image: keycompute-web:latest
-    container_name: keycompute-web
+    image: apigateway-web:latest
+    container_name: apigateway-web
     restart: unless-stopped
     depends_on:
-      keycompute-server:
+      apigateway-server:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-80}:80"
     networks:
-      - keycompute-public
-      - keycompute-internal
+      - apigateway-public
+      - apigateway-internal
     healthcheck:
       # Local liveness must not depend on runtime HTTP(S)_PROXY/NO_PROXY.
       # Keep this probe aligned with Dockerfile.web and the other Compose layout.
@@ -541,19 +541,19 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   ollama:
     image: ollama/ollama:latest
-    container_name: keycompute-ollama
+    container_name: apigateway-ollama
     restart: unless-stopped
     environment:
       OLLAMA_HOST: "0.0.0.0:11434"
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
-    # 端口不暴露到宿主机，keycompute-server 通过 Docker 内部 DNS (ollama:11434) 访问
+    # 端口不暴露到宿主机，apigateway-server 通过 Docker 内部 DNS (ollama:11434) 访问
     # 如需从宿主机直接调试，可取消下行注释：
     # ports:
     #   - "${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama_data:/root/.ollama
     networks:
-      - keycompute-public
+      - apigateway-public
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 15s
@@ -566,7 +566,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   ollama-model-init:
     image: ollama/ollama:latest
-    container_name: keycompute-ollama-model-init
+    container_name: apigateway-ollama-model-init
     restart: on-failure
     depends_on:
       ollama:
@@ -580,7 +580,7 @@ services:
       - -c
       - ollama pull "$$OLLAMA_MODEL" && ollama run "$$OLLAMA_MODEL" "$$OLLAMA_WARMUP_PROMPT" >/dev/null
     networks:
-      - keycompute-public
+      - apigateway-public
 
 # =============================================================================
 # 持久化卷
@@ -601,9 +601,9 @@ volumes:
 # 网络定义
 # =============================================================================
 networks:
-  keycompute-internal:
+  apigateway-internal:
     driver: bridge
     internal: true
 
-  keycompute-public:
+  apigateway-public:
     driver: bridge

@@ -1,0 +1,915 @@
+//! ApiGateway 后端服务主入口
+//!
+//! 这是整个 ApiGateway 系统的可执行入口，负责：
+//! 1. 按构建方式加载配置（debug: config.toml；release: 环境变量）
+//! 2. 初始化可观测性（日志、指标、追踪）
+//! 3. 建立数据库连接并初始化新库结构
+//! 4. 初始化所有业务模块（Auth、RateLimit、Pricing、Routing、Gateway、Billing 等）
+//! 5. 初始化平台 root 身份（如果配置）
+//! 6. 启动 HTTP 服务器
+
+use futures::{StreamExt, stream};
+use apigateway_auth::PasswordHasher;
+use apigateway_config::{AppConfig, DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD};
+use apigateway_db::{
+    CreateUserCredentialRequest, Database, DatabaseConfig as DbConfig, DbRouter, SystemSetting,
+    User,
+};
+use apigateway_observability::{init_dev_observability, init_observability};
+use apigateway_server::{AppState, AppStateConfig, init_global_crypto, run_with_shutdown};
+use sea_orm::{
+    ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait,
+    sqlx::{Connection as SqlxConnection, PgConnection},
+};
+use std::time::Duration;
+use tracing::{error, info, warn};
+
+/// 运行模式由可执行文件的构建方式固定，不接受配置或环境变量修改。
+const IS_DEVELOPMENT_BUILD: bool = cfg!(debug_assertions);
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    // ==================== 阶段 1: 加载配置 ====================
+    info!("ApiGateway 启动中...");
+
+    let config_result = if IS_DEVELOPMENT_BUILD {
+        AppConfig::load_development()
+    } else {
+        AppConfig::load_production()
+    };
+    let config = match config_result {
+        Ok(cfg) => {
+            info!("配置加载成功");
+            cfg
+        }
+        Err(e) => {
+            eprintln!("配置加载失败: {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    let is_development = IS_DEVELOPMENT_BUILD;
+    let is_production = !is_development;
+
+    // 验证配置
+    let config_validation = if is_production {
+        config.validate_for_production()
+    } else {
+        config.validate()
+    };
+    if let Err(e) = config_validation {
+        eprintln!("配置验证失败: {}", e);
+        std::process::exit(1);
+    }
+    // ==================== 阶段 2: 初始化可观测性 ====================
+    // 根据环境选择日志格式
+    if is_development {
+        init_dev_observability();
+        info!("开发环境可观测性已初始化");
+    } else {
+        init_observability();
+        info!("生产环境可观测性已初始化");
+    }
+
+    // ==================== 阶段 3: 初始化全局加密 ====================
+    if let Err(e) = init_global_crypto(&config, is_production) {
+        error!("全局加密初始化失败: {}", e);
+        std::process::exit(1);
+    }
+
+    // ==================== 阶段 4: 建立数据库连接 ====================
+    info!("正在连接数据库...");
+
+    // 转换配置类型
+    let db_config = DbConfig {
+        url: config.database.url.clone(),
+        max_connections: config.database.max_connections,
+        min_connections: config.database.min_connections,
+        connect_timeout: config.database.connect_timeout_secs,
+        idle_timeout: config.database.idle_timeout_secs,
+        max_lifetime: config.database.max_lifetime_secs,
+    };
+
+    let db_manager = match Database::new(
+        &db_config,
+        &config.database_read_urls,
+        &config.database_read,
+        &config.database_routing,
+    )
+    .await
+    {
+        Ok(manager) => {
+            info!("数据库连接成功");
+            manager
+        }
+        Err(e) => {
+            error!("数据库连接失败: {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    // 测试数据库连接
+    if let Err(e) = db_manager.test_connection().await {
+        error!("数据库连接测试失败: {}", e);
+        std::process::exit(1);
+    }
+
+    // 系统只支持空库部署：结构变化时应重建数据库，不执行增量升级或数据迁移。
+    info!("正在初始化数据库结构...");
+    if let Err(e) = db_manager.initialize_schema().await {
+        error!("数据库结构初始化失败: {}", e);
+        std::process::exit(1);
+    }
+    info!("数据库结构初始化完成");
+
+    let pool = db_manager.into_router();
+
+    // 启动读库健康检查（如配置了健康检查间隔）
+    if config.database_routing.health_check_interval_secs > 0 {
+        let health_interval =
+            Duration::from_secs(config.database_routing.health_check_interval_secs);
+        pool.clone().start_health_check(health_interval);
+        info!(
+            "Read replica health check started (interval: {}s)",
+            config.database_routing.health_check_interval_secs
+        );
+    }
+
+    // ==================== 阶段 5: 初始化平台 root 身份 ====================
+    let default_admin_email = env_var_or_default("KC__DEFAULT_ADMIN_EMAIL", DEFAULT_ADMIN_EMAIL);
+    // 空字符串按未配置处理；这使 Compose 能在首次引导完成后安全移除该变量。
+    let default_admin_password = std::env::var("KC__DEFAULT_ADMIN_PASSWORD")
+        .ok()
+        .filter(|value| !value.is_empty());
+    let _root_user = match initialize_root_identity(
+        pool.as_ref(),
+        is_production,
+        &default_admin_email,
+        default_admin_password,
+    )
+    .await
+    {
+        Ok(user) => {
+            info!(user_id = %user.id, "平台 root 身份初始化成功");
+            user
+        }
+        Err(e) => {
+            error!("平台 root 身份初始化失败，服务拒绝继续启动: {}", e);
+            return Err(e);
+        }
+    };
+
+    // ==================== 阶段 5.5: 初始化系统默认设置 ====================
+    info!("正在初始化系统默认设置...");
+    match SystemSetting::init_default_settings(pool.as_ref()).await {
+        Ok(_) => info!("系统默认设置初始化完成"),
+        Err(e) => warn!("系统默认设置初始化失败（非致命错误）: {}", e),
+    }
+
+    // 分销邀请链接必须使用当前部署显式配置的公开 URL；没有公开 URL 时，
+    // 在路由开放前原子地关闭分销，避免请求期才返回配置错误。
+    match SystemSetting::reconcile_distribution_public_url(
+        pool.write_conn(),
+        config.resolved_app_base_url().is_some(),
+    )
+    .await
+    {
+        Ok(true) => warn!("未配置 APP_BASE_URL，已禁用分销系统；配置公开 URL 后可由管理员重新启用"),
+        Ok(false) => {}
+        Err(e) => {
+            error!("分销系统公开 URL 状态校验失败，服务拒绝继续启动: {}", e);
+            return Err(e.into());
+        }
+    }
+
+    // ==================== 阶段 5.6: 初始化系统默认定价 ====================
+    info!("正在初始化系统默认定价...");
+    match apigateway_db::models::pricing_model::PricingModel::init_default_pricing(pool.as_ref())
+        .await
+    {
+        Ok(_) => info!("系统默认定价初始化完成"),
+        Err(e) => warn!("系统默认定价初始化失败（非致命错误）: {}", e),
+    }
+
+    // ==================== 阶段 6: 初始化应用状态 ====================
+    info!("正在初始化应用状态...");
+
+    let state_config = AppStateConfig::from_config(&config);
+    let app_state = match AppState::try_with_pool_and_config(pool, state_config).await {
+        Ok(state) => state,
+        Err(error) => {
+            error!(%error, "应用状态初始化失败，服务拒绝继续启动");
+            return Err(error.into());
+        }
+    };
+
+    // 验证生产环境配置
+    if is_production && let Err(e) = app_state.validate_for_production() {
+        error!("生产环境验证失败：{}", e);
+        std::process::exit(1);
+    }
+
+    info!("应用状态初始化完成");
+
+    if app_state.payment.is_some() {
+        // 支付回调限流依赖可信代理覆盖的 X-Real-IP，未经代理直连时回调会被
+        // fail-closed 拒绝，启动时提前提醒部署前置条件。
+        info!(
+            "支付回调已启用：/api/v1/payments/notify/* 必须经过会覆盖 X-Real-IP 的可信反向代理，否则回调将被拒绝（503）"
+        );
+    }
+    // 不绑定支付是否启用：即使后续禁用支付，历史安全事件也应按期清理。
+    if let Some(pool) = app_state.pool.clone() {
+        spawn_payment_security_event_retention(pool);
+    }
+    if let Some(pool) = app_state.pool.clone() {
+        spawn_stale_trace_reconciler(pool, config.gateway.timeout_secs as i64);
+    }
+    if let Some(balance) = app_state.billing.balance_service().cloned() {
+        spawn_balance_reservation_sweeper(balance);
+    }
+    let startup_tpm_recovery = tokio::time::timeout(
+        apigateway_server::handlers::responses::STARTUP_TPM_RECOVERY_TIMEOUT,
+        apigateway_server::handlers::responses::restore_durable_tpm_before_serving(&app_state),
+    )
+    .await;
+    match startup_tpm_recovery {
+        Ok(Ok(restored)) => {
+            info!(restored, "持久 TPM 预留启动恢复完成");
+        }
+        Ok(Err(error)) => {
+            error!(%error, "持久 TPM 预留启动恢复失败，服务拒绝开放生成接口");
+            return Err(error.into());
+        }
+        Err(_) => {
+            error!(
+                timeout_secs =
+                    apigateway_server::handlers::responses::STARTUP_TPM_RECOVERY_TIMEOUT.as_secs(),
+                "持久 TPM 预留启动恢复超时，服务拒绝开放生成接口"
+            );
+            return Err(anyhow::anyhow!(
+                "durable TPM startup recovery timed out after {} seconds",
+                apigateway_server::handlers::responses::STARTUP_TPM_RECOVERY_TIMEOUT.as_secs()
+            ));
+        }
+    }
+    apigateway_server::handlers::responses::spawn_responses_maintenance(app_state.clone());
+    apigateway_server::spawn_scoped_response_maintenance(app_state.clone());
+    if let Some(node_gateway) = app_state.node_gateway.as_ref() {
+        spawn_node_gateway_sweeper(
+            node_gateway.sweeper(),
+            node_gateway.config.sweeper_repush_interval_secs,
+        );
+    }
+    if config.gateway.account_probe_interval_secs > 0 {
+        spawn_account_probe_alerts(
+            app_state.clone(),
+            config.database.url.clone(),
+            config.gateway.account_probe_interval_secs,
+            config.gateway.account_probe_concurrency,
+        );
+    } else {
+        info!(
+            "Provider Account 自动真实推理探测已禁用；可在监控页手动探测或配置 gateway.account_probe_interval_secs 启用"
+        );
+    }
+
+    // ==================== 阶段 7: 启动服务器 ====================
+    info!("准备启动服务器...");
+
+    let server_config = config.server.clone();
+
+    // 优雅关闭处理
+    let shutdown = setup_shutdown_handler();
+
+    info!(
+        "ApiGateway 服务器即将启动于 {}:{}",
+        server_config.bind_addr, server_config.port
+    );
+
+    // Drive the staged drain instead of dropping Serve on the first signal.
+    run_with_shutdown(server_config, app_state, async {
+        let _ = shutdown.await;
+    })
+    .await?;
+
+    info!("ApiGateway 服务器已停止");
+    Ok(())
+}
+
+/// 启动支付安全事件的后台保留清理任务
+///
+/// 回调端点暴露于公网，payment_security_events 按拒绝事件持续追加；
+/// 每 24 小时清理一次 90 天前的事件，避免表无界增长。
+fn spawn_payment_security_event_retention(pool: std::sync::Arc<apigateway_db::DbRouter>) {
+    const RETENTION_DAYS: i64 = 90;
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(24 * 60 * 60));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            interval.tick().await;
+            match apigateway_db::purge_expired_payment_security_events(
+                pool.write_conn(),
+                RETENTION_DAYS,
+            )
+            .await
+            {
+                Ok(removed) if removed > 0 => {
+                    info!(removed, "已清理过期的支付安全事件");
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    warn!(%error, "支付安全事件保留清理失败，将在下个周期重试");
+                }
+            }
+        }
+    });
+}
+
+const STALE_TRACE_FINALIZATION_GRACE_SECS: i64 = 60;
+
+fn stale_trace_threshold_secs(gateway_timeout_secs: i64) -> i64 {
+    // Gateway success finalization deliberately runs outside the execution
+    // timeout. Leave one full reconciliation interval of grace so that a
+    // request finishing at the timeout boundary cannot be overwritten as
+    // stale while its terminal trace write is acquiring the row lock.
+    gateway_timeout_secs
+        .max(60)
+        .saturating_add(STALE_TRACE_FINALIZATION_GRACE_SECS)
+}
+
+fn spawn_stale_trace_reconciler(
+    pool: std::sync::Arc<apigateway_db::DbRouter>,
+    gateway_timeout_secs: i64,
+) {
+    let stale_after_secs = stale_trace_threshold_secs(gateway_timeout_secs);
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(60));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            interval.tick().await;
+            match apigateway_db::reconcile_stale_requests(pool.as_ref(), stale_after_secs, 200)
+                .await
+            {
+                Ok(count) if count > 0 => {
+                    apigateway_observability::metrics::STALE_REQUEST_RECONCILED_TOTAL.inc_by(count);
+                    info!(count, "已修复 stale request traces")
+                }
+                Ok(_) => {}
+                Err(error) => warn!(%error,"stale request trace 修复失败，将在下一周期重试"),
+            }
+        }
+    });
+}
+
+/// Reclaim request-owned funds even when no later request or balance query
+/// touches the user. This closes the crash/shutdown path that previously left
+/// an expired reservation displayed as frozen until another balance operation.
+fn spawn_balance_reservation_sweeper(balance: apigateway_billing::BalanceService) {
+    const INTERVAL_SECS: u64 = 30;
+    const USERS_PER_BATCH: u64 = 200;
+    const MAX_BATCHES_PER_TICK: usize = 25;
+
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(INTERVAL_SECS));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            interval.tick().await;
+            let mut reclaimed_total = 0_u64;
+            for _ in 0..MAX_BATCHES_PER_TICK {
+                match balance
+                    .reclaim_expired_request_reservations(USERS_PER_BATCH)
+                    .await
+                {
+                    Ok(0) => break,
+                    Ok(reclaimed) => reclaimed_total = reclaimed_total.saturating_add(reclaimed),
+                    Err(error) => {
+                        warn!(%error, "过期余额预留回收失败，将在下一周期重试");
+                        break;
+                    }
+                }
+            }
+            if reclaimed_total > 0 {
+                info!(reclaimed = reclaimed_total, "已回收过期的请求余额预留");
+            }
+        }
+    });
+}
+
+fn spawn_node_gateway_sweeper(sweeper: node_gateway::NodeGatewaySweeper, interval_secs: u64) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(interval_secs.max(1)));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            interval.tick().await;
+            if let Err(error) = sweeper.run_once().await {
+                warn!(%error, "Node Gateway sweeper 执行失败，将在下一周期重试");
+            }
+        }
+    });
+}
+
+// Stable, application-owned PostgreSQL advisory lock key for the automatic
+// Provider Account probe. Keep it distinct from every other background job.
+const ACCOUNT_PROBE_ADVISORY_LOCK_ID: i64 = 4_708_607_967_117_743_156;
+
+async fn try_acquire_background_job_lock(
+    database_url: &str,
+    lock_id: i64,
+) -> anyhow::Result<Option<PgConnection>> {
+    // Use a dedicated session instead of borrowing a pooled business
+    // connection or keeping a transaction open across external HTTP calls.
+    // PostgreSQL releases the session advisory lock automatically on drop.
+    let mut connection = PgConnection::connect(database_url).await?;
+    let acquired = sea_orm::sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_lock($1)")
+        .bind(lock_id)
+        .fetch_one(&mut connection)
+        .await?;
+    if acquired {
+        Ok(Some(connection))
+    } else {
+        Ok(None)
+    }
+}
+
+fn spawn_account_probe_alerts(
+    state: AppState,
+    database_url: String,
+    interval_secs: u64,
+    concurrency: usize,
+) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(interval_secs)).await;
+            let Some(pool) = state.pool.as_deref() else {
+                return;
+            };
+            let leader_connection = match try_acquire_background_job_lock(
+                &database_url,
+                ACCOUNT_PROBE_ADVISORY_LOCK_ID,
+            )
+            .await
+            {
+                Ok(Some(connection)) => connection,
+                Ok(None) => {
+                    tracing::debug!("跳过非 leader 副本的 Provider Account 自动探测");
+                    continue;
+                }
+                Err(error) => {
+                    warn!(%error, "Provider Account 自动探测无法获取 leader 锁");
+                    continue;
+                }
+            };
+            let accounts = match apigateway_db::Account::find_enabled_all(pool.write_conn()).await {
+                Ok(accounts) => accounts,
+                Err(error) => {
+                    warn!(%error,"定时账号探测无法读取账号");
+                    drop(leader_connection);
+                    continue;
+                }
+            };
+            stream::iter(accounts.into_iter().map(|account| {
+                let state = state.clone();
+                async move {
+                    let id = account.id;
+                    let outcome =
+                        apigateway_server::handlers::probe_enabled_account_for_monitoring(
+                            &state, id,
+                        )
+                        .await;
+                    (id, outcome)
+                }
+            }))
+            .buffer_unordered(concurrency)
+            .for_each(|(account_id, outcome)| async move {
+                match outcome {
+                    Ok(Some(value))
+                        if value.get("success").and_then(|value| value.as_bool()) == Some(true) => {
+                    }
+                    Ok(Some(_)) => warn!(%account_id,"Provider Account 定时探测失败"),
+                    Ok(None) => {
+                        tracing::debug!(%account_id,"跳过已禁用或已删除的 Provider Account");
+                    }
+                    Err(error) => warn!(%account_id,%error,"Provider Account 定时探测异常"),
+                }
+            })
+            .await;
+            // Dropping the dedicated connection releases the session lock.
+            drop(leader_connection);
+        }
+    });
+}
+
+/// 设置优雅关闭信号处理器
+///
+/// 监听 SIGINT (Ctrl+C) 和 SIGTERM 信号
+fn setup_shutdown_handler() -> tokio::sync::oneshot::Receiver<()> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+
+    tokio::spawn(async move {
+        let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
+            .expect("Failed to create SIGINT handler");
+        let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("Failed to create SIGTERM handler");
+
+        tokio::select! {
+            _ = sigint.recv() => {
+                info!("收到 SIGINT 信号");
+            }
+            _ = sigterm.recv() => {
+                info!("收到 SIGTERM 信号");
+            }
+        }
+
+        let _ = tx.send(());
+    });
+
+    rx
+}
+
+/// Resolve an optional environment value, treating an empty string as absent.
+fn non_empty_or_default(value: Option<String>, default: &str) -> String {
+    value
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn env_var_or_default(key: &str, default: &str) -> String {
+    non_empty_or_default(std::env::var(key).ok(), default)
+}
+
+/// 解析用于创建默认管理员的密码。
+///
+/// 未配置时使用公开示例值以便开发环境开箱运行；生产环境首次创建
+/// root 身份时必须显式覆盖。已有 root 身份后不再需要该引导密码。
+fn resolve_default_admin_password(configured: Option<String>) -> String {
+    non_empty_or_default(configured, DEFAULT_ADMIN_PASSWORD)
+}
+
+#[derive(Debug)]
+struct InvalidDefaultAdminBootstrapPassword;
+
+impl std::fmt::Display for InvalidDefaultAdminBootstrapPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "KC__DEFAULT_ADMIN_PASSWORD must be a non-default password of at least 12 characters",
+        )
+    }
+}
+
+impl std::error::Error for InvalidDefaultAdminBootstrapPassword {}
+
+fn validate_default_admin_password_for_production(
+    configured: Option<String>,
+) -> anyhow::Result<()> {
+    let password = resolve_default_admin_password(configured);
+    if password.trim().is_empty()
+        || password == DEFAULT_ADMIN_PASSWORD
+        || password.chars().count() < 12
+    {
+        return Err(InvalidDefaultAdminBootstrapPassword.into());
+    }
+    Ok(())
+}
+
+fn validate_default_admin_bootstrap_password(
+    root_identity_exists: bool,
+    is_production: bool,
+    configured: Option<String>,
+) -> anyhow::Result<()> {
+    if is_production && !root_identity_exists {
+        validate_default_admin_password_for_production(configured)?;
+    }
+    Ok(())
+}
+
+fn default_admin_bootstrap_connection(pool: &DbRouter) -> &sea_orm::DatabaseConnection {
+    // Bootstrap is a read-modify-write sequence. Every decision must observe
+    // the writer or replica lag can make an initialized production deployment
+    // look empty and incorrectly require the one-time bootstrap password.
+    pool.write_conn()
+}
+
+// Serialize the one-time bootstrap across replicas. The transaction-scoped
+// lock is released automatically on commit or rollback.
+const DEFAULT_ADMIN_BOOTSTRAP_LOCK_ID: i64 = 5_421_647_644_090_913_945;
+
+async fn initialize_root_identity(
+    pool: &DbRouter,
+    is_production: bool,
+    admin_email: &str,
+    configured_password: Option<String>,
+) -> anyhow::Result<User> {
+    let writer = default_admin_bootstrap_connection(pool);
+    let tx = writer.begin().await?;
+    tx.query_one(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT pg_advisory_xact_lock($1)",
+        [DEFAULT_ADMIN_BOOTSTRAP_LOCK_ID.into()],
+    ))
+    .await?;
+
+    // Bootstrap does not derive global privilege from tenant membership.
+    let existing = User::find_by_statement(Statement::from_string(DbBackend::Postgres,
+        "SELECT * FROM users WHERE platform_role='root' AND status='active' ORDER BY created_at,id LIMIT 1".to_string()))
+        .one(&tx).await?;
+    validate_default_admin_bootstrap_password(
+        existing.is_some(),
+        is_production,
+        configured_password.clone(),
+    )?;
+    if let Some(existing) = existing {
+        tx.commit().await?;
+        return Ok(existing);
+    }
+    if User::count_all(&tx).await? != 0 {
+        anyhow::bail!(
+            "identity store is nonempty without an active root; refusing automatic promotion"
+        );
+    }
+    let admin_password = resolve_default_admin_password(configured_password);
+    let password_hash = PasswordHasher::new().hash(&admin_password)?;
+    let user = User::bootstrap_root(&tx, admin_email, Some("Platform Administrator")).await?;
+    // 创建用户凭证
+    let credential = apigateway_db::UserCredential::create(
+        &tx,
+        &CreateUserCredentialRequest {
+            user_id: user.id,
+            password_hash,
+        },
+    )
+    .await?;
+
+    // 标记邮箱已验证
+    use apigateway_db::UpdateUserCredentialRequest;
+    credential
+        .update(
+            &tx,
+            &UpdateUserCredentialRequest {
+                email_verified: Some(true),
+                email_verified_at: Some(chrono::Utc::now()),
+                ..Default::default()
+            },
+        )
+        .await?;
+
+    tx.commit().await?;
+
+    info!(
+        user_id = %user.id,
+        email = %admin_email,
+        "平台 root 身份初始化成功"
+    );
+    Ok(user)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        default_admin_bootstrap_connection, initialize_root_identity, non_empty_or_default,
+        resolve_default_admin_password, stale_trace_threshold_secs,
+        validate_default_admin_bootstrap_password, validate_default_admin_password_for_production,
+    };
+    use apigateway_config::DEFAULT_ADMIN_PASSWORD;
+    use apigateway_db::{DbRouter, User, UserCredential};
+    use sea_orm::{
+        ConnectOptions, ConnectionTrait, Database as SeaDatabase, DatabaseConnection, DbBackend,
+        Statement,
+    };
+    use uuid::Uuid;
+
+    /// Create an isolated PostgreSQL schema so bootstrap tests can exercise the
+    /// real transaction and advisory lock without touching shared test data.
+    async fn isolated_bootstrap_database()
+    -> Option<(DatabaseConnection, DatabaseConnection, String)> {
+        let database_url = match std::env::var("DATABASE_URL") {
+            Ok(value) => value,
+            Err(_) => {
+                eprintln!("skipping PostgreSQL bootstrap test: DATABASE_URL is not set");
+                return None;
+            }
+        };
+        let admin = SeaDatabase::connect(&database_url)
+            .await
+            .expect("DATABASE_URL should be reachable");
+        let schema = format!("bootstrap_test_{}", Uuid::new_v4().simple());
+        admin
+            .execute_unprepared(&format!("CREATE SCHEMA {schema}"))
+            .await
+            .expect("isolated bootstrap schema should be created");
+
+        let mut options = ConnectOptions::new(database_url);
+        options
+            .max_connections(8)
+            .min_connections(1)
+            .set_schema_search_path(&schema);
+        let isolated = SeaDatabase::connect(options)
+            .await
+            .expect("isolated bootstrap database should connect");
+        apigateway_db::initialize_schema(&isolated)
+            .await
+            .expect("isolated bootstrap schema should initialize");
+
+        Some((admin, isolated, schema))
+    }
+
+    async fn drop_isolated_bootstrap_database(
+        admin: DatabaseConnection,
+        isolated: DatabaseConnection,
+        schema: String,
+    ) {
+        isolated
+            .close()
+            .await
+            .expect("isolated connection should close");
+        admin
+            .execute_unprepared(&format!("DROP SCHEMA {schema} CASCADE"))
+            .await
+            .expect("isolated bootstrap schema should be removed");
+        admin.close().await.expect("admin connection should close");
+    }
+
+    #[test]
+    fn test_non_empty_or_default_uses_non_empty_value() {
+        let resolved = non_empty_or_default(
+            Some("admin@example.com".to_string()),
+            "fallback@example.com",
+        );
+
+        assert_eq!(resolved, "admin@example.com");
+    }
+
+    #[test]
+    fn test_non_empty_or_default_falls_back_for_empty_value() {
+        let resolved = non_empty_or_default(Some(String::new()), "fallback");
+
+        assert_eq!(resolved, "fallback");
+    }
+
+    #[test]
+    fn test_non_empty_or_default_falls_back_for_missing_value() {
+        let resolved = non_empty_or_default(None, "fallback");
+
+        assert_eq!(resolved, "fallback");
+    }
+
+    #[test]
+    fn test_resolve_admin_password_uses_shared_default() {
+        let resolved = resolve_default_admin_password(None);
+        assert_eq!(resolved, DEFAULT_ADMIN_PASSWORD);
+    }
+
+    #[test]
+    fn test_resolve_admin_password_uses_configured_value() {
+        let resolved = resolve_default_admin_password(Some("custom-dev-pass".to_string()));
+        assert_eq!(resolved, "custom-dev-pass");
+    }
+
+    #[test]
+    fn test_resolve_admin_password_preserves_explicit_value_for_development() {
+        let resolved = resolve_default_admin_password(Some("12345".to_string()));
+        assert_eq!(resolved, "12345");
+    }
+
+    #[test]
+    fn production_rejects_default_and_weak_admin_passwords() {
+        let error = validate_default_admin_password_for_production(None).unwrap_err();
+        assert!(
+            error
+                .downcast_ref::<super::InvalidDefaultAdminBootstrapPassword>()
+                .is_some()
+        );
+        assert!(validate_default_admin_password_for_production(Some("12345".to_string())).is_err());
+        assert!(
+            validate_default_admin_password_for_production(Some("            ".to_string()))
+                .is_err()
+        );
+        // UTF-8 字节数超过 12、但字符数不足 12 的密码仍应被拒绝。
+        assert!(
+            validate_default_admin_password_for_production(Some("管理密码".to_string())).is_err()
+        );
+        assert!(
+            validate_default_admin_password_for_production(Some(
+                "安全管理密码字符正好十二".to_string()
+            ))
+            .is_ok()
+        );
+        assert!(
+            validate_default_admin_password_for_production(Some(
+                "independent-admin-password".to_string()
+            ))
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn initialized_production_does_not_require_the_bootstrap_password() {
+        assert!(validate_default_admin_bootstrap_password(true, true, None).is_ok());
+        assert!(validate_default_admin_bootstrap_password(false, true, None).is_err());
+        assert!(validate_default_admin_bootstrap_password(false, false, None).is_ok());
+    }
+
+    #[test]
+    fn default_admin_bootstrap_uses_a_writer_connection() {
+        let router = DbRouter::single(DatabaseConnection::Disconnected);
+        assert!(matches!(
+            default_admin_bootstrap_connection(router.as_ref()),
+            DatabaseConnection::Disconnected
+        ));
+    }
+
+    #[tokio::test]
+    async fn root_identity_bootstrap_is_concurrent_and_idempotent_in_postgres() {
+        let Some((admin, isolated, schema)) = isolated_bootstrap_database().await else {
+            return;
+        };
+        let router = DbRouter::single(isolated.clone());
+        let email = "bootstrap-concurrency@example.com";
+        let password = "independent-bootstrap-password";
+
+        let (first, second) = tokio::join!(
+            initialize_root_identity(router.as_ref(), true, email, Some(password.to_string())),
+            initialize_root_identity(router.as_ref(), true, email, Some(password.to_string()))
+        );
+        let first = first.expect("first bootstrap should succeed");
+        let second = second.expect("concurrent bootstrap should reuse committed state");
+        assert_eq!(first.id, second.id);
+
+        let user = User::find_by_email(&isolated, email)
+            .await
+            .unwrap()
+            .expect("bootstrap root should exist");
+        assert_eq!(user.platform_role, "root");
+        let credential = UserCredential::find_by_user_id(&isolated, user.id)
+            .await
+            .unwrap()
+            .expect("credential should exist");
+        assert!(credential.email_verified);
+        assert!(!credential.password_hash.trim().is_empty());
+        let tenant_count = isolated
+            .query_one(Statement::from_string(
+                DbBackend::Postgres,
+                "SELECT COUNT(*)::BIGINT AS count FROM tenants".to_string(),
+            ))
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get::<i64>("", "count")
+            .unwrap();
+        assert_eq!(tenant_count, 0);
+
+        drop(router);
+        drop_isolated_bootstrap_database(admin, isolated, schema).await;
+    }
+
+    #[tokio::test]
+    async fn root_identity_bootstrap_rejects_nonempty_database_without_root() {
+        let Some((admin, isolated, schema)) = isolated_bootstrap_database().await else {
+            return;
+        };
+        // The production schema rejects this invalid state through the deferred
+        // identity invariant. Disable only the isolated fixture's guard so this
+        // test can exercise the application-level refusal to promote an existing
+        // non-root identity automatically.
+        isolated
+            .execute_unprepared("DROP TRIGGER identity_users_guard ON users")
+            .await
+            .unwrap();
+        isolated
+            .execute(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "INSERT INTO users(email,name,platform_role,status) VALUES($1,$2,'none','active')",
+                ["unpromotable@example.com".into(), "Unpromotable".into()],
+            ))
+            .await
+            .unwrap();
+        let router = DbRouter::single(isolated.clone());
+        let email = "bootstrap-rejected@example.com";
+
+        assert!(
+            initialize_root_identity(
+                router.as_ref(),
+                true,
+                email,
+                Some("independent-bootstrap-password".to_string()),
+            )
+            .await
+            .is_err()
+        );
+        assert!(
+            User::find_by_email(&isolated, email)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        drop(router);
+        drop_isolated_bootstrap_database(admin, isolated, schema).await;
+    }
+
+    #[test]
+    fn stale_trace_reconciliation_waits_past_gateway_timeout() {
+        assert_eq!(stale_trace_threshold_secs(120), 180);
+        assert_eq!(stale_trace_threshold_secs(0), 120);
+    }
+}

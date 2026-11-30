@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./logo.jpg" alt="KeyCompute logo" width="160" style="border-radius: 20px;" />
+<img src="./logo.jpg" alt="ApiGateway logo" width="160" style="border-radius: 20px;" />
 
-# KeyCompute
+# ApiGateway
 
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> |
@@ -15,8 +15,8 @@
 **新一代高性能 AI Token 算力服務平台**
 
 <p align="center">
-  <a href="https://github.com/keycompute/keycompute/stargazers"><img src="https://img.shields.io/github/stars/keycompute/keycompute?style=social" alt="GitHub Stars" /></a>
-  <a href="https://github.com/keycompute/keycompute/issues"><img src="https://img.shields.io/github/issues/keycompute/keycompute" alt="GitHub Issues" /></a>
+  <a href="https://github.com/keycompute/apigateway/stargazers"><img src="https://img.shields.io/github/stars/keycompute/apigateway?style=social" alt="GitHub Stars" /></a>
+  <a href="https://github.com/keycompute/apigateway/issues"><img src="https://img.shields.io/github/issues/keycompute/apigateway" alt="GitHub Issues" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.92%2B-orange?logo=rust" alt="Rust Version" /></a>
@@ -38,7 +38,7 @@
 
 ## 專案簡介
 
-KeyCompute 是一個**高性能**、**易擴充**、**開箱即用**的 AI Token 算力服務平台，提供統一的大模型接入、智慧路由、計量計費、算力節點租賃、多層分銷與可觀測性等企業級能力。
+ApiGateway 是一個**高性能**、**易擴充**、**開箱即用**的 AI Token 算力服務平台，提供統一的大模型接入、智慧路由、計量計費、算力節點租賃、多層分銷與可觀測性等企業級能力。
 
 > **純 Rust 全棧**：後端 (Axum) + 前端 (Dioxus WASM) + CLI 客戶端，共享型別與邏輯，極致效能與安全。
 
@@ -128,7 +128,7 @@ score = 0.30 × 成本因子 + 0.25 × 延遲因子 + 0.25 × 成功率 + 0.20 �
 ```text
 [客戶端: Web / Desktop / Mobile (Dioxus)]
                 ↕ HTTP/SSE
-[API 層: keycompute-server (Axum)]
+[API 層: apigateway-server (Axum)]
        ├── 認證 (JWT + API Key)
        ├── 限流 (記憶體/Redis)
        ├── 路由 (雙層引擎)
@@ -163,8 +163,8 @@ score = 0.30 × 成本因子 + 0.25 × 延遲因子 + 0.25 × 成功率 + 0.20 �
 
 ```bash
 # 複製專案
-git clone https://github.com/keycompute/keycompute.git
-cd keycompute
+git clone https://github.com/keycompute/apigateway.git
+cd apigateway
 
 # 複製並編輯環境變數
 cp .env.example .env
@@ -185,7 +185,7 @@ docker compose ps
 
 部署完成後，造訪 `http://localhost` 即可開始使用（或使用 `WEB_PORT` 指定的連接埠）。
 
-未覆寫時，引導管理員信箱為 `admin@keycompute.local`。密碼是啟動前設定的
+未覆寫時，引導管理員信箱為 `admin@apigateway.local`。密碼是啟動前設定的
 `KC__DEFAULT_ADMIN_PASSWORD`；全新的正式環境資料庫不接受
 `change-me-admin-password`。第一個 `platform root` 身份建立完成後，應從環境變數
 移除這個一次性引導密碼，後續重新啟動不再需要它。
@@ -212,13 +212,13 @@ docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.d
 cargo install dioxus-cli --version 0.7.9 --locked
 
 # 啟動後端
-cargo run -p keycompute-server
+cargo run -p apigateway-server
 
 # 啟動前端開發伺服器（另一個終端）
 dx serve --package web --platform web --hot-reload true --addr 0.0.0.0
 ```
 
-`cargo run -p keycompute-server --release` 與 Docker 映像選定正式環境模式。
+`cargo run -p apigateway-server --release` 與 Docker 映像選定正式環境模式。
 release 可執行檔只讀取環境變數並忽略 `config.toml`；不存在可改變
 執行模式的設定參數或環境變數。
 
@@ -227,25 +227,25 @@ release 可執行檔只讀取環境變數並忽略 `config.toml`；不存在可�
 ## 專案結構
 
 ```text
-keycompute/
+apigateway/
 ├── crates/                          # 後端核心模組 (Rust)
-│   ├── keycompute-server/            # Axum HTTP 服務（整合所有模組）
-│   ├── keycompute-types/             # 全域共享型別與巨集
-│   ├── keycompute-db/                # 資料庫 ORM 與遷移
-│   ├── keycompute-auth/              # 認證與鑑權（JWT + API Key + 密碼）
-│   ├── keycompute-cache/             # 快取抽象與 Redis 支援
-│   ├── keycompute-ratelimit/         # 限流引擎（記憶體/Redis 雙後端）
-│   ├── keycompute-pricing/           # 定價引擎（三層兜底 + LRU 快取）
-│   ├── keycompute-routing/           # 雙層智慧路由引擎
-│   ├── keycompute-runtime/           # 執行時（AES-256-GCM 加密 + 儲存抽象）
-│   ├── keycompute-billing/           # 計費結算（流結束後精確結算）
-│   ├── keycompute-distribution/      # 二級分銷系統
-│   ├── keycompute-observability/     # 可觀測性三大支柱
-│   ├── keycompute-config/            # debug TOML / release 環境變數分離載入
-│   ├── keycompute-emailserver/       # SMTP 郵件服務
-│   ├── keycompute-payment/           # 支付整合
-│   │   ├── keycompute-alipay/        # 支付寶支付
-│   │   └── keycompute-wechatpay/     # 微信支付
+│   ├── apigateway-server/            # Axum HTTP 服務（整合所有模組）
+│   ├── apigateway-types/             # 全域共享型別與巨集
+│   ├── apigateway-db/                # 資料庫 ORM 與遷移
+│   ├── apigateway-auth/              # 認證與鑑權（JWT + API Key + 密碼）
+│   ├── apigateway-cache/             # 快取抽象與 Redis 支援
+│   ├── apigateway-ratelimit/         # 限流引擎（記憶體/Redis 雙後端）
+│   ├── apigateway-pricing/           # 定價引擎（三層兜底 + LRU 快取）
+│   ├── apigateway-routing/           # 雙層智慧路由引擎
+│   ├── apigateway-runtime/           # 執行時（AES-256-GCM 加密 + 儲存抽象）
+│   ├── apigateway-billing/           # 計費結算（流結束後精確結算）
+│   ├── apigateway-distribution/      # 二級分銷系統
+│   ├── apigateway-observability/     # 可觀測性三大支柱
+│   ├── apigateway-config/            # debug TOML / release 環境變數分離載入
+│   ├── apigateway-emailserver/       # SMTP 郵件服務
+│   ├── apigateway-payment/           # 支付整合
+│   │   ├── apigateway-alipay/        # 支付寶支付
+│   │   └── apigateway-wechatpay/     # 微信支付
 │   ├── llm-gateway/                  # LLM 執行閘道（唯一上游層）
 │   ├── llm-protocol/                 # 協定轉換與 Provider 定義
 │   │   ├── openai/                   # OpenAI 相容協定
@@ -316,7 +316,7 @@ curl http://localhost:3000/v1/models \
 ```
 
 Responses API 同時支援 `POST /v1/responses`，以及透過 `GET /v1/responses`
-發起 WebSocket 升級。KeyCompute 的 WebSocket 模式目前僅接受 `response.create`
+發起 WebSocket 升級。ApiGateway 的 WebSocket 模式目前僅接受 `response.create`
 事件；暫不支援 `response.steer`、`response.inject` 等連線控制事件。
 
 ### 控制台 API 概覽
@@ -369,7 +369,7 @@ cargo clippy --workspace --exclude desktop --exclude mobile --all-targets --all-
 cargo fmt --all --check
 
 # 構建發行版本
-cargo build -p keycompute-server --release
+cargo build -p apigateway-server --release
 ```
 
 ---
@@ -378,8 +378,8 @@ cargo build -p keycompute-server --release
 
 我們歡迎各種形式的貢獻！請閱讀 [CONTRIBUTING.md](CONTRIBUTING.md) 了解如何參與專案開發。
 
-- 🐛 [回報 Bug](https://github.com/keycompute/keycompute/issues/new?template=bug_report.yml)
-- 💡 [功能建議](https://github.com/keycompute/keycompute/issues/new?template=feature_request.yml)
+- 🐛 [回報 Bug](https://github.com/keycompute/apigateway/issues/new?template=bug_report.yml)
+- 💡 [功能建議](https://github.com/keycompute/apigateway/issues/new?template=feature_request.yml)
 - 🔧 [提交程式碼](CONTRIBUTING.md)
 
 ---
@@ -392,10 +392,10 @@ cargo build -p keycompute-server --release
 
 <div align="center">
 
-### 💖 感謝使用 KeyCompute
+### 💖 感謝使用 ApiGateway
 
 如果這個專案對你有幫助，歡迎給我們一個 ⭐️ Star！
 
-**[快速開始](#快速開始)** • **[問題回報](https://github.com/keycompute/keycompute/issues)** • **[最新版本](https://github.com/keycompute/keycompute/releases)**
+**[快速開始](#快速開始)** • **[問題回報](https://github.com/keycompute/apigateway/issues)** • **[最新版本](https://github.com/keycompute/apigateway/releases)**
 
 </div>

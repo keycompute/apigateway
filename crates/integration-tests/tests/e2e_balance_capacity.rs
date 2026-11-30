@@ -3,8 +3,8 @@
 use integration_tests::db::{
     TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_billing::balance::BalanceService;
-use keycompute_db::{DbRouter, UserBalance};
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{DbRouter, UserBalance};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DbBackend, Statement, TransactionTrait};
 use std::time::Duration;

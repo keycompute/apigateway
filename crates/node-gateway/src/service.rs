@@ -11,11 +11,11 @@ use crate::trace::{
     invalid_node_result_failure, node_completion_failure, node_completion_finish,
     node_wait_timeout_failure, node_wait_timeout_finish,
 };
-use keycompute_db::DbError;
-use keycompute_db::models::node_task::*;
-use keycompute_types::ChatCompletionResponse;
-use keycompute_types::node::*;
-use keycompute_types::{
+use apigateway_db::DbError;
+use apigateway_db::models::node_task::*;
+use apigateway_types::ChatCompletionResponse;
+use apigateway_types::node::*;
+use apigateway_types::{
     AttemptKind, AttemptTraceStart, BillingStatus, ClientResponseOutcome, ErrorOrigin,
     NoopRequestLifecycleRecorder, RequestExecutionFailure, RequestLifecycleRecorder, RequestStatus,
     RouteType, TraceErrorCategory, TraceErrorInfo,
@@ -106,7 +106,7 @@ impl NodeExecutionError {
 
 enum NativeOutcome {
     Pending,
-    Complete(keycompute_types::node_native::NodeNativeHttpResult),
+    Complete(apigateway_types::node_native::NodeNativeHttpResult),
     Failed(NodeExecutionError),
 }
 
@@ -114,7 +114,7 @@ async fn wait_native_result<Q, QF, N, NF>(
     duration: Duration,
     query: Q,
     notify: N,
-) -> Option<Result<keycompute_types::node_native::NodeNativeHttpResult, NodeExecutionError>>
+) -> Option<Result<apigateway_types::node_native::NodeNativeHttpResult, NodeExecutionError>>
 where
     Q: Fn() -> QF,
     QF: std::future::Future<Output = Result<NativeOutcome, DbError>>,
@@ -342,7 +342,7 @@ impl NodeGatewayService {
         user_id: Uuid,
         model: String,
         payload: NodeTaskPayload,
-    ) -> Result<keycompute_types::node_native::NodeNativeHttpResult, NodeExecutionError> {
+    ) -> Result<apigateway_types::node_native::NodeNativeHttpResult, NodeExecutionError> {
         if !payload.is_native() {
             return Err(NodeExecutionError::gateway_internal(
                 anyhow::anyhow!("native payload required"),
@@ -402,11 +402,11 @@ impl NodeGatewayService {
         )
         .await;
         if let Some(value) = task.result_json.clone() {
-            let response: keycompute_types::node_native::NodeNativeHttpResult =
+            let response: apigateway_types::node_native::NodeNativeHttpResult =
                 serde_json::from_value(value)
                     .map_err(|_| DbError::Other("invalid native result".into()))?;
             let operation =
-                serde_json::from_value::<keycompute_types::node_native::NodeNativeRequest>(
+                serde_json::from_value::<apigateway_types::node_native::NodeNativeRequest>(
                     task.payload_json
                         .get("native")
                         .cloned()
@@ -681,7 +681,7 @@ impl NodeGatewayService {
         // 1. 检查节点状态
         // Poll admission is an authorization decision: writer-fresh state
         // prevents a recently excluded node from claiming more work.
-        let node = keycompute_db::models::node::Node::find_for_session(
+        let node = apigateway_db::models::node::Node::find_for_session(
             self.store.pool().write_conn(),
             node_id,
             session_id,
@@ -699,9 +699,9 @@ impl NodeGatewayService {
         }
 
         // 2. 检查 session 是否过期或撤销 (ready predicate)
-        let session = keycompute_db::models::node_session::NodeSession::find_in_scope(
+        let session = apigateway_db::models::node_session::NodeSession::find_in_scope(
             self.store.pool().write_conn(),
-            keycompute_db::NodeSessionScope::for_node(&node),
+            apigateway_db::NodeSessionScope::for_node(&node),
             session_id,
         )
         .await?
@@ -1037,7 +1037,7 @@ fn decode_chat_task_result(task: &NodeTask) -> Result<ChatCompletionResponse, No
             })?;
             let value = if task.payload_json.get("native").is_some() {
                 let native = serde_json::from_value::<
-                    keycompute_types::node_native::NodeNativeHttpResult,
+                    apigateway_types::node_native::NodeNativeHttpResult,
                 >(result_json)
                 .map_err(|error| {
                     NodeExecutionError::other(
@@ -1046,7 +1046,7 @@ fn decode_chat_task_result(task: &NodeTask) -> Result<ChatCompletionResponse, No
                     )
                 })?;
                 let operation =
-                    serde_json::from_value::<keycompute_types::node_native::NodeNativeRequest>(
+                    serde_json::from_value::<apigateway_types::node_native::NodeNativeRequest>(
                         task.payload_json.get("native").cloned().ok_or_else(|| {
                             NodeExecutionError::other(
                                 anyhow::anyhow!("native task payload missing"),
@@ -1061,7 +1061,7 @@ fn decode_chat_task_result(task: &NodeTask) -> Result<ChatCompletionResponse, No
                         )
                     })?
                     .operation;
-                if operation != keycompute_types::node_native::NodeNativeOperation::Chat {
+                if operation != apigateway_types::node_native::NodeNativeOperation::Chat {
                     return Err(NodeExecutionError::other(
                         anyhow::anyhow!("non-Chat result requested through legacy Chat API"),
                         invalid_node_result_failure(),
@@ -1153,7 +1153,7 @@ fn classify_node_attempt_kind(failure_count: i32) -> AttemptKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use keycompute_types::{AttemptStatus, StreamEndReason, TraceErrorCategory};
+    use apigateway_types::{AttemptStatus, StreamEndReason, TraceErrorCategory};
 
     fn terminal_test_task(lease_id: Option<Uuid>) -> NodeTask {
         let now = chrono::Utc::now();
@@ -1344,7 +1344,7 @@ mod tests {
     #[tokio::test]
     async fn leased_terminal_task_without_attempt_is_marked_partial() {
         let task = terminal_test_task(Some(Uuid::new_v4()));
-        let recorder = Arc::new(keycompute_types::TestRequestLifecycleRecorder::default());
+        let recorder = Arc::new(apigateway_types::TestRequestLifecycleRecorder::default());
         let lifecycle = Arc::clone(&recorder) as Arc<dyn RequestLifecycleRecorder>;
 
         mark_node_request_missing_attempt(&lifecycle, &task).await;
@@ -1358,7 +1358,7 @@ mod tests {
     #[tokio::test]
     async fn never_leased_terminal_task_does_not_invent_a_missing_attempt() {
         let task = terminal_test_task(None);
-        let recorder = Arc::new(keycompute_types::TestRequestLifecycleRecorder::default());
+        let recorder = Arc::new(apigateway_types::TestRequestLifecycleRecorder::default());
         let lifecycle = Arc::clone(&recorder) as Arc<dyn RequestLifecycleRecorder>;
 
         mark_node_request_missing_attempt(&lifecycle, &task).await;
@@ -1371,8 +1371,8 @@ mod tests {
 mod native_wait_tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    fn response() -> keycompute_types::node_native::NodeNativeHttpResult {
-        keycompute_types::node_native::NodeNativeHttpResult {
+    fn response() -> apigateway_types::node_native::NodeNativeHttpResult {
+        apigateway_types::node_native::NodeNativeHttpResult {
             status: 200,
             headers: vec![],
             body: serde_json::json!({"test":"completed"}),
@@ -1450,8 +1450,8 @@ impl NodeGatewayService {
         user_id: Uuid,
         model: String,
         payload: NodeTaskPayload,
-        ctx: Arc<keycompute_types::RequestContext>,
-    ) -> Result<keycompute_types::node_native::NodeNativeHttpResult, NodeExecutionError> {
+        ctx: Arc<apigateway_types::RequestContext>,
+    ) -> Result<apigateway_types::node_native::NodeNativeHttpResult, NodeExecutionError> {
         if payload.request_id != ctx.request_id
             || tenant_id != ctx.tenant_id
             || user_id != ctx.user_id

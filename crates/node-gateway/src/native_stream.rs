@@ -1,10 +1,10 @@
 //! Durable bounded node event delivery. Database locks never cover network I/O.
 use crate::NodeGatewayStore;
-use keycompute_db::{
+use apigateway_db::{
     DbError,
     models::{node_session::NodeSession, node_task::NodeTask},
 };
-use keycompute_types::{node::*, node_capability::*, node_native::*, node_stream::*};
+use apigateway_types::{node::*, node_capability::*, node_native::*, node_stream::*};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use serde_json::Value;
 use sha2::{Digest, Sha256};

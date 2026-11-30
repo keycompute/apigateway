@@ -56,7 +56,7 @@ def derive(*, rate: int, stream_ms: int, processing_ms: int = 250,
     config=None if reasons else {
         'global_limit':global_limit,'tenant_limit':max(1,per_tenant),'account_limit':max(1,per_account),
         'global_queue':global_queue,'tenant_queue':tenant_queue,'queue_timeout_ms':queue_ms}
-    return {'schema':'keycompute-workload-plan-v1','feasible_by_arithmetic':not reasons,
+    return {'schema':'apigateway-workload-plan-v1','feasible_by_arithmetic':not reasons,
         'assumptions':{'rate':rate,'stream_ms':stream_ms,'processing_ms':processing_ms,'tenants':tenants,
             'accounts':accounts,'replicas':replicas,'headroom_percent':headroom_percent,
             'hottest_tenant_share':str(tenant_share),'hottest_instance_share':str(instance_share),

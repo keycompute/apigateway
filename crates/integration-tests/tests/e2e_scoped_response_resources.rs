@@ -12,20 +12,20 @@ use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::models::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
     node_session::{CreateNodeSessionRequest, NodeSession},
     passthrough_binding::{CreatePassthroughBindingRequest, PassthroughBinding},
 };
-use keycompute_db::{
+use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UserBalance,
 };
-use keycompute_server::{
+use apigateway_server::{
     AppState, create_router,
     state::{AppStateConfig, RateLimitBackendConfig},
 };
-use keycompute_types::{
+use apigateway_types::{
     node::{NodeTaskEnvelope, NodeTaskResult},
     node_capability::{NativeFeature, NativeModelProfile},
     node_native::{NodeNativeHttpResult, NodeNativeOperation as Op},
@@ -290,7 +290,7 @@ impl Fixture {
         .await
         .unwrap();
         let owner = create_test_user(&db, tenant.id, "native-worker", &run).await;
-        keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+        apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
             .unwrap();
         let model = format!("resource-state:{run}");
         let upstream = Arc::new(Upstream::default());
@@ -312,7 +312,7 @@ impl Fixture {
                     provider: provider.into(),
                     name: format!("native-{provider}-{run}"),
                     endpoint: format!("http://{address}/{provider}/v1"),
-                    upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(
+                    upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(
                         "upstream-only-fixture",
                     )
                     .unwrap()
@@ -376,7 +376,7 @@ impl Fixture {
         let session = NodeSession::create(
             &db,
             &CreateNodeSessionRequest {
-                scope: keycompute_db::NodeSessionScope::for_node(&node),
+                scope: apigateway_db::NodeSessionScope::for_node(&node),
                 session_token_hash: format!("native-fixture-{}", Uuid::new_v4()),
                 expires_at: Utc::now() + ChronoDuration::hours(1),
                 accepted_models_json: json!([model]),
@@ -394,14 +394,14 @@ impl Fixture {
         .await
         .unwrap();
         let config = AppStateConfig {
-            rate_limit: RateLimitBackendConfig::Redis(keycompute_config::RedisConfig {
+            rate_limit: RateLimitBackendConfig::Redis(apigateway_config::RedisConfig {
                 url: integration_tests::common::resolve_redis_url(),
                 pool_size: 8,
                 node_poll_pool_size: 4,
                 node_result_pool_size: 4,
                 ..Default::default()
             }),
-            node_gateway: Some(keycompute_config::NodeGatewayConfig {
+            node_gateway: Some(apigateway_config::NodeGatewayConfig {
                 poll_timeout_secs: Some(1),
                 task_deadline_secs: Some(10),
                 complete_grace_secs: Some(2),
@@ -997,7 +997,7 @@ async fn background_returns_early_and_idempotency_never_repeats_inference() {
     assert_eq!(calls.len(), 1);
     assert_ne!(calls[0].body["background"], true);
     assert_eq!(calls[0].body["store"], false);
-    let rows = keycompute_db::models::usage_log::UserUsageScope::new(f.user.scope())
+    let rows = apigateway_db::models::usage_log::UserUsageScope::new(f.user.scope())
         .list(&f.db, None, None, 10, 0)
         .await
         .unwrap();
@@ -1391,7 +1391,7 @@ async fn recovery_reuses_durable_result_without_a_second_inference_or_charge() {
     f.db.execute(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE scoped_responses SET status='in_progress',response_json=NULL,output_json='[]'::jsonb,heartbeat_at=NOW()-INTERVAL '2 minutes',execution_json=execution_json||'{\"accounting_pending\":true}'::jsonb WHERE id=$1",[id.into()])).await.unwrap();
     assert!(
-        keycompute_server::maintain_scoped_responses_once(&f.state)
+        apigateway_server::maintain_scoped_responses_once(&f.state)
             .await
             .unwrap()
             >= 1
@@ -1407,7 +1407,7 @@ async fn recovery_reuses_durable_result_without_a_second_inference_or_charge() {
     assert_ne!(row.try_get::<Uuid>("", "owner_id").unwrap(), owner);
     assert_eq!(row.try_get::<i64>("", "charges").unwrap(), 1);
     assert_eq!(f.upstream.calls.lock().unwrap().len(), 1);
-    keycompute_server::maintain_scoped_responses_once(&f.state)
+    apigateway_server::maintain_scoped_responses_once(&f.state)
         .await
         .unwrap();
     assert_eq!(f.upstream.calls.lock().unwrap().len(), 1);
@@ -1443,7 +1443,7 @@ async fn background_temporary_retention_expires_without_reexecution() {
         f.request(Method::GET, &path, None).await,
         StatusCode::NOT_FOUND,
     );
-    keycompute_server::maintain_scoped_responses_once(&f.state)
+    apigateway_server::maintain_scoped_responses_once(&f.state)
         .await
         .unwrap();
     let row =
@@ -1753,15 +1753,15 @@ async fn replay_revocation_case(change: &str) {
     }}).await.expect("upstream acceptance must be durably observed before revocation");
     if change == "jwt_expiry" {
         drop(body);
-        let user = keycompute_db::User::find_by_id(&f.db, f.user.id)
+        let user = apigateway_db::User::find_by_id(&f.db, f.user.id)
             .await
             .unwrap()
             .unwrap();
-        let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
+        let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
             .await
             .unwrap()
             .unwrap();
-        let member = keycompute_db::TenantMembership::find(&f.db, tenant.id, user.id)
+        let member = apigateway_db::TenantMembership::find(&f.db, tenant.id, user.id)
             .await
             .unwrap()
             .unwrap();
@@ -1952,11 +1952,11 @@ async fn tenant_cancels_unleased_managed_node_task_without_charging_or_reexecuti
         .await
         .unwrap()
         .unwrap();
-    let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
+    let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
         .await
         .unwrap()
         .unwrap();
-    let admin_user = keycompute_db::User::find_by_id(&f.db, f.admin_user_id)
+    let admin_user = apigateway_db::User::find_by_id(&f.db, f.admin_user_id)
         .await
         .unwrap()
         .unwrap();
@@ -2046,7 +2046,7 @@ async fn tenant_cancels_unleased_managed_node_task_without_charging_or_reexecuti
             .unwrap()
             .is_none()
     );
-    let retained = keycompute_db::models::node_task::NodeTask::find_by_id(&f.db, id)
+    let retained = apigateway_db::models::node_task::NodeTask::find_by_id(&f.db, id)
         .await
         .unwrap()
         .unwrap();
@@ -2060,11 +2060,11 @@ async fn tenant_cancels_unleased_managed_node_task_without_charging_or_reexecuti
 #[tokio::test]
 async fn accepted_node_result_after_cancel_request_keeps_one_original_owner_charge() {
     let mut f = Fixture::new().await;
-    let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
+    let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
         .await
         .unwrap()
         .unwrap();
-    let admin_user = keycompute_db::User::find_by_id(&f.db, f.admin_user_id)
+    let admin_user = apigateway_db::User::find_by_id(&f.db, f.admin_user_id)
         .await
         .unwrap()
         .unwrap();
@@ -2153,7 +2153,7 @@ async fn accepted_node_result_after_cancel_request_keeps_one_original_owner_char
     assert_eq!(row.try_get::<i32>("", "output_tokens").unwrap(), 3);
     let amount: bigdecimal::BigDecimal = row.try_get("", "user_amount").unwrap();
     assert!(amount > 0);
-    let saved = keycompute_db::models::node_task::NodeTask::find_by_id(&f.db, task.id)
+    let saved = apigateway_db::models::node_task::NodeTask::find_by_id(&f.db, task.id)
         .await
         .unwrap()
         .unwrap();

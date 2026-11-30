@@ -137,7 +137,7 @@ async fn test_get_my_referral_code_success() {
         .and(path("/api/v1/me/referral/code"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "referral_code": "ABC123XYZ",
-            "invite_link": "https://keycompute.com/auth/register?ref=ABC123XYZ"
+            "invite_link": "https://apigateway.keycompute.com/auth/register?ref=ABC123XYZ"
         })))
         .mount(&mock_server)
         .await;
@@ -151,7 +151,7 @@ async fn test_get_my_referral_code_success() {
     assert_eq!(resp.referral_code, "ABC123XYZ");
     assert_eq!(
         resp.referral_link,
-        "https://keycompute.com/auth/register?ref=ABC123XYZ"
+        "https://apigateway.keycompute.com/auth/register?ref=ABC123XYZ"
     );
 }
 
@@ -163,7 +163,7 @@ async fn test_generate_invite_link_success() {
     Mock::given(method("POST"))
         .and(path("/api/v1/me/referral/invite-link"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "invite_link": "https://keycompute.com/invite/xyz789",
+            "invite_link": "https://apigateway.keycompute.com/invite/xyz789",
             "expires_at": "2024-02-20T00:00:00Z"
         })))
         .mount(&mock_server)
@@ -175,7 +175,7 @@ async fn test_generate_invite_link_success() {
 
     assert!(result.is_ok());
     let resp = result.unwrap();
-    assert_eq!(resp.invite_link, "https://keycompute.com/invite/xyz789");
+    assert_eq!(resp.invite_link, "https://apigateway.keycompute.com/invite/xyz789");
 }
 
 // ==================== Admin 端接口测试 ====================

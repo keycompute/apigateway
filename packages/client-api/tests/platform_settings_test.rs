@@ -62,7 +62,7 @@ async fn settings_reads_are_fresh_and_keys_cannot_change_the_target_route() {
     let client = ApiClient::new(ClientConfig::new(server.uri()).with_no_proxy(true)).unwrap();
     let api = SettingsApi::new(&client);
     Mock::given(method("GET")).and(path("/api/v1/platform/settings/site_name"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"key":"site_name","value":"KeyCompute","value_type":"string","description":null}))).expect(2).mount(&server).await;
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"key":"site_name","value":"ApiGateway","value_type":"string","description":null}))).expect(2).mount(&server).await;
     for _ in 0..2 {
         api.get_system_setting_by_key("site_name", "token")
             .await

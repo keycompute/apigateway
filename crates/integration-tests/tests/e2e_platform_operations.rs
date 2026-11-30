@@ -10,15 +10,15 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, TenantAuditEvent,
     UsageLog, User,
     models::platform_operations::{
         OperationsSession, OperationsTarget, PlatformOperationsScope, TenantHealthQuery,
     },
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{AuditResult, AuditScopeType, CredentialKind, PlatformRole, PlatformScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{AuditResult, AuditScopeType, CredentialKind, PlatformRole, PlatformScope};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
 };
@@ -39,7 +39,7 @@ struct Fixture {
 }
 impl Fixture {
     async fn new(db: DatabaseConnection) -> Self {
-        keycompute_db::initialize_schema(&db).await.unwrap();
+        apigateway_db::initialize_schema(&db).await.unwrap();
         let tx = db.begin().await.unwrap();
         let root = User::bootstrap_root(&tx, "ops-root@fixture.invalid", None)
             .await
@@ -52,7 +52,7 @@ impl Fixture {
         let user = create_test_user(&db, a, "ops-member", "isolated").await.id;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: "ops-operator@fixture.invalid".into(),
                 name: Some("ops-operator".into()),
             },
@@ -74,14 +74,14 @@ impl Fixture {
         ))
         .await
         .unwrap();
-        let key = keycompute_auth::ProduceAiKeyValidator::generate_key();
+        let key = apigateway_auth::ProduceAiKeyValidator::generate_key();
         create_test_api_key(
             &db,
             &CreateProduceAiKeyRequest {
                 tenant_id: a,
                 user_id: user,
                 name: "ops inference fixture".into(),
-                produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&key),
+                produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&key),
                 produce_ai_key_preview: "fixture***".into(),
                 expires_at: None,
             },
@@ -120,11 +120,11 @@ impl Fixture {
     async fn token(&self, state: &AppState, id: Uuid, selected: bool) -> String {
         let user = User::find_by_id(&self.db, id).await.unwrap().unwrap();
         let selected = if selected {
-            let tenant = keycompute_db::Tenant::find_by_id(&self.db, self.a)
+            let tenant = apigateway_db::Tenant::find_by_id(&self.db, self.a)
                 .await
                 .unwrap()
                 .unwrap();
-            let member = keycompute_db::TenantMembership::find(&self.db, self.a, id)
+            let member = apigateway_db::TenantMembership::find(&self.db, self.a, id)
                 .await
                 .unwrap()
                 .unwrap();
@@ -524,7 +524,7 @@ async fn bare_operational_handler_still_checks_current_platform_authority() {
         let app = Router::new()
             .route(
                 "/tenants",
-                get(keycompute_server::handlers::platform_operations::tenants),
+                get(apigateway_server::handlers::platform_operations::tenants),
             )
             .with_state(state);
         assert_eq!(
@@ -829,7 +829,7 @@ async fn operational_capacity_projection_has_no_principal_or_connection_payloads
             assert!(!value.to_string().contains(text), "unexpected field {text}");
         }
         let scope = f.scope(f.operator, PlatformRole::Operator, false).await;
-        let before = keycompute_db::Tenant::find_by_id(&f.db, f.a)
+        let before = apigateway_db::Tenant::find_by_id(&f.db, f.a)
             .await
             .unwrap()
             .unwrap();
@@ -844,7 +844,7 @@ async fn operational_capacity_projection_has_no_principal_or_connection_payloads
             )
             .await
             .unwrap();
-        let after = keycompute_db::Tenant::find_by_id(&f.db, f.a)
+        let after = apigateway_db::Tenant::find_by_id(&f.db, f.a)
             .await
             .unwrap()
             .unwrap();

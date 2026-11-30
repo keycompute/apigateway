@@ -7,7 +7,7 @@
 
 use async_trait::async_trait;
 use futures::Stream;
-use keycompute_types::{KeyComputeError, Result, SensitiveString};
+use apigateway_types::{ApiGatewayError, Result, SensitiveString};
 use std::pin::Pin;
 
 pub mod http;
@@ -86,7 +86,7 @@ pub trait ProviderAdapter: Send + Sync + std::fmt::Debug {
                 client_response: None,
                 retryable: error.is_retryable(),
                 stable_error_code: "upstream_protocol".to_string(),
-                sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
     }
 
@@ -130,7 +130,7 @@ pub trait ProviderAdapter: Send + Sync + std::fmt::Debug {
                 }
                 StreamEvent::Done => break,
                 StreamEvent::Error { message } => {
-                    return Err(keycompute_types::KeyComputeError::ProviderError(message));
+                    return Err(apigateway_types::ApiGatewayError::ProviderError(message));
                 }
                 _ => {}
             }
@@ -172,7 +172,7 @@ pub trait ProviderAdapter: Send + Sync + std::fmt::Debug {
         let response = transport
             .get_binary_response(&url, headers)
             .await
-            .map_err(UpstreamFailure::into_keycompute_error)?;
+            .map_err(UpstreamFailure::into_apigateway_error)?;
         parse_models_response(&response.body.body)
     }
 
@@ -210,7 +210,7 @@ pub fn parse_models_response(body: &[u8]) -> Result<Vec<String>> {
     }
 
     let response: ModelsResponse = serde_json::from_slice(body).map_err(|_| {
-        KeyComputeError::ProviderError(
+        ApiGatewayError::ProviderError(
             "Invalid /models response: expected an object with a data array of model IDs"
                 .to_string(),
         )
@@ -297,7 +297,7 @@ mod tests {
             _transport: &dyn HttpTransport,
             _request: UpstreamRequest,
         ) -> Result<StreamBox> {
-            Err(KeyComputeError::ProviderError("not used".into()))
+            Err(ApiGatewayError::ProviderError("not used".into()))
         }
     }
 
@@ -355,7 +355,7 @@ mod tests {
         ))
         .unwrap_err();
 
-        assert!(matches!(error, KeyComputeError::ProviderError(_)));
+        assert!(matches!(error, ApiGatewayError::ProviderError(_)));
         assert_eq!(
             transport.requests(),
             vec![(
@@ -377,7 +377,7 @@ mod tests {
 
         assert!(matches!(
             error,
-            KeyComputeError::UpstreamFailure {
+            ApiGatewayError::UpstreamFailure {
                 status: Some(429),
                 ref stable_code,
                 retryable: true,

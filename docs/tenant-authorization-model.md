@@ -1,4 +1,4 @@
-# KeyCompute Tenant Authorization Model
+# ApiGateway Tenant Authorization Model
 
 This document defines the final authorization model for the Rust service and any service that shares its identity or authorization data.
 

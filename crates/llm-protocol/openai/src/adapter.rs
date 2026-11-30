@@ -16,7 +16,7 @@
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use llm_protocol_provider::{
     ByteStream, HttpTransport, LARGE_JSON_BODY_ADMISSION_BYTES,
     LARGE_JSON_WORKING_SET_ADMISSION_BYTES, MAX_JSON_PASSTHROUGH_BODY_BYTES,
@@ -190,7 +190,7 @@ impl OpenAIProvider {
             client_response: None,
             retryable: false,
             stable_error_code: "upstream_protocol".to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         }
     }
 
@@ -206,7 +206,7 @@ impl OpenAIProvider {
             client_response: None,
             retryable: false,
             stable_error_code: "upstream_protocol".to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         }
     }
 
@@ -362,7 +362,7 @@ impl OpenAIProvider {
             status: Some(status),
             headers_received_at: Some(meta.headers_received_at),
             upstream_request_id: meta.upstream_request_id.clone(),
-            client_response: Some(Box::new(keycompute_types::ClientUpstreamResponse {
+            client_response: Some(Box::new(apigateway_types::ClientUpstreamResponse {
                 status,
                 headers: meta.headers.clone(),
                 body: body.chars().take(8 * 1024).collect(),
@@ -742,7 +742,7 @@ impl OpenAIProvider {
         self.chat_internal_with_meta(transport, request)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn chat_internal_with_meta(
@@ -851,7 +851,7 @@ impl OpenAIProvider {
         request: ImageGenerationRequest,
     ) -> Result<ImageGenerationResponse> {
         let body_json = serde_json::to_string(&request).map_err(|e| {
-            KeyComputeError::ProviderError(format!(
+            ApiGatewayError::ProviderError(format!(
                 "Failed to serialize image generation request: {}",
                 e
             ))
@@ -863,7 +863,7 @@ impl OpenAIProvider {
 
         let response: ImageGenerationResponse =
             serde_json::from_str(&response_text).map_err(|e| {
-                KeyComputeError::ProviderError(format!(
+                ApiGatewayError::ProviderError(format!(
                     "Failed to parse image generation response: {}",
                     e
                 ))
@@ -898,7 +898,7 @@ impl OpenAIProvider {
         text_fields: &[(&str, &str)],
         file_fields: &[(&str, &str, &str, &[u8])], // (name, filename, content_type, data)
     ) -> (Vec<u8>, String) {
-        let boundary = format!("----KeyComputeBoundary{}", uuid::Uuid::new_v4().as_simple());
+        let boundary = format!("----ApiGatewayBoundary{}", uuid::Uuid::new_v4().as_simple());
         let mut body = Vec::new();
 
         // 清理 header 值中的危险字符：ASCII 控制字符（\r\n）和引号
@@ -1034,7 +1034,7 @@ impl OpenAIProvider {
 
         let response: ImageGenerationResponse =
             serde_json::from_str(&response_text).map_err(|e| {
-                KeyComputeError::ProviderError(format!(
+                ApiGatewayError::ProviderError(format!(
                     "Failed to parse {} response: {}",
                     error_label, e
                 ))
@@ -1175,7 +1175,7 @@ impl OpenAIProvider {
         request: ResponsesRequest,
     ) -> Result<ResponsesResponse> {
         let body_json = serde_json::to_string(&request).map_err(|e| {
-            KeyComputeError::ProviderError(format!("Failed to serialize responses request: {}", e))
+            ApiGatewayError::ProviderError(format!("Failed to serialize responses request: {}", e))
         })?;
 
         let headers = self.build_json_api_headers(api_key);
@@ -1183,7 +1183,7 @@ impl OpenAIProvider {
         let response_text = transport.post_json(endpoint, headers, body_json).await?;
 
         let response: ResponsesResponse = serde_json::from_str(&response_text).map_err(|e| {
-            KeyComputeError::ProviderError(format!("Failed to parse responses response: {}", e))
+            ApiGatewayError::ProviderError(format!("Failed to parse responses response: {}", e))
         })?;
 
         Ok(response)
@@ -1212,7 +1212,7 @@ impl OpenAIProvider {
         stream_req.stream = Some(true);
 
         let body_json = serde_json::to_string(&stream_req).map_err(|e| {
-            KeyComputeError::ProviderError(format!(
+            ApiGatewayError::ProviderError(format!(
                 "Failed to serialize responses stream request: {}",
                 e
             ))
@@ -1277,13 +1277,13 @@ impl ProviderAdapter for OpenAIProvider {
                 .native_chat_with_meta(transport, request)
                 .await
                 .map(|response| response.body)
-                .map_err(UpstreamFailure::into_keycompute_error);
+                .map_err(UpstreamFailure::into_apigateway_error);
         }
         if request.stream {
             self.stream_chat_internal_with_meta(transport, request)
                 .await
                 .map(|response| response.body)
-                .map_err(|error| KeyComputeError::ProviderError(error.to_string()))
+                .map_err(|error| ApiGatewayError::ProviderError(error.to_string()))
         } else {
             // 非流式请求，包装为单事件流
             let (content, usage, finish_reason) = self.chat_internal(transport, request).await?;
@@ -1573,7 +1573,7 @@ mod tests {
             _headers: Vec<(String, String)>,
             _body: String,
         ) -> Result<String> {
-            Err(KeyComputeError::ProviderError("not used".into()))
+            Err(ApiGatewayError::ProviderError("not used".into()))
         }
 
         async fn post_stream(
@@ -1586,7 +1586,7 @@ mod tests {
             let has_stream_options = body.contains("stream_options");
             bodies.push(body);
             if bodies.len() == 1 && has_stream_options {
-                Err(KeyComputeError::ProviderError(self.first_error.clone()))
+                Err(ApiGatewayError::ProviderError(self.first_error.clone()))
             } else {
                 Ok(Box::pin(futures::stream::empty()))
             }

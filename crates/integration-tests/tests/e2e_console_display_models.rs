@@ -5,7 +5,7 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::models::console_display;
+use apigateway_db::models::console_display;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use uuid::Uuid;
 fn time(s: &str) -> DateTime<Utc> {
@@ -176,7 +176,7 @@ async fn distribution_summary_aggregates_once_without_count_money_fanout() {
     "#,[tenant.into(),user.into()])).await.unwrap();
     let value = console_display::distribution(
         &db,
-        keycompute_types::TenantScope::checked(tenant, user, keycompute_types::TenantRole::Member)
+        apigateway_types::TenantScope::checked(tenant, user, apigateway_types::TenantRole::Member)
             .unwrap(),
     )
     .await
@@ -197,10 +197,10 @@ async fn distribution_summary_aggregates_once_without_count_money_fanout() {
         .await
         .unwrap();
     assert_eq!(empty["earnings"]["level1_referrals"], 0);
-    let fabricated = keycompute_types::TenantScope::checked(
+    let fabricated = apigateway_types::TenantScope::checked(
         tenant,
         Uuid::new_v4(),
-        keycompute_types::TenantRole::Member,
+        apigateway_types::TenantRole::Member,
     )
     .unwrap();
     assert!(

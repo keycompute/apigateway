@@ -2,7 +2,7 @@
 
 ## Deployment contract
 
-KeyCompute's Redis-backed server requires Redis 7 or newer. Critical state and
+ApiGateway's Redis-backed server requires Redis 7 or newer. Critical state and
 rebuildable price caches must use different writable Redis servers, not merely
 different logical databases or credentials. The server reads INFO to verify
 version, role, memory policy and server run_id; it never changes live Redis config.
@@ -140,7 +140,7 @@ pre-mutation rejection, cleanup, recovery, existing-socket policy drift and
 optional cache restoration without consuming command-pool capacity.
 
 Fault tests mutate only an explicitly provided `FAULT_REDIS_URL` whose instance
-contains `keycompute:test:fault-instance = disposable-redis-v1`. Never put that
+contains `apigateway:test:fault-instance = disposable-redis-v1`. Never put that
 marker on production. CI creates a separate fault Redis and a separate 8 MiB
 cache Redis. Normal Redis tests use `REDIS_URL`; only fault tests change config.
 Default local runs without a fault endpoint do not run destructive tests.

@@ -12,9 +12,9 @@
 use futures::StreamExt;
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::provider::MockProviderFactory;
-use keycompute_ratelimit::{RateLimitKey, RateLimitService};
-use keycompute_routing::{AccountStateStore, ProviderHealthStore, RoutingEngine};
-use keycompute_types::{ExecutionTarget, PricingSnapshot, RequestContext};
+use apigateway_ratelimit::{RateLimitKey, RateLimitService};
+use apigateway_routing::{AccountStateStore, ProviderHealthStore, RoutingEngine};
+use apigateway_types::{ExecutionTarget, PricingSnapshot, RequestContext};
 use llm_protocol_provider::{ProviderAdapter, UpstreamRequest};
 use rust_decimal::Decimal;
 use std::sync::Arc;
@@ -72,7 +72,7 @@ async fn test_concurrent_routing_requests() {
     // 1. 创建共享的路由引擎
     let engine = Arc::new(create_test_engine());
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::shared",
         format!(
             "Shared engine created for {} concurrent requests",
@@ -130,7 +130,7 @@ async fn test_concurrent_routing_requests() {
 
     // 4. 验证结果
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentRouting::success_rate",
         format!(
             "Success: {}/{}, Error: {}, Total time: {:?}",
@@ -140,14 +140,14 @@ async fn test_concurrent_routing_requests() {
     );
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentRouting::avg_latency",
         format!("Average latency: {:.2}ms", avg_latency),
         avg_latency < 100.0, // 平均延迟应该低于 100ms
     );
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentRouting::throughput",
         format!(
             "Throughput: {:.2} req/s",
@@ -202,14 +202,14 @@ async fn test_concurrent_routing_health_checks() {
 
     // 4. 验证
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentRoutingHealth::route_count",
         format!("Route requests: {}", routes),
         routes == concurrent_requests / 2,
     );
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentRoutingHealth::health_check_count",
         format!("Health check operations: {}", health_checks),
         health_checks == concurrent_requests / 2,
@@ -233,7 +233,7 @@ async fn test_concurrent_rate_limiting() {
     let service = Arc::new(RateLimitService::default_memory());
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitService::created",
         "Rate limiter created (default config)",
         true,
@@ -268,14 +268,14 @@ async fn test_concurrent_rate_limiting() {
 
     // 4. 验证
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "ConcurrentRateLimit::allowed",
         format!("Allowed requests: {}", allowed),
         allowed > 0,
     );
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "ConcurrentRateLimit::total",
         format!("Total: allowed={}, denied={}", allowed, denied),
         allowed + denied == concurrent_requests as u64,
@@ -340,7 +340,7 @@ async fn test_concurrent_multi_tenant_rate_limiting() {
     // 4. 验证每个租户的限流独立
     let results = tenant_results.lock().unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "ConcurrentMultiTenant::tenant_count",
         format!("Active tenants: {}", results.len()),
         results.len() == tenants,
@@ -350,7 +350,7 @@ async fn test_concurrent_multi_tenant_rate_limiting() {
     let total_denied: u64 = results.iter().map(|(_, _, d)| d).sum();
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "ConcurrentMultiTenant::totals",
         format!(
             "Total: allowed={}, denied={}, expected={}",
@@ -624,7 +624,7 @@ async fn test_concurrent_cooldown_access() {
 
     // 4. 验证
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::concurrent_ops",
         format!("Set operations: {}, Check operations: {}", sets, checks),
         sets + checks == concurrent_ops as u64,
@@ -632,7 +632,7 @@ async fn test_concurrent_cooldown_access() {
 
     let cooling_accounts = account_states.cooling_accounts();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::accounts_cooling",
         format!("Accounts in cooldown: {}", cooling_accounts.len()),
         !cooling_accounts.is_empty(),
@@ -658,7 +658,7 @@ async fn test_concurrent_cooldown_expiry() {
     }
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentExpiry::all_set",
         format!("All {} accounts set to cooldown", accounts),
         true,
@@ -688,7 +688,7 @@ async fn test_concurrent_cooldown_expiry() {
 
     let before = initial_cooling.load(Ordering::Relaxed);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentExpiry::before_expiry",
         format!("Accounts cooling before expiry: {}", before),
         before == accounts as u64,
@@ -726,7 +726,7 @@ async fn test_concurrent_cooldown_expiry() {
 
     let after = after_cooling.load(Ordering::Relaxed);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentExpiry::after_expiry",
         format!("Accounts cooling after clear: {}", after),
         after == 0, // 全部清除

@@ -354,7 +354,7 @@ dependencies = [
  "futures",
  "gloo-timers",
  "httpdate",
- "keycompute-types",
+ "apigateway-types",
  "reqwest",
  "serde",
  "serde_json",
@@ -1837,7 +1837,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "keycompute-types"
+name = "apigateway-types"
 version = "0.1.0"
 dependencies = [
  "async-trait",

@@ -2,7 +2,7 @@
 use super::*;
 use sea_orm::{ConnectOptions, Database, TransactionTrait};
 
-async fn tenant_admin(f: &Fixture, tenant_id: Uuid) -> keycompute_db::User {
+async fn tenant_admin(f: &Fixture, tenant_id: Uuid) -> apigateway_db::User {
     let row = f
         .db
         .query_one(Statement::from_sql_and_values(
@@ -14,14 +14,14 @@ async fn tenant_admin(f: &Fixture, tenant_id: Uuid) -> keycompute_db::User {
         .unwrap()
         .expect("response fixture tenant must have an active administrator");
     let user_id = row.try_get_by_index(0).unwrap();
-    keycompute_db::User::find_by_id(&f.db, user_id)
+    apigateway_db::User::find_by_id(&f.db, user_id)
         .await
         .unwrap()
         .unwrap()
 }
 
 async fn tenant_admin_console_token(f: &Fixture) -> String {
-    let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
+    let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.user.tenant_id)
         .await
         .unwrap()
         .unwrap();
@@ -83,7 +83,7 @@ async fn tenant_response_control_revalidates_authority_and_preserves_owner_scope
     );
 
     let foreign_tenant = create_test_tenant(&f.db, "response-control-foreign", &f.run).await;
-    let foreign_owner = keycompute_db::User::find_by_id(&f.db, foreign_tenant.admin_user_id)
+    let foreign_owner = apigateway_db::User::find_by_id(&f.db, foreign_tenant.admin_user_id)
         .await
         .unwrap()
         .unwrap();
@@ -195,7 +195,7 @@ async fn tenant_response_control_revalidates_authority_and_preserves_owner_scope
     );
     assert_eq!(deleted_again["deleted"], true);
 
-    let root = keycompute_db::User::find_by_email(&f.db, "tenant-test-root@fixture.invalid")
+    let root = apigateway_db::User::find_by_email(&f.db, "tenant-test-root@fixture.invalid")
         .await
         .unwrap()
         .unwrap();
@@ -290,16 +290,16 @@ async fn token_for(
     tenant: Option<Uuid>,
     ttl: i64,
 ) -> String {
-    let user = keycompute_db::User::find_by_id(&f.db, user)
+    let user = apigateway_db::User::find_by_id(&f.db, user)
         .await
         .unwrap()
         .unwrap();
     let versions = if let Some(t) = tenant {
-        let member = keycompute_db::TenantMembership::find(&f.db, t, user.id)
+        let member = apigateway_db::TenantMembership::find(&f.db, t, user.id)
             .await
             .unwrap()
             .unwrap();
-        let tenant = keycompute_db::Tenant::find_by_id(&f.db, t)
+        let tenant = apigateway_db::Tenant::find_by_id(&f.db, t)
             .await
             .unwrap()
             .unwrap();
@@ -379,13 +379,13 @@ async fn local_control_covers_both_families_and_preserves_personal_resource_boun
     let mut f = Fixture::new().await;
     let admin = tenant_admin_console_token(&f).await;
     let member = scoped_jwt(&f.state, &f.user).await;
-    let root = keycompute_db::User::find_by_email(&f.db, "tenant-test-root@fixture.invalid")
+    let root = apigateway_db::User::find_by_email(&f.db, "tenant-test-root@fixture.invalid")
         .await
         .unwrap()
         .unwrap();
-    let operator = keycompute_db::User::create(
+    let operator = apigateway_db::User::create(
         &f.db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("local-resource-operator-{}@fixture.invalid", f.run),
             name: Some("local-resource-operator".into()),
         },
@@ -626,9 +626,9 @@ async fn queued_authority_case(change: &str, root: bool) {
     let rev = revision(&f, "response", &id).await;
     let (state, connection, pid) = single_connection_state().await;
     let (actor_id, actor_tenant) = if root {
-        let actor = keycompute_db::User::create(
+        let actor = apigateway_db::User::create(
             &f.db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("response-queued-platform-{}@fixture.invalid", f.run),
                 name: Some("response-queued-platform".into()),
             },
@@ -979,9 +979,9 @@ async fn post_audit_expiry_case(platform: bool) {
         .unwrap();
     let owned = db.clone();
     let outcome = tokio::spawn(async move {
-        keycompute_db::initialize_schema(&owned).await.unwrap();
+        apigateway_db::initialize_schema(&owned).await.unwrap();
         let bootstrap = owned.begin().await.unwrap();
-        let root = keycompute_db::User::bootstrap_root(&bootstrap, "response-expiry-root@fixture.invalid", None)
+        let root = apigateway_db::User::bootstrap_root(&bootstrap, "response-expiry-root@fixture.invalid", None)
             .await.unwrap();
         bootstrap.commit().await.unwrap();
         let mut f = Fixture::with_pool(owned, false).await;
@@ -989,9 +989,9 @@ async fn post_audit_expiry_case(platform: bool) {
         let conversation = expect(f.request(Method::POST, "/pt/v1/conversations",
             Some(json!({"metadata":{"private":"post-audit-expiry-marker"},"items":[{"role":"user","content":"private conversation"}]}))).await, StatusCode::OK);
         let cid = conversation["id"].as_str().unwrap().to_owned();
-        let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.user.tenant_id).await.unwrap().unwrap();
+        let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.user.tenant_id).await.unwrap().unwrap();
         let actor = tenant_admin(&f, tenant.id).await;
-        let member = keycompute_db::TenantMembership::find(&f.db,tenant.id,actor.id).await.unwrap().unwrap();
+        let member = apigateway_db::TenantMembership::find(&f.db,tenant.id,actor.id).await.unwrap().unwrap();
         // nextval is intentionally nontransactional: it proves the audit trigger
         // was actually reached even when the audit INSERT is later rolled back.
         f.db.execute_unprepared(&format!(r#"
@@ -1552,7 +1552,7 @@ async fn native_account_pool_response_control_is_exact_owner_account_and_kind_sc
     .await
     .unwrap();
 
-    let root = keycompute_db::User::find_by_email(&f.db, "tenant-test-root@fixture.invalid")
+    let root = apigateway_db::User::find_by_email(&f.db, "tenant-test-root@fixture.invalid")
         .await
         .unwrap()
         .unwrap();
@@ -2058,7 +2058,7 @@ async fn native_response_holds_one_account_credential_snapshot_until_dispatch_fi
     );
 
     let db = f.db.clone();
-    let rotated = keycompute_runtime::encrypt_api_key("rotated-native-secret")
+    let rotated = apigateway_runtime::encrypt_api_key("rotated-native-secret")
         .unwrap()
         .into_inner();
     let update = tokio::spawn(async move {

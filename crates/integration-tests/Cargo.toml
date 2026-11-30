@@ -5,20 +5,20 @@ edition = "2024"
 
 [dependencies]
 # 被测试的 crates
-keycompute-config = { path = "../keycompute-config" }
-keycompute-types = { workspace = true }
-keycompute-db = { workspace = true, features = ["test-fixtures"] }
-keycompute-auth = { workspace = true }
-keycompute-ratelimit = { workspace = true, features = ["redis"] }
-keycompute-pricing = { workspace = true }
-keycompute-routing = { workspace = true }
-keycompute-runtime = { workspace = true, features = ["redis"] }
-keycompute-billing = { workspace = true }
-keycompute-distribution = { workspace = true }
-keycompute-observability = { workspace = true }
-keycompute-server = { workspace = true }
-keycompute-cache = { workspace = true }
-keycompute-emailserver = { workspace = true }
+apigateway-config = { path = "../apigateway-config" }
+apigateway-types = { workspace = true }
+apigateway-db = { workspace = true, features = ["test-fixtures"] }
+apigateway-auth = { workspace = true }
+apigateway-ratelimit = { workspace = true, features = ["redis"] }
+apigateway-pricing = { workspace = true }
+apigateway-routing = { workspace = true }
+apigateway-runtime = { workspace = true, features = ["redis"] }
+apigateway-billing = { workspace = true }
+apigateway-distribution = { workspace = true }
+apigateway-observability = { workspace = true }
+apigateway-server = { workspace = true }
+apigateway-cache = { workspace = true }
+apigateway-emailserver = { workspace = true }
 llm-protocol-provider = { workspace = true }
 llm-protocol-openai = { workspace = true }
 llm-protocol-anthropic = { workspace = true }

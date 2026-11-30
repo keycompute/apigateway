@@ -119,7 +119,7 @@ pub fn Home() -> Element {
     let site_name = use_memo(move || {
         public_settings_store
             .site_name()
-            .unwrap_or_else(|| "KeyCompute".to_string())
+            .unwrap_or_else(|| "ApiGateway".to_string())
     });
     let site_logo_src = use_memo(move || {
         public_settings_store
@@ -700,7 +700,7 @@ pub fn Home() -> Element {
 
             section { class: "kc-home-tip-section",
                 a {
-                    href: "https://github.com/keycompute/keycompute/graphs/contributors?all=1",
+                    href: "https://github.com/keycompute/apigateway/graphs/contributors?all=1",
                     target: "_blank",
                     rel: "noopener noreferrer",
                     class: "kc-home-contributors-wrap",
@@ -708,8 +708,8 @@ pub fn Home() -> Element {
                         h2 { class: "kc-home-tip-title", span { "👥 " }, "{t_contributors_title}" }
                         p { class: "kc-home-tip-subtitle", "{t_contributors_subtitle}" }
                         img {
-                            src: "https://contrib.rocks/image?repo=keycompute/keycompute",
-                            alt: "KeyCompute Contributors",
+                            src: "https://contrib.rocks/image?repo=keycompute/apigateway",
+                            alt: "ApiGateway Contributors",
                             class: "kc-home-contributors-img",
                         }
                     }

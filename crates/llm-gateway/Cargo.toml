@@ -4,10 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-keycompute-observability = { workspace = true }
-keycompute-types = { workspace = true }
-keycompute-runtime = { workspace = true }
-keycompute-routing = { workspace = true }
+apigateway-observability = { workspace = true }
+apigateway-types = { workspace = true }
+apigateway-runtime = { workspace = true }
+apigateway-routing = { workspace = true }
 llm-protocol-provider = { workspace = true }
 async-trait = "0.1"
 bytes = "1"

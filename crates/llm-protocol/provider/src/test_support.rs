@@ -2,7 +2,7 @@
 
 use crate::{ByteStream, GetBinaryResponse, HttpTransport};
 use async_trait::async_trait;
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use std::{sync::Mutex, time::Duration};
 
 pub type RecordedRequest = (String, Vec<(String, String)>);
@@ -35,7 +35,7 @@ impl HttpTransport for RecordingGetTransport {
         _headers: Vec<(String, String)>,
         _body: String,
     ) -> Result<String> {
-        Err(KeyComputeError::ProviderError(
+        Err(ApiGatewayError::ProviderError(
             "RecordingGetTransport only supports GET requests".into(),
         ))
     }
@@ -46,7 +46,7 @@ impl HttpTransport for RecordingGetTransport {
         _headers: Vec<(String, String)>,
         _body: String,
     ) -> Result<ByteStream> {
-        Err(KeyComputeError::ProviderError(
+        Err(ApiGatewayError::ProviderError(
             "RecordingGetTransport only supports GET requests".into(),
         ))
     }

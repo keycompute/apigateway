@@ -8,7 +8,7 @@ default_platform = "web"
 # Dockerfile.web 中 COPY 路径也应指向该目录
 
 [web.app]
-title = "KeyCompute"
+title = "ApiGateway"
 
 [web.resource]
 style = []

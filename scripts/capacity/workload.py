@@ -166,7 +166,7 @@ def run_client():
         statuses[str(sample['status'])]=statuses.get(str(sample['status']),0)+1
         if 'transport_error' in sample:
             name=sample['transport_error'];errors[name]=errors.get(name,0)+1
-    report={'schema':'keycompute-separated-load-v1','settings':settings,'planned':planned,'sent':len(samples),
+    report={'schema':'apigateway-separated-load-v1','settings':settings,'planned':planned,'sent':len(samples),
             'transport_error_counts':errors,'warmups':len(warmups),'completed_success':len(good),'generator_dropped':drops,'status_counts':statuses,
             'elapsed_seconds':elapsed,'successful_rps_including_tail':len(good)/elapsed,
             'header_ms':percentiles([s.get('header_ms',0) for s in good]),

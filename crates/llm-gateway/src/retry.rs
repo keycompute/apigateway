@@ -50,7 +50,7 @@ impl RetryPolicy {
     }
 
     /// 是否应该重试
-    pub fn should_retry(&self, attempt: u32, error: &keycompute_types::KeyComputeError) -> bool {
+    pub fn should_retry(&self, attempt: u32, error: &apigateway_types::ApiGatewayError) -> bool {
         if attempt >= self.max_retries {
             return false;
         }
@@ -58,8 +58,8 @@ impl RetryPolicy {
         // 某些错误不应该重试
         !matches!(
             error,
-            keycompute_types::KeyComputeError::AuthError(_)
-                | keycompute_types::KeyComputeError::RateLimitExceeded(_)
+            apigateway_types::ApiGatewayError::AuthError(_)
+                | apigateway_types::ApiGatewayError::RateLimitExceeded(_)
         )
     }
 }
@@ -86,7 +86,7 @@ impl RetryState {
     }
 
     /// 是否应该继续重试
-    pub fn should_retry(&self, error: &keycompute_types::KeyComputeError) -> bool {
+    pub fn should_retry(&self, error: &apigateway_types::ApiGatewayError) -> bool {
         self.policy.should_retry(self.attempt, error)
     }
 }

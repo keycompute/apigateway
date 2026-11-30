@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./logo.jpg" alt="KeyCompute logo" width="160" style="border-radius: 20px;" />
+<img src="./logo.jpg" alt="ApiGateway logo" width="160" style="border-radius: 20px;" />
 
-# KeyCompute
+# ApiGateway
 
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> |
@@ -15,8 +15,8 @@
 **Plataforma de servicios de cómputo de tokens de IA de nueva generación y alto rendimiento**
 
 <p align="center">
-  <a href="https://github.com/keycompute/keycompute/stargazers"><img src="https://img.shields.io/github/stars/keycompute/keycompute?style=social" alt="GitHub Stars" /></a>
-  <a href="https://github.com/keycompute/keycompute/issues"><img src="https://img.shields.io/github/issues/keycompute/keycompute" alt="GitHub Issues" /></a>
+  <a href="https://github.com/keycompute/apigateway/stargazers"><img src="https://img.shields.io/github/stars/keycompute/apigateway?style=social" alt="GitHub Stars" /></a>
+  <a href="https://github.com/keycompute/apigateway/issues"><img src="https://img.shields.io/github/issues/keycompute/apigateway" alt="GitHub Issues" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.92%2B-orange?logo=rust" alt="Rust Version" /></a>
@@ -38,7 +38,7 @@
 
 ## Descripción general
 
-KeyCompute es una plataforma de servicios de cómputo de tokens de IA **de alto rendimiento**, **extensible** y **lista para usar**, que proporciona capacidades de nivel empresarial como acceso unificado a LLMs, enrutamiento inteligente, medición y facturación, arrendamiento de nodos de cómputo, distribución multinivel y observabilidad.
+ApiGateway es una plataforma de servicios de cómputo de tokens de IA **de alto rendimiento**, **extensible** y **lista para usar**, que proporciona capacidades de nivel empresarial como acceso unificado a LLMs, enrutamiento inteligente, medición y facturación, arrendamiento de nodos de cómputo, distribución multinivel y observabilidad.
 
 > **Pure Rust Full Stack**: Backend (Axum) + Frontend (Dioxus WASM) + CLI cliente, tipos y lógica compartidos, máximo rendimiento y seguridad.
 
@@ -128,7 +128,7 @@ puntuación = 0.30 × Factor de costo + 0.25 × Factor de latencia + 0.25 × Tas
 ```text
 [Cliente: Web / Desktop / Mobile (Dioxus)]
                 ↕ HTTP/SSE
-[Capa API: keycompute-server (Axum)]
+[Capa API: apigateway-server (Axum)]
        ├── Autenticación (JWT + API Key)
        ├── Limitación (Memoria/Redis)
        ├── Enrutamiento (Motor de dos capas)
@@ -163,8 +163,8 @@ puntuación = 0.30 × Factor de costo + 0.25 × Factor de latencia + 0.25 × Tas
 
 ```bash
 # Clonar el proyecto
-git clone https://github.com/keycompute/keycompute.git
-cd keycompute
+git clone https://github.com/keycompute/apigateway.git
+cd apigateway
 
 # Copiar y editar las variables de entorno
 cp .env.example .env
@@ -186,7 +186,7 @@ docker compose ps
 
 Después del despliegue, abre `http://localhost` (o el puerto definido en `WEB_PORT`).
 
-Si no se cambia, el correo del administrador inicial es `admin@keycompute.local`.
+Si no se cambia, el correo del administrador inicial es `admin@apigateway.local`.
 La contraseña es el valor configurado en `KC__DEFAULT_ADMIN_PASSWORD`; una base
 de datos de producción nueva nunca acepta `change-me-admin-password`. Después de
 crear la primera identidad `root` de plataforma, elimina esta contraseña de un solo uso
@@ -215,13 +215,13 @@ docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.d
 cargo install dioxus-cli --version 0.7.9 --locked
 
 # Iniciar el backend
-cargo run -p keycompute-server
+cargo run -p apigateway-server
 
 # Iniciar el servidor de desarrollo frontend (en otra terminal)
 dx serve --package web --platform web --hot-reload true --addr 0.0.0.0
 ```
 
-`cargo run -p keycompute-server --release` y la imagen Docker seleccionan el
+`cargo run -p apigateway-server --release` y la imagen Docker seleccionan el
 modo de producción. El ejecutable release solo lee variables de entorno e ignora
 `config.toml`; ningún parámetro ni variable de entorno cambia el modo de ejecución.
 
@@ -230,25 +230,25 @@ modo de producción. El ejecutable release solo lee variables de entorno e ignor
 ## Estructura del proyecto
 
 ```text
-keycompute/
+apigateway/
 ├── crates/                          # Módulos principales del backend (Rust)
-│   ├── keycompute-server/            # Servicio HTTP Axum (integra todos los módulos)
-│   ├── keycompute-types/             # Tipos y macros compartidos
-│   ├── keycompute-db/                # ORM y migraciones de base de datos
-│   ├── keycompute-auth/              # Autenticación y autorización (JWT + API Key + Contraseña)
-│   ├── keycompute-cache/             # Abstracción de caché y soporte Redis
-│   ├── keycompute-ratelimit/         # Motor de limitación (backend dual memoria/Redis)
-│   ├── keycompute-pricing/           # Motor de precios (tres niveles + caché LRU)
-│   ├── keycompute-routing/           # Motor de enrutamiento inteligente de dos capas
-│   ├── keycompute-runtime/           # Tiempo de ejecución (cifrado AES-256-GCM + abstracción de almacenamiento)
-│   ├── keycompute-billing/           # Facturación y liquidación (liquidación precisa post-transmisión)
-│   ├── keycompute-distribution/      # Sistema de distribución por referidos
-│   ├── keycompute-observability/     # Tres pilares de observabilidad
-│   ├── keycompute-config/            # Cargadores separados: TOML debug / entorno release
-│   ├── keycompute-emailserver/       # Servicio de correo SMTP
-│   ├── keycompute-payment/           # Integración de pagos
-│   │   ├── keycompute-alipay/        # Pago Alipay
-│   │   └── keycompute-wechatpay/     # Pago WeChat
+│   ├── apigateway-server/            # Servicio HTTP Axum (integra todos los módulos)
+│   ├── apigateway-types/             # Tipos y macros compartidos
+│   ├── apigateway-db/                # ORM y migraciones de base de datos
+│   ├── apigateway-auth/              # Autenticación y autorización (JWT + API Key + Contraseña)
+│   ├── apigateway-cache/             # Abstracción de caché y soporte Redis
+│   ├── apigateway-ratelimit/         # Motor de limitación (backend dual memoria/Redis)
+│   ├── apigateway-pricing/           # Motor de precios (tres niveles + caché LRU)
+│   ├── apigateway-routing/           # Motor de enrutamiento inteligente de dos capas
+│   ├── apigateway-runtime/           # Tiempo de ejecución (cifrado AES-256-GCM + abstracción de almacenamiento)
+│   ├── apigateway-billing/           # Facturación y liquidación (liquidación precisa post-transmisión)
+│   ├── apigateway-distribution/      # Sistema de distribución por referidos
+│   ├── apigateway-observability/     # Tres pilares de observabilidad
+│   ├── apigateway-config/            # Cargadores separados: TOML debug / entorno release
+│   ├── apigateway-emailserver/       # Servicio de correo SMTP
+│   ├── apigateway-payment/           # Integración de pagos
+│   │   ├── apigateway-alipay/        # Pago Alipay
+│   │   └── apigateway-wechatpay/     # Pago WeChat
 │   ├── llm-gateway/                  # Gateway de ejecución LLM (única capa upstream)
 │   ├── llm-protocol/                 # Traducción de protocolos y definiciones de providers
 │   │   ├── openai/                   # Protocolo compatible con OpenAI
@@ -321,7 +321,7 @@ curl http://localhost:3000/v1/models \
 
 La API Responses está disponible mediante `POST /v1/responses` y mediante una
 actualización a WebSocket en `GET /v1/responses`. El modo WebSocket de
-KeyCompute acepta actualmente solo eventos `response.create`; no admite eventos
+ApiGateway acepta actualmente solo eventos `response.create`; no admite eventos
 de control de conexión como `response.steer` y `response.inject`.
 
 ### Resumen de la API de consola
@@ -374,7 +374,7 @@ cargo clippy --workspace --exclude desktop --exclude mobile --all-targets --all-
 cargo fmt --all --check
 
 # Compilación de lanzamiento
-cargo build -p keycompute-server --release
+cargo build -p apigateway-server --release
 ```
 
 ---
@@ -383,8 +383,8 @@ cargo build -p keycompute-server --release
 
 Damos la bienvenida a todo tipo de contribuciones. Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para saber cómo participar.
 
-- 🐛 [Reportar bugs](https://github.com/keycompute/keycompute/issues/new?template=bug_report.yml)
-- 💡 [Solicitar funcionalidades](https://github.com/keycompute/keycompute/issues/new?template=feature_request.yml)
+- 🐛 [Reportar bugs](https://github.com/keycompute/apigateway/issues/new?template=bug_report.yml)
+- 💡 [Solicitar funcionalidades](https://github.com/keycompute/apigateway/issues/new?template=feature_request.yml)
 - 🔧 [Enviar código](CONTRIBUTING.md)
 
 ---
@@ -397,10 +397,10 @@ Este proyecto se distribuye bajo la licencia [MIT](LICENSE).
 
 <div align="center">
 
-### 💖 Gracias por usar KeyCompute
+### 💖 Gracias por usar ApiGateway
 
 Si este proyecto te resulta útil, te agradeceremos una ⭐️.
 
-**[Inicio rápido](#inicio-rápido)** • **[Reportar problemas](https://github.com/keycompute/keycompute/issues)** • **[Últimas versiones](https://github.com/keycompute/keycompute/releases)**
+**[Inicio rápido](#inicio-rápido)** • **[Reportar problemas](https://github.com/keycompute/apigateway/issues)** • **[Últimas versiones](https://github.com/keycompute/apigateway/releases)**
 
 </div>

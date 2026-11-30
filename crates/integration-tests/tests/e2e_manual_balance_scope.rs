@@ -9,13 +9,13 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, DbRouter, ManualBalanceCommand, ManualBalanceOperationDecision as Decision,
     ManualBalanceOperationKind as Kind, User, UserBalance,
     models::financial_scope::{FinancialMembership, FinancialScope, FinancialSession},
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use rust_decimal::Decimal;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
@@ -47,7 +47,7 @@ impl Fixture {
         let admin = create_test_user(&db, tenant, "wallet-admin", &run).await.id;
         let root = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("wallet-platform-actor-{run}@fixture.invalid"),
                 name: Some("wallet-platform-actor".into()),
             },
@@ -57,7 +57,7 @@ impl Fixture {
         .id;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("wallet-operator-{run}@fixture.invalid"),
                 name: Some("wallet-operator".into()),
             },
@@ -102,7 +102,7 @@ impl Fixture {
         }
     }
     async fn session(&self, id: Uuid) -> FinancialSession {
-        let u = keycompute_db::User::find_by_id(&self.db, id)
+        let u = apigateway_db::User::find_by_id(&self.db, id)
             .await
             .unwrap()
             .unwrap();
@@ -248,11 +248,11 @@ async fn manual_wallet_commands_require_a_current_platform_actor_and_matching_au
                 .is_err()
         );
     }
-    let t = keycompute_db::Tenant::find_by_id(&f.db, f.tenant)
+    let t = apigateway_db::Tenant::find_by_id(&f.db, f.tenant)
         .await
         .unwrap()
         .unwrap();
-    let m = keycompute_db::TenantMembership::find(&f.db, f.tenant, f.admin)
+    let m = apigateway_db::TenantMembership::find(&f.db, f.tenant, f.admin)
         .await
         .unwrap()
         .unwrap();
@@ -529,11 +529,11 @@ async fn wallet_lock_wait_past_signed_expiry_rolls_back_funds_claim_and_audit() 
 }
 
 async fn tenant_admin_scope(f: &Fixture) -> FinancialScope {
-    let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.tenant)
+    let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.tenant)
         .await
         .unwrap()
         .unwrap();
-    let member = keycompute_db::TenantMembership::find(&f.db, f.tenant, f.admin)
+    let member = apigateway_db::TenantMembership::find(&f.db, f.tenant, f.admin)
         .await
         .unwrap()
         .unwrap();
@@ -551,8 +551,8 @@ async fn tenant_admin_scope(f: &Fixture) -> FinancialScope {
     )
     .unwrap()
 }
-async fn reserve(f: &Fixture, amount: i64) -> keycompute_db::BalanceReservation {
-    keycompute_billing::balance::BalanceService::new(DbRouter::single(f.db.clone()))
+async fn reserve(f: &Fixture, amount: i64) -> apigateway_db::BalanceReservation {
+    apigateway_billing::balance::BalanceService::new(DbRouter::single(f.db.clone()))
         .reserve_request(
             f.tenant,
             f.user,
@@ -564,9 +564,9 @@ async fn reserve(f: &Fixture, amount: i64) -> keycompute_db::BalanceReservation 
         .unwrap()
 }
 fn release_command(
-    row: &keycompute_db::BalanceReservation,
-) -> keycompute_db::ReleaseReservationCommand<'static> {
-    keycompute_db::ReleaseReservationCommand {
+    row: &apigateway_db::BalanceReservation,
+) -> apigateway_db::ReleaseReservationCommand<'static> {
+    apigateway_db::ReleaseReservationCommand {
         user_id: row.user_id,
         request_id: row.request_id,
         expected_owner_token: row.owner_token,
@@ -647,7 +647,7 @@ async fn tenant_recovery_is_expired_only_and_stays_with_the_original_owner() {
     let cmd = release_command(&row);
     let audit = tenant_admin_audit(f.admin);
     assert!(
-        keycompute_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
+        apigateway_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
             .await
             .unwrap()
             .is_none()
@@ -656,14 +656,14 @@ async fn tenant_recovery_is_expired_only_and_stays_with_the_original_owner() {
     f.db.execute(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE balance_reservations SET expires_at=clock_timestamp()-interval '1 second' WHERE tenant_id=$1 AND user_id=$2 AND request_id=$3",
         [f.tenant.into(),f.user.into(),row.request_id.into()])).await.unwrap();
-    let first = keycompute_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
+    let first = apigateway_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(first.released_reservation.tenant_id, f.tenant);
     assert_eq!(first.released_reservation.user_id, f.user);
     assert_eq!(first.released_reservation.released_by, Some(f.admin));
-    let replay = keycompute_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
+    let replay = apigateway_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
         .await
         .unwrap()
         .unwrap();
@@ -683,7 +683,7 @@ async fn tenant_recovery_is_expired_only_and_stays_with_the_original_owner() {
     .await
     .unwrap();
     assert!(
-        keycompute_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
+        apigateway_db::BalanceReservation::admin_release(&f.db, scope, &audit, &cmd)
             .await
             .is_err()
     );
@@ -701,7 +701,7 @@ async fn reservation_recovery_audit_failure_rolls_back_money_and_ownership_event
     let name = format!("reservation_audit_{}", Uuid::new_v4().simple());
     tx.execute_unprepared(&format!("CREATE FUNCTION {name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.tenant_id='{}'::uuid AND NEW.action='balance.reservation_release' THEN RAISE EXCEPTION 'isolated recovery audit failure'; END IF; RETURN NEW; END; $$; CREATE TRIGGER {name} BEFORE INSERT ON tenant_audit_events FOR EACH ROW EXECUTE FUNCTION {name}();",f.tenant)).await.unwrap();
     assert!(
-        keycompute_db::BalanceReservation::admin_release(
+        apigateway_db::BalanceReservation::admin_release(
             &tx,
             scope,
             &audit(f.root),
@@ -713,7 +713,7 @@ async fn reservation_recovery_audit_failure_rolls_back_money_and_ownership_event
     let state=tx.query_one(Statement::from_sql_and_values(DbBackend::Postgres,
         "SELECT status FROM balance_reservations WHERE tenant_id=$1 AND user_id=$2 AND request_id=$3",[f.tenant.into(),f.user.into(),row.request_id.into()])).await.unwrap().unwrap();
     assert_eq!(state.try_get::<String>("", "status").unwrap(), "active");
-    let events = keycompute_db::BalanceReservationEvent::find_by_request(&tx, row.request_id)
+    let events = apigateway_db::BalanceReservationEvent::find_by_request(&tx, row.request_id)
         .await
         .unwrap();
     assert!(events.iter().all(|e| e.event_type != "released"));

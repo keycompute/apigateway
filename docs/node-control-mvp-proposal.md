@@ -15,7 +15,7 @@
 
 ## Background
 
-KeyCompute currently works well as a centralized gateway for cloud providers and self-hosted endpoints that are directly reachable by the server. This model is suitable for:
+ApiGateway currently works well as a centralized gateway for cloud providers and self-hosted endpoints that are directly reachable by the server. This model is suitable for:
 
 - Cloud APIs such as OpenAI, Claude, Gemini, and DeepSeek
 - Self-hosted endpoints deployed in the same machine, the same LAN, or a directly reachable server
@@ -25,18 +25,18 @@ However, this model does not map well to consumer PCs running long-lived local m
 Example:
 
 - A user keeps a multimodal model such as `qwen3-vl-8b` running on a home PC
-- The public KeyCompute server cannot reliably call that machine through a static HTTP endpoint
+- The public ApiGateway server cannot reliably call that machine through a static HTTP endpoint
 - Even when reachable through tunneling, direct server-to-node calls increase operational complexity and weaken stability
 
-This proposal introduces a new capability called `Node Control`, where user-owned nodes actively register themselves to KeyCompute, report capabilities, and pull tasks from the server for local execution.
+This proposal introduces a new capability called `Node Control`, where user-owned nodes actively register themselves to ApiGateway, report capabilities, and pull tasks from the server for local execution.
 
 ## Goals
 
 - Enable user-owned consumer PCs to participate as execution nodes
 - Allow nodes to proactively register and advertise model capabilities
-- Let KeyCompute coordinate API requests with appropriate nodes based on capability matching
+- Let ApiGateway coordinate API requests with appropriate nodes based on capability matching
 - Keep the first version simple by using node pull-based task claiming instead of server push
-- Reuse KeyCompute as the central control plane for auth, scheduling, task state, and result aggregation
+- Reuse ApiGateway as the central control plane for auth, scheduling, task state, and result aggregation
 
 ## Non-Goals
 
@@ -51,15 +51,15 @@ This proposal introduces a new capability called `Node Control`, where user-owne
 The proposal adds a new execution mode alongside existing provider routing:
 
 1. The `node-token` client runs on a user machine
-2. The node registers itself to KeyCompute and periodically sends heartbeats
+2. The node registers itself to ApiGateway and periodically sends heartbeats
 3. The node reports its supported models and capabilities
-4. When KeyCompute receives an API request, it can route the request to a matching execution node
+4. When ApiGateway receives an API request, it can route the request to a matching execution node
 5. Nodes poll the server for claimable tasks
 6. A node claims a task, executes it locally through Ollama or vLLM, and uploads the result
-7. KeyCompute waits up to the configured task deadline and returns the final response; public
+7. ApiGateway waits up to the configured task deadline and returns the final response; public
    asynchronous task lookup remains a proposed extension
 
-This keeps KeyCompute as the control plane and turns consumer PCs into pull-based workers.
+This keeps ApiGateway as the control plane and turns consumer PCs into pull-based workers.
 
 ## Why Pull-Based Nodes For MVP
 
@@ -75,17 +75,17 @@ For the first version, node pull is intentionally preferred over server push:
 
 - A user runs `qwen3-vl-8b` on a home PC
 - The local agent registers the machine as a node with multimodal capability
-- KeyCompute receives a multimodal request
+- ApiGateway receives a multimodal request
 - The scheduler identifies that this node supports `qwen3-vl-8b`
 - The node polls and claims the task
 - The local agent executes the request via the local model runtime
-- The node posts the result back to KeyCompute
+- The node posts the result back to ApiGateway
 
 ## Proposed Architecture
 
-### Control Plane: KeyCompute
+### Control Plane: ApiGateway
 
-KeyCompute should coordinate:
+ApiGateway should coordinate:
 
 - Node registration
 - Node heartbeat and liveness tracking
@@ -172,18 +172,18 @@ the node agent polls through `/node/v1/tasks/poll`.
 
 ### Fast Path
 
-1. Client sends request to KeyCompute
-2. KeyCompute creates a task
+1. Client sends request to ApiGateway
+2. ApiGateway creates a task
 3. Matching node claims and executes quickly
-4. KeyCompute waits briefly for completion
-5. If the result arrives within the wait window, KeyCompute returns it synchronously
+4. ApiGateway waits briefly for completion
+5. If the result arrives within the wait window, ApiGateway returns it synchronously
 
 ### Proposed Slow Path (not currently exposed)
 
-1. Client sends request to KeyCompute
-2. KeyCompute creates a task
-3. KeyCompute waits for a short timeout
-4. If no result arrives, KeyCompute returns `task_id`
+1. Client sends request to ApiGateway
+2. ApiGateway creates a task
+3. ApiGateway waits for a short timeout
+4. If no result arrives, ApiGateway returns `task_id`
 5. A future public task-query API could allow the client to poll later
 
 This hybrid model preserves simple API ergonomics while supporting slower consumer nodes.
@@ -209,7 +209,7 @@ Instead, it can add a second execution path:
 - Existing path: route to directly reachable provider account
 - New path: route to node-backed execution target
 
-That allows KeyCompute to support both:
+That allows ApiGateway to support both:
 
 - Standard cloud/API gateway use cases
 - User-owned node execution use cases
@@ -241,7 +241,7 @@ That allows KeyCompute to support both:
 
 - Makes consumer PCs a first-class execution option
 - Avoids requiring public inbound access to home machines
-- Preserves KeyCompute as the central coordinator
+- Preserves ApiGateway as the central coordinator
 - Opens a path toward hybrid cloud plus edge execution
 - Provides a simpler MVP path than a full message-broker marketplace architecture
 
@@ -258,4 +258,4 @@ That allows KeyCompute to support both:
 
 This proposal adds a practical control-plane feature for user-owned execution nodes.
 
-It enables a home PC running a model such as `qwen3-vl-8b` to participate in KeyCompute without requiring the public server to directly call that machine. By using pull-based task claiming, KeyCompute can remain the central coordinator while nodes perform local inference and report results back to the server.
+It enables a home PC running a model such as `qwen3-vl-8b` to participate in ApiGateway without requiring the public server to directly call that machine. By using pull-based task claiming, ApiGateway can remain the central coordinator while nodes perform local inference and report results back to the server.

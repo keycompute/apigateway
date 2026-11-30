@@ -104,8 +104,8 @@ MOCK_RUNNING="labeled-main-id"
 assert_resolves_to "labeled-main-id"
 
 reset_mocks
-MOCK_RUNNING="ains-postgres keycompute-postgres"
-assert_resolves_to "keycompute-postgres"
+MOCK_RUNNING="ains-postgres apigateway-postgres"
+assert_resolves_to "apigateway-postgres"
 
 reset_mocks
 DB_CONTAINER_OVERRIDE="stopped-custom-postgres"

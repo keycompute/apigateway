@@ -12,9 +12,9 @@ use integration_tests::{
         create_test_tenant, create_test_user,
     },
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, Tenant, User};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 struct Server(tokio::task::JoinHandle<()>);

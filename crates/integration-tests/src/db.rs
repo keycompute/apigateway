@@ -2,11 +2,11 @@
 //!
 //! 提供测试数据库连接创建、数据清理等共享函数
 
-use keycompute_db::{
+use apigateway_db::{
     CreateTenantRequest, CreateUserRequest, PendingRegistration, Tenant,
     UpsertPendingRegistrationRequest, User, initialize_schema,
 };
-use keycompute_types::TenantRole;
+use apigateway_types::TenantRole;
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
 };
@@ -22,16 +22,16 @@ static SCHEMA_INITIALIZED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::co
 
 /// Known only to isolated integration fixtures. Production credentials never
 /// use this value or the reduced test-only Argon2 cost.
-pub const TEST_USER_PASSWORD: &str = "KeyCompute-Test-Password-2026!";
+pub const TEST_USER_PASSWORD: &str = "ApiGateway-Test-Password-2026!";
 
 async fn create_test_credential(db: &DatabaseConnection, user_id: Uuid) {
-    let password_hash = keycompute_auth::PasswordHasher::with_params(1024, 1, 1)
+    let password_hash = apigateway_auth::PasswordHasher::with_params(1024, 1, 1)
         .unwrap()
         .hash(TEST_USER_PASSWORD)
         .unwrap();
-    let credential = keycompute_db::UserCredential::create(
+    let credential = apigateway_db::UserCredential::create(
         db,
-        &keycompute_db::CreateUserCredentialRequest {
+        &apigateway_db::CreateUserCredentialRequest {
             user_id,
             password_hash,
         },
@@ -41,7 +41,7 @@ async fn create_test_credential(db: &DatabaseConnection, user_id: Uuid) {
     credential
         .update(
             db,
-            &keycompute_db::UpdateUserCredentialRequest {
+            &apigateway_db::UpdateUserCredentialRequest {
                 email_verified: Some(true),
                 email_verified_at: Some(chrono::Utc::now()),
                 ..Default::default()
@@ -51,7 +51,7 @@ async fn create_test_credential(db: &DatabaseConnection, user_id: Uuid) {
         .expect("fixture credential should be email-verified");
 }
 
-pub async fn initialize_test_schema(db: &DatabaseConnection) -> Result<(), keycompute_db::DbError> {
+pub async fn initialize_test_schema(db: &DatabaseConnection) -> Result<(), apigateway_db::DbError> {
     SCHEMA_INITIALIZED
         .get_or_try_init(|| async {
             initialize_schema(db).await?;
@@ -75,7 +75,7 @@ pub async fn initialize_test_schema(db: &DatabaseConnection) -> Result<(), keyco
                 .await?;
             }
             tx.commit().await?;
-            Ok::<(), keycompute_db::DbError>(())
+            Ok::<(), apigateway_db::DbError>(())
         })
         .await
         .map(|_| ())
@@ -84,7 +84,7 @@ pub async fn initialize_test_schema(db: &DatabaseConnection) -> Result<(), keyco
 pub async fn create_test_pool() -> DatabaseConnection {
     let crypto_key = std::env::var("KC__CRYPTO__SECRET_KEY")
         .unwrap_or_else(|_| "LXmXUgcaoZePsWayXJN2E5Wa9/zpkl/vOTwnLNy/oLc=".into());
-    keycompute_runtime::set_global_crypto(&crypto_key)
+    apigateway_runtime::set_global_crypto(&crypto_key)
         .expect("test envelope-encryption key should be valid");
     let database_url = crate::common::resolve_database_url();
 
@@ -292,10 +292,10 @@ pub async fn create_test_tenant(
             default_tpm_limit: Some(50000),
         },
         administrator.id,
-        &keycompute_db::AuditContext {
+        &apigateway_db::AuditContext {
             actor_user_id: administrator.id,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
-            actor_platform_role: keycompute_types::PlatformRole::None,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
+            actor_platform_role: apigateway_types::PlatformRole::None,
             actor_tenant_role: None,
             request_id: None,
         },
@@ -361,8 +361,8 @@ pub struct TenantActor {
 
 impl TenantActor {
     /// Use the tenant and member role recorded by this test fixture.
-    pub fn scope(&self) -> keycompute_types::TenantScope {
-        keycompute_types::TenantScope::checked(self.tenant_id, self.id, self.tenant_role)
+    pub fn scope(&self) -> apigateway_types::TenantScope {
+        apigateway_types::TenantScope::checked(self.tenant_id, self.id, self.tenant_role)
             .expect("fixture has valid tenant and user IDs")
     }
 }
@@ -424,32 +424,32 @@ pub async fn delete_user_by_email(
 async fn fixture_admin_user_id(
     db: &impl ConnectionTrait,
     tenant_id: Uuid,
-) -> Result<Uuid, keycompute_db::DbError> {
+) -> Result<Uuid, apigateway_db::DbError> {
     db.query_one(Statement::from_sql_and_values(
         DbBackend::Postgres,
         "SELECT m.user_id FROM tenant_memberships m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1 AND m.tenant_role='admin' AND m.status='active' AND u.status='active' ORDER BY m.joined_at,m.user_id LIMIT 1",
         [tenant_id.into()],
     ))
     .await?
-    .map(|row| row.try_get_by_index(0).map_err(keycompute_db::DbError::from))
+    .map(|row| row.try_get_by_index(0).map_err(apigateway_db::DbError::from))
     .transpose()?
-    .ok_or_else(|| keycompute_db::DbError::Other("fixture tenant has no active administrator".into()))
+    .ok_or_else(|| apigateway_db::DbError::Other("fixture tenant has no active administrator".into()))
 }
 
 pub async fn list_test_members(
     db: &impl ConnectionTrait,
     tenant_id: Uuid,
-) -> Result<Vec<keycompute_db::models::user::TenantMemberRecord>, keycompute_db::DbError> {
+) -> Result<Vec<apigateway_db::models::user::TenantMemberRecord>, apigateway_db::DbError> {
     let tenant = Tenant::find_by_id(db, tenant_id)
         .await?
-        .ok_or_else(|| keycompute_db::DbError::not_found("tenant", tenant_id))?;
+        .ok_or_else(|| apigateway_db::DbError::not_found("tenant", tenant_id))?;
     let admin_user_id = fixture_admin_user_id(db, tenant.id).await?;
-    let scope = keycompute_types::TenantScope::checked(tenant.id, admin_user_id, TenantRole::Admin)
-        .map_err(keycompute_db::DbError::Other)?;
-    keycompute_db::models::user::TenantMemberRecord::list_in_tenant(
+    let scope = apigateway_types::TenantScope::checked(tenant.id, admin_user_id, TenantRole::Admin)
+        .map_err(apigateway_db::DbError::Other)?;
+    apigateway_db::models::user::TenantMemberRecord::list_in_tenant(
         db,
         scope,
-        Some(keycompute_types::MembershipStatus::Active),
+        Some(apigateway_types::MembershipStatus::Active),
         None,
         1000,
         0,
@@ -460,46 +460,46 @@ pub async fn list_test_members(
 /// Test-only fixture creation through the production scoped key mutation API.
 pub async fn create_test_api_key(
     db: &(impl ConnectionTrait + TransactionTrait),
-    req: &keycompute_db::CreateProduceAiKeyRequest,
-) -> Result<keycompute_db::ProduceAiKey, keycompute_db::DbError> {
-    let member = keycompute_db::TenantMembership::find_any(db, req.tenant_id, req.user_id)
+    req: &apigateway_db::CreateProduceAiKeyRequest,
+) -> Result<apigateway_db::ProduceAiKey, apigateway_db::DbError> {
+    let member = apigateway_db::TenantMembership::find_any(db, req.tenant_id, req.user_id)
         .await?
-        .ok_or_else(|| keycompute_db::DbError::not_found("membership", req.user_id))?;
+        .ok_or_else(|| apigateway_db::DbError::not_found("membership", req.user_id))?;
     let role = member.tenant_role()?;
-    let scope = keycompute_types::TenantScope::checked(req.tenant_id, req.user_id, role)
-        .map_err(keycompute_db::DbError::Other)?;
-    let actor = keycompute_db::AuditContext {
+    let scope = apigateway_types::TenantScope::checked(req.tenant_id, req.user_id, role)
+        .map_err(apigateway_db::DbError::Other)?;
+    let actor = apigateway_db::AuditContext {
         actor_user_id: req.user_id,
-        credential_kind: keycompute_types::CredentialKind::Jwt,
-        actor_platform_role: keycompute_types::PlatformRole::None,
+        credential_kind: apigateway_types::CredentialKind::Jwt,
+        actor_platform_role: apigateway_types::PlatformRole::None,
         actor_tenant_role: Some(role),
         request_id: None,
     };
-    keycompute_db::ProduceAiKey::create_owned(db, scope, req, &actor).await
+    apigateway_db::ProduceAiKey::create_owned(db, scope, req, &actor).await
 }
 
 /// Build price fixtures through the same scope and audit checks as management.
 pub async fn create_test_pricing(
     db: &(impl ConnectionTrait + TransactionTrait),
-    req: &keycompute_db::CreatePricingRequest,
-) -> Result<keycompute_db::PricingModel, keycompute_db::DbError> {
-    use keycompute_db::models::pricing_model::{
+    req: &apigateway_db::CreatePricingRequest,
+) -> Result<apigateway_db::PricingModel, apigateway_db::DbError> {
+    use apigateway_db::models::pricing_model::{
         PlatformPricingScope, PricingScopeType, PricingTarget, TenantPricingScope,
     };
-    use keycompute_types::{CredentialKind, PlatformRole};
+    use apigateway_types::{CredentialKind, PlatformRole};
     let tx = db.begin().await?;
     let row = match (req.scope_type, req.tenant_id) {
         (PricingScopeType::Tenant, Some(tenant_id)) => {
             let tenant = Tenant::find_by_id(&tx, tenant_id)
                 .await?
-                .ok_or_else(|| keycompute_db::DbError::not_found("tenant", tenant_id))?;
+                .ok_or_else(|| apigateway_db::DbError::not_found("tenant", tenant_id))?;
             let admin_user_id = fixture_admin_user_id(&tx, tenant_id).await?;
             let user = User::find_by_id(&tx, admin_user_id)
                 .await?
-                .ok_or_else(|| keycompute_db::DbError::not_found("admin", admin_user_id))?;
-            let member = keycompute_db::TenantMembership::find(&tx, tenant_id, user.id)
+                .ok_or_else(|| apigateway_db::DbError::not_found("admin", admin_user_id))?;
+            let member = apigateway_db::TenantMembership::find(&tx, tenant_id, user.id)
                 .await?
-                .ok_or_else(|| keycompute_db::DbError::not_found("membership", user.id))?;
+                .ok_or_else(|| apigateway_db::DbError::not_found("membership", user.id))?;
             let scope = TenantPricingScope::checked(
                 tenant_id,
                 user.id,
@@ -508,29 +508,29 @@ pub async fn create_test_pricing(
                 tenant.authz_version,
                 member.authz_version,
             )?;
-            let actor = keycompute_db::AuditContext {
+            let actor = apigateway_db::AuditContext {
                 actor_user_id: user.id,
                 credential_kind: CredentialKind::Jwt,
                 actor_platform_role: user.platform_role()?,
                 actor_tenant_role: Some(TenantRole::Admin),
                 request_id: Some(uuid::Uuid::new_v4()),
             };
-            keycompute_db::PricingModel::create_in_tenant(&tx, scope, req, &actor).await?
+            apigateway_db::PricingModel::create_in_tenant(&tx, scope, req, &actor).await?
         }
         (PricingScopeType::Platform, None) => {
             let root = User::find_by_email(&tx, "tenant-test-root@fixture.invalid")
                 .await?
-                .ok_or_else(|| keycompute_db::DbError::Other("fixture root is missing".into()))?;
+                .ok_or_else(|| apigateway_db::DbError::Other("fixture root is missing".into()))?;
             let scope =
                 PlatformPricingScope::checked(root.id, CredentialKind::Jwt, root.token_version)?;
-            let actor = keycompute_db::AuditContext {
+            let actor = apigateway_db::AuditContext {
                 actor_user_id: root.id,
                 credential_kind: CredentialKind::Jwt,
                 actor_platform_role: PlatformRole::Root,
                 actor_tenant_role: None,
                 request_id: Some(uuid::Uuid::new_v4()),
             };
-            keycompute_db::PricingModel::create_platform(
+            apigateway_db::PricingModel::create_platform(
                 &tx,
                 scope,
                 PricingTarget::Platform,
@@ -540,7 +540,7 @@ pub async fn create_test_pricing(
             .await?
         }
         _ => {
-            return Err(keycompute_db::DbError::Other(
+            return Err(apigateway_db::DbError::Other(
                 "invalid fixture pricing target".into(),
             ));
         }
@@ -551,24 +551,24 @@ pub async fn create_test_pricing(
 
 pub async fn delete_test_tenant_pricing(
     db: &(impl ConnectionTrait + TransactionTrait),
-    price: &keycompute_db::PricingModel,
-) -> Result<(), keycompute_db::DbError> {
-    use keycompute_db::models::pricing_model::TenantPricingScope;
-    use keycompute_types::CredentialKind;
+    price: &apigateway_db::PricingModel,
+) -> Result<(), apigateway_db::DbError> {
+    use apigateway_db::models::pricing_model::TenantPricingScope;
+    use apigateway_types::CredentialKind;
     let tenant_id = price.tenant_id.ok_or_else(|| {
-        keycompute_db::DbError::Other("fixture deletion requires tenant price".into())
+        apigateway_db::DbError::Other("fixture deletion requires tenant price".into())
     })?;
     let tx = db.begin().await?;
     let tenant = Tenant::find_by_id(&tx, tenant_id)
         .await?
-        .ok_or_else(|| keycompute_db::DbError::not_found("tenant", tenant_id))?;
+        .ok_or_else(|| apigateway_db::DbError::not_found("tenant", tenant_id))?;
     let admin_user_id = fixture_admin_user_id(&tx, tenant_id).await?;
     let user = User::find_by_id(&tx, admin_user_id)
         .await?
-        .ok_or_else(|| keycompute_db::DbError::not_found("admin", admin_user_id))?;
-    let member = keycompute_db::TenantMembership::find(&tx, tenant_id, user.id)
+        .ok_or_else(|| apigateway_db::DbError::not_found("admin", admin_user_id))?;
+    let member = apigateway_db::TenantMembership::find(&tx, tenant_id, user.id)
         .await?
-        .ok_or_else(|| keycompute_db::DbError::not_found("membership", user.id))?;
+        .ok_or_else(|| apigateway_db::DbError::not_found("membership", user.id))?;
     let scope = TenantPricingScope::checked(
         tenant_id,
         user.id,
@@ -577,15 +577,15 @@ pub async fn delete_test_tenant_pricing(
         tenant.authz_version,
         member.authz_version,
     )?;
-    let actor = keycompute_db::AuditContext {
+    let actor = apigateway_db::AuditContext {
         actor_user_id: user.id,
         credential_kind: CredentialKind::Jwt,
         actor_platform_role: user.platform_role()?,
         actor_tenant_role: Some(TenantRole::Admin),
         request_id: Some(uuid::Uuid::new_v4()),
     };
-    keycompute_db::PricingModel::delete_in_tenant(&tx, scope, price.id, &actor).await?;
-    tx.commit().await.map_err(keycompute_db::DbError::from)
+    apigateway_db::PricingModel::delete_in_tenant(&tx, scope, price.id, &actor).await?;
+    tx.commit().await.map_err(apigateway_db::DbError::from)
 }
 
 /// Test-only SQL fixture insertion. This is not a production policy write API.
@@ -593,14 +593,14 @@ pub async fn delete_test_tenant_pricing(
 /// the real scoped/audited repair operation.
 pub async fn seed_distribution_rule(
     db: &impl sea_orm::ConnectionTrait,
-    req: &keycompute_db::CreateDistributionRuleRequest,
-) -> Result<keycompute_db::TenantDistributionRule, keycompute_db::DbError> {
+    req: &apigateway_db::CreateDistributionRuleRequest,
+) -> Result<apigateway_db::TenantDistributionRule, apigateway_db::DbError> {
     use sea_orm::FromQueryResult;
-    keycompute_db::TenantDistributionRule::find_by_statement(sea_orm::Statement::from_sql_and_values(
+    apigateway_db::TenantDistributionRule::find_by_statement(sea_orm::Statement::from_sql_and_values(
         sea_orm::DbBackend::Postgres,
         "INSERT INTO tenant_distribution_rules(tenant_id,beneficiary_scope,beneficiary_id,name,description,commission_rate,priority,effective_from,effective_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",
         [req.tenant_id.into(),req.beneficiary_scope.as_str().into(),req.beneficiary_id.into(),req.name.clone().into(),req.description.clone().into(),req.commission_rate.clone().into(),req.priority.unwrap_or(0).into(),req.effective_from.unwrap_or_else(chrono::Utc::now).into(),req.effective_until.into()]
-    )).one(db).await?.ok_or_else(||keycompute_db::DbError::Other("rule fixture insert returned no row".into()))
+    )).one(db).await?.ok_or_else(||apigateway_db::DbError::Other("rule fixture insert returned no row".into()))
 }
 
 /// Explicit fixture-only proof from the fixture's actual database versions.
@@ -610,15 +610,15 @@ pub async fn fixture_dispatch_identity(
     db: &impl sea_orm::ConnectionTrait,
     tenant: Uuid,
     user: Uuid,
-) -> keycompute_types::DispatchIdentity {
+) -> apigateway_types::DispatchIdentity {
     let row = db.query_one(Statement::from_sql_and_values(DbBackend::Postgres,
         "SELECT u.token_version,t.authz_version AS tenant_version,m.authz_version AS member_version FROM users u JOIN tenant_memberships m ON m.user_id=u.id JOIN tenants t ON t.id=m.tenant_id WHERE u.id=$1 AND t.id=$2",
         [user.into(),tenant.into()])).await.expect("fixture authority query").expect("fixture membership");
-    keycompute_types::DispatchIdentity {
+    apigateway_types::DispatchIdentity {
         tenant_id: tenant,
         actor_user_id: user,
         resource_owner_user_id: user,
-        credential_kind: keycompute_types::CredentialKind::Jwt,
+        credential_kind: apigateway_types::CredentialKind::Jwt,
         api_key_id: None,
         token_version: row.try_get("", "token_version").unwrap(),
         tenant_authz_version: row.try_get("", "tenant_version").unwrap(),

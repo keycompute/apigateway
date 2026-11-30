@@ -6,9 +6,9 @@ use integration_tests::{
         create_test_user,
     },
 };
-use keycompute_billing::balance::BalanceService;
-use keycompute_db::{AuditContext, DbRouter, TenantMembership, User, UserBalance};
-use keycompute_types::{
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{AuditContext, DbRouter, TenantMembership, User, UserBalance};
+use apigateway_types::{
     CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
     UserStatus,
 };
@@ -59,7 +59,7 @@ impl Fixture {
         let foreign_user = create_test_user(&db, b.id, "wallet-foreign", &run).await;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("test-wallet-operator-{run}@example.com"),
                 name: Some("Wallet platform operator".into()),
             },

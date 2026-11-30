@@ -469,7 +469,7 @@ def release_gate_issues(root: Path) -> list[str]:
 
 
 def production_route_sources(root: Path) -> list[Path]:
-    source_root = root / 'crates/keycompute-server/src'
+    source_root = root / 'crates/apigateway-server/src'
     if not source_root.is_dir():
         return []
     return [
@@ -611,7 +611,7 @@ def route_inventory_issues(root: Path) -> tuple[list[str], int]:
             failures.append(f'route inventory: invalid line for {path!r}')
         source_file = row.get('source_file', '')
         source = root / source_file
-        if not source_file.startswith('crates/keycompute-server/src/'):
+        if not source_file.startswith('crates/apigateway-server/src/'):
             failures.append(f'route inventory: source outside server tree for {path!r}: {source_file}')
         elif not source.is_file():
             failures.append(f'route inventory: missing source file for {path!r}: {source_file}')
@@ -717,7 +717,7 @@ def object_coverage_inventory_issues(root: Path) -> tuple[list[str], int]:
         elif row['resource_category'] != route_rows[route]:
             failures.append(f'object coverage: resource category mismatch at row {row_number}: {route!r}')
         for field, prefix, missing in (
-            ('handler_source', 'crates/keycompute-server/src/handlers/', 'handler source'),
+            ('handler_source', 'crates/apigateway-server/src/handlers/', 'handler source'),
             ('dao_source', 'crates/', 'DAO source'),
             ('test_file', 'crates/integration-tests/tests/', 'test source'),
         ):
@@ -872,7 +872,7 @@ def check_repository(root: Path) -> dict:
     files = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], timeout=20).decode().split('\0')
     files = [name for name in files if name]
     failures, count = schema_issues(
-        (root/'crates/keycompute-db/migrations/001_init.sql').read_text(),
+        (root/'crates/apigateway-db/migrations/001_init.sql').read_text(),
         (root/'docs/tenant-schema-inventory.tsv').read_text(),
     )
     route_failures, route_count = route_inventory_issues(root)
@@ -887,7 +887,7 @@ def check_repository(root: Path) -> dict:
     failures.extend(dynamic_sql_failures)
     release_gate_failures = release_gate_issues(root)
     failures.extend(release_gate_failures)
-    migrations = {p.name for p in (root/'crates/keycompute-db/migrations').glob('*.sql')}
+    migrations = {p.name for p in (root/'crates/apigateway-db/migrations').glob('*.sql')}
     if migrations != {'001_init.sql'}:
         failures.append('only the complete greenfield 001_init.sql may exist')
     rust_files = [name for name in files if name.endswith('.rs') and name.startswith(('crates/', 'packages/'))]
@@ -898,7 +898,7 @@ def check_repository(root: Path) -> dict:
                 continue
             source = (root/name).read_text()
             failures.extend(f'{name}: {issue}' for issue in rust_issues(source))
-            if name == 'crates/keycompute-db/src/migrations.rs':
+            if name == 'crates/apigateway-db/src/migrations.rs':
                 failures.extend(f'{name}: {issue}' for issue in migration_runner_issues(source))
         except ValueError:
             failures.append(f'{name}: source scanner could not establish a safe parse')

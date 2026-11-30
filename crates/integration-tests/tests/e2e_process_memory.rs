@@ -11,8 +11,8 @@ use axum::{
 };
 use futures::StreamExt;
 use http_body_util::BodyExt;
-use keycompute_server::{AppState, AppStateConfig, extractors::AuthExtractor};
-use keycompute_types::{CredentialKind, memory::process_memory_budget};
+use apigateway_server::{AppState, AppStateConfig, extractors::AuthExtractor};
+use apigateway_types::{CredentialKind, memory::process_memory_budget};
 use serde_json::{Value, json};
 use std::time::Duration;
 use tower::ServiceExt;
@@ -26,14 +26,14 @@ async fn websocket_http_and_native_streams_share_bytes_and_release_after_cancell
     let app = Router::new()
         .route(
             "/v1/responses",
-            get(keycompute_server::handlers::responses_websocket).post(
+            get(apigateway_server::handlers::responses_websocket).post(
                 |Json(_body): Json<Value>| async { (StatusCode::OK, "retained").into_response() },
             ),
         )
         .layer(axum::extract::DefaultBodyLimit::max(80 * 1024 * 1024))
         .layer(middleware::from_fn_with_state(
             state.clone(),
-            keycompute_server::middleware::generation_http_body_admission_middleware,
+            apigateway_server::middleware::generation_http_body_admission_middleware,
         ))
         .layer(middleware::from_fn(
             |mut request: Request<Body>, next: middleware::Next| async move {

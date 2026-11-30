@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# KeyCompute 图片理解 API 调用示例 - curl
+# ApiGateway 图片理解 API 调用示例 - curl
 # 演示如何使用 curl 调用支持多模态（图片+文本）的 chat 接口
 #
 # 用法:
@@ -80,7 +80,7 @@ EOF
 )
 
 # ==================== 执行请求 ====================
-printf '📷 KeyCompute 图片理解 API 调用示例\n'
+printf '📷 ApiGateway 图片理解 API 调用示例\n'
 printf '服务端地址: %s\n' "${BASE_URL}"
 printf '模型:       %s\n' "${MODEL}"
 printf '图片URL:    %s\n' "${IMAGE_URL}"

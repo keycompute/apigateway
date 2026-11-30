@@ -1,6 +1,6 @@
 //! 用户管理相关类型
 
-use keycompute_types::{PlatformRole, UserStatus};
+use apigateway_types::{PlatformRole, UserStatus};
 use serde::{Deserialize, Serialize};
 
 use crate::api::common::encode_query_value;

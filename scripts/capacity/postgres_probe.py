@@ -37,7 +37,7 @@ TABLES = ('balance_reservations', 'balance_transactions', 'user_balances',
 def check_owner(metadata: dict[str, Any], run_id: str) -> None:
     if not re.fullmatch(r'[a-f0-9]{12,32}', run_id):
         raise ValueError('invalid lab run ID')
-    if metadata.get('Config', {}).get('Labels', {}).get('keycompute.capacity_run') != run_id:
+    if metadata.get('Config', {}).get('Labels', {}).get('apigateway.capacity_run') != run_id:
         raise ValueError('container is not owned by this capacity run')
 
 def classify(query: str) -> str:

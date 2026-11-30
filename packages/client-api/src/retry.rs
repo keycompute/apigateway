@@ -52,7 +52,7 @@ fn request_scope(request: &Request, base_path: &str) -> &'static str {
     if !path.starts_with("/api/v1/") {
         return "public";
     }
-    if let Some(class) = keycompute_types::console::classify(request.method().as_str(), path) {
+    if let Some(class) = apigateway_types::console::classify(request.method().as_str(), path) {
         return class.as_str();
     }
     "public"

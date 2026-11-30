@@ -7,7 +7,7 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_db::{CreateProduceAiKeyRequest, CreateUsageLogRequest, Tenant, UsageLog, User};
+use apigateway_db::{CreateProduceAiKeyRequest, CreateUsageLogRequest, Tenant, UsageLog, User};
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
@@ -22,21 +22,21 @@ mod tests {
         let run = generate_test_id();
         let owner = User::create(
             &pool,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("transaction-owner-{run}@example.com"),
                 name: None,
             },
         )
         .await
         .unwrap();
-        let audit = keycompute_db::AuditContext {
+        let audit = apigateway_db::AuditContext {
             actor_user_id: owner.id,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
-            actor_platform_role: keycompute_types::PlatformRole::None,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
+            actor_platform_role: apigateway_types::PlatformRole::None,
             actor_tenant_role: None,
             request_id: None,
         };
-        let request = |kind: &str| keycompute_db::CreateTenantRequest {
+        let request = |kind: &str| apigateway_db::CreateTenantRequest {
             name: kind.into(),
             slug: format!("test-{kind}-{run}"),
             description: None,
@@ -55,24 +55,24 @@ mod tests {
                 .is_some()
         );
         assert!(
-            keycompute_db::TenantMembership::find(&pool, tenant.id, owner.id)
+            apigateway_db::TenantMembership::find(&pool, tenant.id, owner.id)
                 .await
                 .unwrap()
                 .is_some()
         );
         let rollback_owner = User::create(
             &pool,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("transaction-rollback-owner-{run}@example.com"),
                 name: None,
             },
         )
         .await
         .unwrap();
-        let rollback_audit = keycompute_db::AuditContext {
+        let rollback_audit = apigateway_db::AuditContext {
             actor_user_id: rollback_owner.id,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
-            actor_platform_role: keycompute_types::PlatformRole::None,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
+            actor_platform_role: apigateway_types::PlatformRole::None,
             actor_tenant_role: None,
             request_id: None,
         };
@@ -99,7 +99,7 @@ mod tests {
                 .is_none()
         );
         assert!(
-            keycompute_db::TenantMembership::find_any(&pool, aborted.id, rollback_owner.id)
+            apigateway_db::TenantMembership::find_any(&pool, aborted.id, rollback_owner.id)
                 .await
                 .unwrap()
                 .is_none()
@@ -125,7 +125,7 @@ mod tests {
         // 1. 创建租户
         let tenant = create_test_tenant(&pool, "full-chain", &test_id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "step1_tenant",
             format!("Tenant: {} ({})", tenant.name, tenant.id),
             tenant.is_active(),
@@ -134,7 +134,7 @@ mod tests {
         // 2. 创建用户
         let user = create_test_user(&pool, tenant.id, "full-chain", &test_id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "step2_user",
             format!("User: {} ({})", user.email, user.id),
             user.tenant_id == tenant.id,
@@ -157,7 +157,7 @@ mod tests {
         .expect("Failed to create API key");
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "step3_api_key",
             format!("API Key: {} ({})", api_key.name, api_key.id),
             !api_key.revoked,
@@ -192,7 +192,7 @@ mod tests {
         .expect("Failed to create usage log");
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "step4_usage_log",
             format!(
                 "UsageLog: {} tokens, {} amount",
@@ -219,7 +219,7 @@ mod tests {
             .expect("Tenant not found");
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "step5_traceability",
             format!(
                 "Traced: {} -> {} -> {}",

@@ -1,4 +1,4 @@
-/* KeyCompute Web - 主样式入口
+/* ApiGateway Web - 主样式入口
  * 此文件仅做全局基础重置，具体变量由 ui crate 的 AppShell 组件注入 */
 
 *, *::before, *::after {

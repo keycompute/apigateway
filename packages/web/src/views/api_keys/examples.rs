@@ -208,7 +208,7 @@ ws = create_connection(
     header=["Authorization: Bearer {}"],
 )
 
-# KeyCompute WebSocket mode currently supports response.create events only.
+# ApiGateway WebSocket mode currently supports response.create events only.
 ws.send(json.dumps({{
     "type": "response.create",
     "stream_id": "main",

@@ -10,7 +10,7 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, DbRouter, SystemSetting, User,
     models::{
         financial_scope::{FinancialScope, FinancialSession},
@@ -18,8 +18,8 @@ use keycompute_db::{
         system_setting::SettingsPolicy,
     },
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,
@@ -40,7 +40,7 @@ struct Fixture {
 }
 impl Fixture {
     async fn new(db: DatabaseConnection) -> Self {
-        keycompute_db::initialize_schema(&db).await.unwrap();
+        apigateway_db::initialize_schema(&db).await.unwrap();
         let tx = db.begin().await.unwrap();
         let root = User::bootstrap_root(&tx, "settings-root@fixture.invalid", None)
             .await
@@ -56,7 +56,7 @@ impl Fixture {
             .id;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: "settings-operator@fixture.invalid".into(),
                 name: Some("settings-operator".into()),
             },
@@ -78,14 +78,14 @@ impl Fixture {
         ))
         .await
         .unwrap();
-        let key = keycompute_auth::ProduceAiKeyValidator::generate_key();
+        let key = apigateway_auth::ProduceAiKeyValidator::generate_key();
         create_test_api_key(
             &db,
             &CreateProduceAiKeyRequest {
                 tenant_id: tenant,
                 user_id: user,
                 name: "settings inference fixture".into(),
-                produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&key),
+                produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&key),
                 produce_ai_key_preview: "fixture***".into(),
                 expires_at: None,
             },
@@ -139,11 +139,11 @@ impl Fixture {
     async fn token(&self, state: &AppState, id: Uuid, selected: bool, seconds: i64) -> String {
         let user = User::find_by_id(&self.db, id).await.unwrap().unwrap();
         let (tenant, tv, mv) = if selected {
-            let tenant = keycompute_db::Tenant::find_by_id(&self.db, self.tenant)
+            let tenant = apigateway_db::Tenant::find_by_id(&self.db, self.tenant)
                 .await
                 .unwrap()
                 .unwrap();
-            let member = keycompute_db::TenantMembership::find(&self.db, tenant.id, id)
+            let member = apigateway_db::TenantMembership::find(&self.db, tenant.id, id)
                 .await
                 .unwrap()
                 .unwrap();
@@ -270,8 +270,8 @@ async fn global_platform_handlers_allow_root_and_operator_but_reject_tenant_and_
         let bare = Router::new()
             .route(
                 "/settings",
-                get(keycompute_server::handlers::admin_settings::get_system_settings)
-                    .put(keycompute_server::handlers::admin_settings::update_system_settings),
+                get(apigateway_server::handlers::admin_settings::get_system_settings)
+                    .put(apigateway_server::handlers::admin_settings::update_system_settings),
             )
             .with_state(state.clone());
         for path in [
@@ -335,7 +335,7 @@ async fn settings_projection_masks_secrets_before_reading_and_rejects_arbitrary_
     assert_eq!(call(app.clone(),"PUT","/api/v1/platform/settings/fixture_secret",&root,json!({"value":"replacement"})).await.0,StatusCode::BAD_REQUEST);
     f.db.execute_unprepared("UPDATE system_settings SET is_sensitive=TRUE WHERE key='site_name'").await.unwrap();
     assert_eq!(call(app,"PUT","/api/v1/platform/settings/site_name",&root,json!({"value":"replacement"})).await.0,StatusCode::FORBIDDEN);
-    let row=SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap();assert_eq!(row.value,"KeyCompute");
+    let row=SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap();assert_eq!(row.value,"ApiGateway");
 }).await;
 }
 
@@ -345,7 +345,7 @@ async fn setting_batches_validate_inside_the_dao_and_preserve_atomic_payment_lim
     let scope=f.scope(f.root).await;let actor=audit(f.root);
     let invalid=changes(&[("site_name","must roll back"),("min_recharge_amount","100"),("max_recharge_amount","10")]);
     assert!(SystemSetting::update_platform_batch(&f.db,scope,&actor,&invalid,policy()).await.is_err());
-    assert_eq!(SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap().value,"KeyCompute");
+    assert_eq!(SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap().value,"ApiGateway");
     for invalid in [changes(&[("node_tip_ratio","0.1")]),changes(&[("unregistered_field","secret")]),changes(&[("default_currency","USD")]),changes(&[("login_failed_limit","0")])] {
         assert!(SystemSetting::update_platform_batch(&f.db,scope,&actor,&invalid,policy()).await.is_err());
     }
@@ -368,7 +368,7 @@ async fn generic_settings_audit_failure_rolls_back_all_keys_even_after_outer_com
     assert!(SystemSetting::update_platform_batch(&tx,scope,&audit(f.root),&changes(&[("site_description","first changed key"),("site_name","second changed key")]),policy()).await.is_err());
     let after=SystemSetting::find_by_key(&tx,"site_description").await.unwrap().unwrap();assert_eq!(after.value,old.value);assert_eq!(after.updated_at,old.updated_at);
     tx.execute_unprepared("DROP TRIGGER settings_fault ON tenant_audit_events; DROP FUNCTION settings_fault();").await.unwrap();tx.commit().await.unwrap();
-    assert_eq!(SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap().value,"KeyCompute");
+    assert_eq!(SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap().value,"ApiGateway");
 }).await;
 }
 
@@ -571,7 +571,7 @@ async fn queued_settings_write_rechecks_platform_token_before_modifying_any_key(
                 .unwrap()
                 .unwrap()
                 .value,
-            "KeyCompute"
+            "ApiGateway"
         );
         single.close().await.unwrap();
     })
@@ -591,7 +591,7 @@ async fn settings_expiry_after_row_wait_rolls_back_configuration_and_audit() {
     while Utc::now().timestamp()<expires {tokio::time::sleep(Duration::from_millis(20)).await;}
     hold.commit().await.unwrap();
     let error=request.await.unwrap().unwrap_err();assert!(error.to_string().contains("financial_authority_invalid"),"{error}");
-    assert_eq!(SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap().value,"KeyCompute");
+    assert_eq!(SystemSetting::find_by_key(&f.db,"site_name").await.unwrap().unwrap().value,"ApiGateway");
     let n:i64=f.db.query_one(Statement::from_sql_and_values(DbBackend::Postgres,"SELECT COUNT(*)::bigint AS n FROM tenant_audit_events WHERE actor_user_id=$1 AND action='settings.update'",[f.root.into()])).await.unwrap().unwrap().try_get("","n").unwrap();assert_eq!(n,0);
     single.close().await.unwrap();
 }).await;

@@ -11,16 +11,16 @@ Build fresh binaries from the candidate being evaluated, never reuse an old
 production image executable:
 
 ```sh
-cargo build --release --locked -p keycompute-server -p integration-tests \
-  --bin keycompute-server --bin capacity_fixture
+cargo build --release --locked -p apigateway-server -p integration-tests \
+  --bin apigateway-server --bin capacity_fixture
 python3 scripts/capacity/lab.py --ack-isolated \
-  --server-bin target/release/keycompute-server \
+  --server-bin target/release/apigateway-server \
   --fixture-bin target/release/capacity_fixture \
   --output /tmp/new-unique-kc-lab --rate 20 --seconds 60
 ```
 
-Prerequisites: Docker, OpenSSL and installed images named keycompute-server:latest
-(runtime libraries only), keycompute-web:latest (Nginx), postgres:16-alpine,
+Prerequisites: Docker, OpenSSL and installed images named apigateway-server:latest
+(runtime libraries only), apigateway-web:latest (Nginx), postgres:16-alpine,
 redis:7-alpine and python:3.12-alpine. The runner does not pull images. Override
 runtime/web/python image names explicitly when required. Supplied executables
 must match the recorded source tree; hashes and dirty state are recorded, not

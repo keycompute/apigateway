@@ -1,5 +1,5 @@
 /// The password policy is shared by account changes and password resets.
-/// Keep these checks aligned with `keycompute-auth::PasswordValidator` so the
+/// Keep these checks aligned with `apigateway-auth::PasswordValidator` so the
 /// browser does not report a password as valid when the server will reject it.
 pub const PASSWORD_MIN_LENGTH: usize = 8;
 pub const PASSWORD_SPECIAL_CHARACTERS: &str = "!@#$%^&*()_+-=[]{}|;:',.<>?/~`";

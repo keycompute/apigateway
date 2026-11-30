@@ -8,7 +8,7 @@
 //!
 //! # 运行前提
 //!
-//! 需要真实 PostgreSQL（`DATABASE_URL`，缺省 localhost:5432/keycompute）；
+//! 需要真实 PostgreSQL（`DATABASE_URL`，缺省 localhost:5432/apigateway）；
 //! 数据库不可用时测试自动跳过。
 //!
 //! 并行隔离：各测试使用独立租户与独特模型名（kc-e2e-*），互不干扰；
@@ -19,11 +19,11 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{cleanup_test_data, create_test_tenant, initialize_test_schema};
-use keycompute_db::models::account::CreateAccountRequest;
-use keycompute_db::{Account, CreateUserRequest, DbRouter, User};
-use keycompute_runtime::{ApiKeyCrypto, encrypt_api_key, set_global_crypto};
-use keycompute_server::create_router;
-use keycompute_server::state::AppState;
+use apigateway_db::models::account::CreateAccountRequest;
+use apigateway_db::{Account, CreateUserRequest, DbRouter, User};
+use apigateway_runtime::{ApiKeyCrypto, encrypt_api_key, set_global_crypto};
+use apigateway_server::create_router;
+use apigateway_server::state::AppState;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::Value;
 use tower::ServiceExt;
@@ -32,7 +32,7 @@ use uuid::Uuid;
 /// 获取测试用 Database URL
 fn get_database_url() -> String {
     std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+        "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
     })
 }
 
@@ -133,11 +133,11 @@ async fn build_admin_app(
         .get_jwt_validator()
         .expect("jwt validator configured")
         .clone();
-    let membership = keycompute_db::TenantMembership::find(pool, tenant_id, admin.id)
+    let membership = apigateway_db::TenantMembership::find(pool, tenant_id, admin.id)
         .await
         .expect("admin membership lookup")
         .expect("admin membership");
-    let tenant = keycompute_db::Tenant::find_by_id(pool, tenant_id)
+    let tenant = apigateway_db::Tenant::find_by_id(pool, tenant_id)
         .await
         .expect("tenant lookup")
         .expect("tenant");

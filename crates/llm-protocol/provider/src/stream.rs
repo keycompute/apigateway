@@ -159,7 +159,7 @@ impl StreamEvent {
     /// 创建 Error 事件
     pub fn error(message: impl Into<String>) -> Self {
         Self::Error {
-            message: keycompute_types::sanitize_error_summary(&message.into()),
+            message: apigateway_types::sanitize_error_summary(&message.into()),
         }
     }
 
@@ -236,12 +236,12 @@ pub mod sse {
 
 /// Parser errors carry diagnostics, not unbounded provider response payloads.
 pub fn bounded_stream_error(
-    error: keycompute_types::KeyComputeError,
-) -> keycompute_types::KeyComputeError {
+    error: apigateway_types::ApiGatewayError,
+) -> apigateway_types::ApiGatewayError {
     match error {
-        keycompute_types::KeyComputeError::ProviderError(message) => {
-            keycompute_types::KeyComputeError::ProviderError(
-                keycompute_types::sanitize_error_summary(&message),
+        apigateway_types::ApiGatewayError::ProviderError(message) => {
+            apigateway_types::ApiGatewayError::ProviderError(
+                apigateway_types::sanitize_error_summary(&message),
             )
         }
         other => other,

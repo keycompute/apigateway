@@ -7,7 +7,7 @@ import time
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-IMAGE = sys.argv[1] if len(sys.argv) > 1 else "keycompute-web:latest"
+IMAGE = sys.argv[1] if len(sys.argv) > 1 else "apigateway-web:latest"
 NAME = "kc-capability-log-test-" + uuid.uuid4().hex[:12]
 TOKEN = "secret_canary_" + uuid.uuid4().hex
 
@@ -16,7 +16,7 @@ def docker(*args, check=True):
 
 try:
     docker("run", "--detach", "--name", NAME, "--network", "none",
-           "--add-host", "keycompute-server:127.0.0.1", "--entrypoint", "nginx",
+           "--add-host", "apigateway-server:127.0.0.1", "--entrypoint", "nginx",
            "--mount", f"type=bind,src={ROOT / 'nginx/nginx.conf'},dst=/etc/nginx/nginx.conf,readonly",
            IMAGE, "-g", "daemon off;")
     for _ in range(30):

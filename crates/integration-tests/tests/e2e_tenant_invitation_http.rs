@@ -8,8 +8,8 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantFixture, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{DbRouter, Tenant, TenantMembership, User};
-use keycompute_server::{AppState, AppStateConfig, create_router};
+use apigateway_db::{DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, AppStateConfig, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -419,7 +419,7 @@ async fn malformed_invitation_payload_and_verified_email_mismatch_are_rejected()
 }
 
 async fn local_smtp() -> (
-    keycompute_emailserver::EmailConfig,
+    apigateway_emailserver::EmailConfig,
     tokio::task::JoinHandle<String>,
 ) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -462,7 +462,7 @@ async fn local_smtp() -> (
             write.write_all(reply).await.unwrap();
         }
     });
-    let config = keycompute_emailserver::EmailConfig {
+    let config = apigateway_emailserver::EmailConfig {
         smtp_host: "127.0.0.1".into(),
         smtp_port: port,
         smtp_username: "local-test".into(),
@@ -479,7 +479,7 @@ async fn local_smtp() -> (
 async fn notification_uses_real_smtp_and_duplicate_invites_do_not_expose_another_token() {
     let mut f = InvitationFixture::new().await;
     let (config, smtp) = local_smtp().await;
-    f.state.email_service = std::sync::Arc::new(keycompute_emailserver::EmailService::new(config));
+    f.state.email_service = std::sync::Arc::new(apigateway_emailserver::EmailService::new(config));
     let path = format!("/api/v1/tenants/{}/invitations", f.tenant.id);
     let payload = json!({"email":f.invitee.email,"tenant_role":"member","expires_in_seconds":3600});
     let (status, first) = f
@@ -518,8 +518,8 @@ async fn smtp_failure_is_explicit_and_does_not_undo_the_committed_invitation() {
             .await
             .unwrap();
     });
-    f.state.email_service = std::sync::Arc::new(keycompute_emailserver::EmailService::new(
-        keycompute_emailserver::EmailConfig {
+    f.state.email_service = std::sync::Arc::new(apigateway_emailserver::EmailService::new(
+        apigateway_emailserver::EmailConfig {
             smtp_host: "127.0.0.1".into(),
             smtp_port: port,
             smtp_username: "local".into(),

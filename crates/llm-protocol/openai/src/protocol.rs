@@ -3,7 +3,7 @@
 //! OpenAI Chat Completions API 的请求/响应结构定义
 //! 支持 Vision 多模态（图片理解）、图片生成、图片编辑
 
-use keycompute_types::{ContentPart, MessageContent};
+use apigateway_types::{ContentPart, MessageContent};
 use serde::{Deserialize, Serialize};
 
 // ============================================================================
@@ -83,7 +83,7 @@ pub enum OpenAIContent {
 }
 
 // 使用宏生成自定义 Deserialize 实现，拒绝空数组 []
-keycompute_types::impl_untagged_content_deserialize!(
+apigateway_types::impl_untagged_content_deserialize!(
     OpenAIContent,
     OpenAIContentPart,
     "non-empty array of OpenAIContentPart"
@@ -618,7 +618,7 @@ pub enum ResponsesInput {
 }
 
 // 使用宏生成自定义 Deserialize 实现，拒绝空数组 []
-keycompute_types::impl_untagged_content_deserialize!(
+apigateway_types::impl_untagged_content_deserialize!(
     ResponsesInput,
     ResponsesInputPart,
     "non-empty array of ResponsesInputPart"
@@ -935,7 +935,7 @@ impl OpenAIMessage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use keycompute_types::{ContentPart as KtContentPart, ImageUrl as KtImageUrl, MessageContent};
+    use apigateway_types::{ContentPart as KtContentPart, ImageUrl as KtImageUrl, MessageContent};
 
     #[test]
     fn test_openai_request_serialization() {

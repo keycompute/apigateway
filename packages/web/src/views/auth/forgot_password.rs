@@ -36,7 +36,7 @@ pub fn ForgotPassword() -> Element {
     let site_name = use_memo(move || {
         public_settings_store
             .site_name()
-            .unwrap_or_else(|| "KeyCompute".to_string())
+            .unwrap_or_else(|| "ApiGateway".to_string())
     });
     let document_title = format!("{} · {}", i18n.t("auth.forgot_password"), site_name());
     let mut name = use_signal(String::new);

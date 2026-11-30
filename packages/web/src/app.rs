@@ -410,7 +410,7 @@ pub fn AppLayout() -> Element {
     let r_admin_system_settings = Route::Settings {}.to_string();
     let site_name = public_settings_store
         .site_name()
-        .unwrap_or_else(|| "KeyCompute".to_string());
+        .unwrap_or_else(|| "ApiGateway".to_string());
     let site_logo_src = public_settings_store
         .site_logo_url()
         .unwrap_or_else(|| crate::BRAND_LOGO.to_string());

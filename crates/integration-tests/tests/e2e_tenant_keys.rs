@@ -11,16 +11,16 @@ use integration_tests::{
         create_test_user,
     },
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::models::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::{
     key_issuance::{self, KeyIssuanceIntent},
     tenant_control::TenantAuthzSnapshot,
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, DbRouter, ProduceAiKey, Tenant, TenantMembership, User,
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, TenantScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, TenantScope};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };
@@ -576,7 +576,7 @@ async fn permanent_deletion_cancels_a_rotation_committed_while_waiting_for_its_s
         .unwrap();
 
     let creating = f.db.begin().await.unwrap();
-    let lane = format!("keycompute:key-rotation:{}:{}", f.a.id, source.id);
+    let lane = format!("apigateway:key-rotation:{}:{}", f.a.id, source.id);
     creating
         .query_one(Statement::from_sql_and_values(
             DbBackend::Postgres,

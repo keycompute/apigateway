@@ -57,7 +57,7 @@ result-read errors are retried within the task deadline; completion notification
 trigger immediate writer reads, with a final read to resolve deadline races.
 All modes still share normal platform authentication, admission and accounting.
 
-Golden request fixtures are synchronized between KeyCompute and node-token.
+Golden request fixtures are synchronized between ApiGateway and node-token.
 Both repositories must be updated before a native-capable worker is registered.
 Old workers remain eligible for legacy internal tasks, not public native Chat.
 The repository's fresh-schema initialization rule applies to session metadata;

@@ -9,7 +9,7 @@
 
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::email::{MockEmailService, MockEmailType};
-use keycompute_emailserver::EmailConfig;
+use apigateway_emailserver::EmailConfig;
 
 const TEST_PUBLIC_APP_BASE_URL: &str = "https://app.example.com";
 
@@ -283,14 +283,14 @@ fn test_email_service_config() {
         smtp_username: "test@example.com".to_string(),
         smtp_password: "password123".to_string(),
         from_address: "noreply@example.com".to_string(),
-        from_name: Some("KeyCompute".to_string()),
+        from_name: Some("ApiGateway".to_string()),
         use_tls: true,
         timeout_secs: 30,
         requirement_recipient: None,
     };
 
     chain.add_step(
-        "keycompute-emailserver",
+        "apigateway-emailserver",
         "EmailConfig::new",
         "邮件配置创建成功",
         config.smtp_host == "smtp.example.com",
@@ -298,13 +298,13 @@ fn test_email_service_config() {
 
     // 2. 验证配置属性
     chain.add_step(
-        "keycompute-emailserver",
+        "apigateway-emailserver",
         "EmailConfig::smtp_port",
         format!("SMTP端口: {}", config.smtp_port),
         config.smtp_port == 465,
     );
     chain.add_step(
-        "keycompute-emailserver",
+        "apigateway-emailserver",
         "EmailConfig::use_tls",
         format!("TLS启用: {}", config.use_tls),
         config.use_tls,
@@ -312,7 +312,7 @@ fn test_email_service_config() {
 
     // 3. 验证配置字段
     chain.add_step(
-        "keycompute-emailserver",
+        "apigateway-emailserver",
         "EmailConfig::from_address",
         format!("发件地址: {}", config.from_address),
         config.from_address == "noreply@example.com",

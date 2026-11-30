@@ -5,9 +5,9 @@
 use crate::config::NodeGatewayAppConfig;
 use crate::redis::NodeGatewayRedis;
 use crate::store::NodeGatewayStore;
-use keycompute_db::DbError;
-use keycompute_db::DbRouter;
-use keycompute_db::models::node_task::*;
+use apigateway_db::DbError;
+use apigateway_db::DbRouter;
+use apigateway_db::models::node_task::*;
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };
@@ -86,7 +86,7 @@ impl NodeGatewaySweeper {
         if !expired_tasks.is_empty() {
             for task in &expired_tasks {
                 crate::metrics::record_node_task_completion(
-                    &keycompute_types::node::NodeTaskCompleteAction::Expired,
+                    &apigateway_types::node::NodeTaskCompleteAction::Expired,
                     true,
                     task.claimed_at,
                     task.finished_at.unwrap_or_else(chrono::Utc::now),
@@ -184,7 +184,7 @@ impl NodeGatewaySweeper {
                 tx,
                 task,
                 task.lease_id,
-                keycompute_types::node::NodeTaskCompleteAction::Expired,
+                apigateway_types::node::NodeTaskCompleteAction::Expired,
             )
             .await;
         }

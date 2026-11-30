@@ -1,6 +1,6 @@
 # Contributing Guide
 
-Thank you for your interest in KeyCompute. Contributions are welcome across code, documentation, bug reports, feature requests, and project feedback.
+Thank you for your interest in ApiGateway. Contributions are welcome across code, documentation, bug reports, feature requests, and project feedback.
 
 This guide is written for the current repository layout and workflow. If a command here conflicts with the codebase, follow the codebase and open a documentation fix.
 
@@ -47,8 +47,8 @@ cargo install dioxus-cli --version 0.7.9 --locked
 This is the easiest way to get the project running end to end.
 
 ```bash
-git clone https://github.com/keycompute/keycompute.git
-cd keycompute
+git clone https://github.com/keycompute/apigateway.git
+cd apigateway
 
 cp .env.example .env
 # Edit .env and replace all placeholder secrets before real deployments
@@ -81,7 +81,7 @@ docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.d
 3. Start the backend:
 
 ```bash
-cargo run -p keycompute-server
+cargo run -p apigateway-server
 ```
 
 4. Start the web frontend in another terminal:
@@ -103,18 +103,18 @@ Notes:
 ## Project Structure
 
 ```text
-keycompute/
+apigateway/
 ├── crates/
-│   ├── keycompute-server/          # Axum HTTP service entrypoint
-│   ├── keycompute-db/              # Database access and new-database schema initialization
-│   ├── keycompute-auth/            # Authentication and authorization
-│   ├── keycompute-routing/         # Model and account routing
-│   ├── keycompute-billing/         # Billing and settlement
-│   ├── keycompute-distribution/    # Referral distribution
-│   ├── keycompute-runtime/         # Runtime state and store backends
-│   ├── keycompute-config/          # Config loading and validation
-│   ├── keycompute-observability/   # Logging and metrics
-│   ├── keycompute-emailserver/     # Email delivery
+│   ├── apigateway-server/          # Axum HTTP service entrypoint
+│   ├── apigateway-db/              # Database access and new-database schema initialization
+│   ├── apigateway-auth/            # Authentication and authorization
+│   ├── apigateway-routing/         # Model and account routing
+│   ├── apigateway-billing/         # Billing and settlement
+│   ├── apigateway-distribution/    # Referral distribution
+│   ├── apigateway-runtime/         # Runtime state and store backends
+│   ├── apigateway-config/          # Config loading and validation
+│   ├── apigateway-observability/   # Logging and metrics
+│   ├── apigateway-emailserver/     # Email delivery
 │   ├── llm-gateway/                # Provider execution gateway
 │   └── llm-protocol/               # Protocol adapters (openai / anthropic)
 ├── packages/
@@ -196,9 +196,9 @@ If your change touches `desktop` or `mobile`, run the relevant package commands 
 
 ### Database changes
 
-- Update `crates/keycompute-db/migrations/001_init.sql`; it is the complete
+- Update `crates/apigateway-db/migrations/001_init.sql`; it is the complete
   schema and the only SQL source of truth for fresh deployments.
-- Update the relevant data models and query code in `crates/keycompute-db/src/models/`.
+- Update the relevant data models and query code in `crates/apigateway-db/src/models/`.
 - Recreate the database after changing the baseline; incremental upgrades,
   compatibility migrations, and old-data backfills are not supported.
 - Verify the server can initialize an empty database and boot cleanly.
@@ -213,7 +213,7 @@ Only when integrating a genuinely new wire protocol:
 
 1. Create a protocol crate under `crates/llm-protocol/`.
 2. Implement the `ProviderAdapter` trait from `llm-protocol-provider`.
-3. Add the protocol to `ProtocolType` and register it in `keycompute-server`
+3. Add the protocol to `ProtocolType` and register it in `apigateway-server`
    (`providers.rs`) and any required routing wiring.
 4. Add tests for request mapping, stream parsing, error handling, and any
    protocol-specific behavior.

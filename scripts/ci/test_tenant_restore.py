@@ -27,7 +27,7 @@ class RestoreSafetyTests(unittest.TestCase):
 
     def test_production_container_or_missing_ack_rejected_before_inspection(self):
         with patch.object(restore, 'Database') as database:
-            for name in ['keycompute-postgres', 'postgres', '', 'kc-tenant-test-db-', 'kc-tenant-test-db-a;danger']:
+            for name in ['apigateway-postgres', 'postgres', '', 'kc-tenant-test-db-', 'kc-tenant-test-db-a;danger']:
                 with patch.dict(os.environ, {'KC_TENANT_TEST_ACK_ISOLATED': '1'}):
                     with self.assertRaises(RuntimeError):
                         restore.run(name)

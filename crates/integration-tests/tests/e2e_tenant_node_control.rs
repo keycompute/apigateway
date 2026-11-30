@@ -10,7 +10,7 @@ use integration_tests::{
     common::{generate_test_id, resolve_redis_url},
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, DbRouter, Tenant, User,
     models::{
         node::{CreateNodeRequest, Node},
@@ -23,12 +23,12 @@ use keycompute_db::{
         user_node_gateway_token::UserNodeGatewayToken,
     },
 };
-use keycompute_server::{
+use apigateway_server::{
     AppState, create_router,
     extractors::RequestId,
     state::{AppStateConfig, RateLimitBackendConfig},
 };
-use keycompute_types::{
+use apigateway_types::{
     CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope, node::NodeTaskResult,
 };
 use sea_orm::{
@@ -44,14 +44,14 @@ async fn state(db: DatabaseConnection) -> AppState {
     AppState::try_with_pool_and_config(
         DbRouter::single(db),
         AppStateConfig {
-            rate_limit: RateLimitBackendConfig::Redis(keycompute_config::RedisConfig {
+            rate_limit: RateLimitBackendConfig::Redis(apigateway_config::RedisConfig {
                 url: resolve_redis_url(),
                 pool_size: 4,
                 node_poll_pool_size: 2,
                 node_result_pool_size: 2,
                 ..Default::default()
             }),
-            node_gateway: Some(keycompute_config::NodeGatewayConfig {
+            node_gateway: Some(apigateway_config::NodeGatewayConfig {
                 registration_token_secret: Some(SECRET.into()),
                 poll_timeout_secs: Some(1),
                 ..Default::default()
@@ -153,7 +153,7 @@ impl Fixture {
             .unwrap();
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("node-control-operator-{run}@fixture.invalid"),
                 name: Some("node-control-operator".into()),
             },
@@ -209,7 +209,7 @@ impl Fixture {
     async fn scope(&self, user: Uuid, tenant: Uuid, owned: bool) -> NodeControlScope {
         let u = User::find_by_id(&self.db, user).await.unwrap().unwrap();
         let t = Tenant::find_by_id(&self.db, tenant).await.unwrap().unwrap();
-        let m = keycompute_db::TenantMembership::find(&self.db, tenant, user)
+        let m = apigateway_db::TenantMembership::find(&self.db, tenant, user)
             .await
             .unwrap()
             .unwrap();
@@ -351,7 +351,7 @@ async fn platform_operator_actions_match_root_and_bare_handlers_enforce_authorit
     let bare = Router::new()
         .route(
             "/api/v1/admin/nodes/{id}/exclude",
-            post(keycompute_server::handlers::admin_node_gateway::exclude_node),
+            post(apigateway_server::handlers::admin_node_gateway::exclude_node),
         )
         .layer(Extension(RequestId::new()))
         .with_state(f.state.clone());
@@ -520,7 +520,7 @@ async fn node_revocation_drains_accepted_lease_without_restoring_credentials_or_
     let session = NodeSession::create(
         &f.db,
         &CreateNodeSessionRequest {
-            scope: keycompute_db::NodeSessionScope::for_node(&n),
+            scope: apigateway_db::NodeSessionScope::for_node(&n),
             session_token_hash: UserNodeGatewayToken::hash_token(&session_secret),
             expires_at: Utc::now() + Duration::minutes(1),
             accepted_models_json: json!([model]),
@@ -568,7 +568,7 @@ async fn node_revocation_drains_accepted_lease_without_restoring_credentials_or_
             .unwrap()
             .is_none()
     );
-    let response:keycompute_types::ChatCompletionResponse=serde_json::from_value(json!({"id":"chatcmpl-control","object":"chat.completion","created":1,"model":model,"choices":[{"index":0,"message":{"role":"assistant","content":"complete accepted work"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}})).unwrap();
+    let response:apigateway_types::ChatCompletionResponse=serde_json::from_value(json!({"id":"chatcmpl-control","object":"chat.completion","created":1,"model":model,"choices":[{"index":0,"message":{"role":"assistant","content":"complete accepted work"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}})).unwrap();
     let body = json!({"protocol_version":"node.v1","node_id":n.id,"session_id":session.id,"task_id":task.id,"lease_id":lease,"result":NodeTaskResult::Succeeded{response}});
     let (status, completion, _) = call(
         create_router(f.state.clone()),
@@ -858,14 +858,14 @@ async fn inference_credentials_foreign_owners_and_stale_versions_cannot_reuse_co
     let mut f = Fixture::new().await;
     let n = f.node(f.a.id, f.member.id, "credential-check").await;
     let scope = f.scope(f.a.admin_user_id, f.a.id, false).await;
-    let raw = keycompute_auth::ProduceAiKeyValidator::generate_key();
+    let raw = apigateway_auth::ProduceAiKeyValidator::generate_key();
     integration_tests::db::create_test_api_key(
         &f.db,
-        &keycompute_db::CreateProduceAiKeyRequest {
+        &apigateway_db::CreateProduceAiKeyRequest {
             tenant_id: f.a.id,
             user_id: f.a.admin_user_id,
             name: "control denied".into(),
-            produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&raw),
+            produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&raw),
             produce_ai_key_preview: "test***".into(),
             expires_at: None,
         },
@@ -972,7 +972,7 @@ async fn database_rejects_node_credential_reassignment_and_terminal_reactivation
     let session = NodeSession::create(
         &f.db,
         &CreateNodeSessionRequest {
-            scope: keycompute_db::NodeSessionScope::for_node(&n),
+            scope: apigateway_db::NodeSessionScope::for_node(&n),
             session_token_hash: format!("session-{}", Uuid::new_v4()),
             expires_at: Utc::now() + Duration::hours(1),
             accepted_models_json: json!([]),
@@ -1317,7 +1317,7 @@ async fn queued_task_commands_preserve_scope_and_archive_instead_of_erasing_evid
     f.guard.cleanup().await.unwrap();
 }
 async fn task_control_lease(f: &Fixture, native: bool) -> (Node, NodeSession, NodeTask, String) {
-    use keycompute_types::{
+    use apigateway_types::{
         node::NodeTaskPayload,
         node_capability::{NativeFeature, NativeModelProfile},
         node_native::{NodeNativeOperation, NodeNativeRequest},
@@ -1333,7 +1333,7 @@ async fn task_control_lease(f: &Fixture, native: bool) -> (Node, NodeSession, No
     let session = NodeSession::create(
         &f.db,
         &CreateNodeSessionRequest {
-            scope: keycompute_db::NodeSessionScope::for_node(&node),
+            scope: apigateway_db::NodeSessionScope::for_node(&node),
             session_token_hash: UserNodeGatewayToken::hash_token(&secret),
             expires_at: Utc::now() + Duration::minutes(5),
             accepted_models_json: json!([model]),
@@ -1561,7 +1561,7 @@ async fn task_commands_compare_exact_revisions_and_current_authority() {
         (Ok(ok), Err(error)) | (Err(error), Ok(ok)) => {
             assert!(matches!(
                 error,
-                keycompute_db::DbError::OptimisticConflict { .. }
+                apigateway_db::DbError::OptimisticConflict { .. }
             ));
             ok
         }
@@ -1723,7 +1723,7 @@ async fn session_scope_rejects_foreign_owners_at_dao_and_database_layers() {
     let mut f = Fixture::new().await;
     let node = f.node(f.a.id, f.member.id, "session-owner").await;
     let foreign = f.node(f.b.id, f.b.admin_user_id, "session-foreign").await;
-    let scope = keycompute_db::NodeSessionScope::for_node(&node);
+    let scope = apigateway_db::NodeSessionScope::for_node(&node);
     let secret_hash = format!("must-not-appear-in-debug-{}", Uuid::new_v4());
     let request = CreateNodeSessionRequest {
         scope,
@@ -1752,13 +1752,13 @@ async fn session_scope_rejects_foreign_owners_at_dao_and_database_layers() {
             .is_some()
     );
     let wrong_tenant =
-        keycompute_db::NodeSessionScope::checked(f.b.id, node.id, f.member.id).unwrap();
+        apigateway_db::NodeSessionScope::checked(f.b.id, node.id, f.member.id).unwrap();
     let wrong_owner =
-        keycompute_db::NodeSessionScope::checked(f.a.id, node.id, f.a.admin_user_id).unwrap();
+        apigateway_db::NodeSessionScope::checked(f.a.id, node.id, f.a.admin_user_id).unwrap();
     for denied in [
         wrong_tenant,
         wrong_owner,
-        keycompute_db::NodeSessionScope::for_node(&foreign),
+        apigateway_db::NodeSessionScope::for_node(&foreign),
     ] {
         assert!(
             NodeSession::find_in_scope(&f.db, denied, session.id)
@@ -1838,7 +1838,7 @@ async fn node_http_identity_comes_from_session_and_not_caller_scope_fields() {
     let session = NodeSession::create(
         &f.db,
         &CreateNodeSessionRequest {
-            scope: keycompute_db::NodeSessionScope::for_node(&node),
+            scope: apigateway_db::NodeSessionScope::for_node(&node),
             session_token_hash: UserNodeGatewayToken::hash_token(&secret),
             expires_at: Utc::now() + Duration::hours(1),
             accepted_models_json: json!([]),

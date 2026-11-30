@@ -8,11 +8,11 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantFixture, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     CreatePaymentOrderRequest, CreateUsageLogRequest, DbRouter, PaymentMethod, PaymentOrder,
     Tenant, TenantMembership, UsageLog, User,
 };
-use keycompute_server::{AppState, handlers::tenant_reporting};
+use apigateway_server::{AppState, handlers::tenant_reporting};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,
@@ -294,7 +294,7 @@ async fn isolated(expiry: bool) {
     let db = Database::connect(url.as_str()).await.unwrap();
     let owned = db.clone();
     let outcome = tokio::spawn(async move {
-        keycompute_db::initialize_schema(&owned).await.unwrap();
+        apigateway_db::initialize_schema(&owned).await.unwrap();
         let tx = owned.begin().await.unwrap();
         User::bootstrap_root(&tx, "report-root@fixture.invalid", None)
             .await

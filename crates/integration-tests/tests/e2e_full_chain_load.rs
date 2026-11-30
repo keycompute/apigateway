@@ -11,9 +11,9 @@ use futures::StreamExt;
 use integration_tests::db::{
     TestDataGuard, create_test_tenant, create_test_user, initialize_test_schema,
 };
-use keycompute_billing::balance::BalanceService;
-use keycompute_db::{Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter};
-use keycompute_server::{AppState, AppStateConfig, create_router, state::RateLimitBackendConfig};
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter};
+use apigateway_server::{AppState, AppStateConfig, create_router, state::RateLimitBackendConfig};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DbBackend, Statement};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -280,7 +280,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
     .unwrap();
     redis.set_response_timeout(Duration::from_secs(3));
     let marker: Option<String> = deadpool_redis::redis::cmd("GET")
-        .arg("keycompute:test:load-instance")
+        .arg("apigateway:test:load-instance")
         .query_async(&mut redis)
         .await
         .unwrap();
@@ -311,7 +311,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
     initialize_test_schema(&db).await.unwrap();
     let run = Uuid::new_v4().to_string();
     let mut cleanup = TestDataGuard::new(db.clone(), &run);
-    keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+    apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
         .unwrap();
     let mock = Mock {
         completed: Arc::new(AtomicU64::new(0)),
@@ -377,7 +377,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
                 provider: "openai".into(),
                 name: format!("load-{n}"),
                 endpoint: format!("http://{}/v1", upstream.address),
-                upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(
+                upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(
                     "test-upstream-only",
                 )
                 .unwrap()
@@ -397,7 +397,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
     let state = AppState::try_with_pool_and_config(
         DbRouter::single(db.clone()),
         AppStateConfig {
-            rate_limit: RateLimitBackendConfig::Redis(keycompute_config::RedisConfig {
+            rate_limit: RateLimitBackendConfig::Redis(apigateway_config::RedisConfig {
                 url: redis_url,
                 cache_url: std::env::var("CACHE_REDIS_URL").ok(),
                 ..Default::default()
@@ -421,7 +421,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
             "warmup failed: {sample:?}"
         );
     }
-    let before = keycompute_server::handlers::admin_capacity::process_snapshot(&state);
+    let before = apigateway_server::handlers::admin_capacity::process_snapshot(&state);
     let started = Instant::now();
     let mut tasks = JoinSet::new();
     let mut samples = Vec::new();
@@ -487,7 +487,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
     let monetary = db.query_one(Statement::from_sql_and_values(DbBackend::Postgres,
         "SELECT COUNT(*)::BIGINT AS inconsistent FROM user_balances WHERE tenant_id=ANY($1) AND (available_balance+frozen_balance+total_consumed<>total_recharged OR frozen_balance<>0)",
         [tenant_ids.clone().into()])).await.unwrap().unwrap().try_get::<i64>("","inconsistent").unwrap();
-    let report = json!({"schema":"keycompute-load-v1","generated_at":chrono::Utc::now(),"profile":if cfg!(debug_assertions){"debug"}else{"release-size-optimized"},
+    let report = json!({"schema":"apigateway-load-v1","generated_at":chrono::Utc::now(),"profile":if cfg!(debug_assertions){"debug"}else{"release-size-optimized"},
         "scope":"real TCP gateway + PostgreSQL + Redis + billing; local synthetic model; no TLS or Nginx; client and gateway share one process",
         "settings":{"seconds":seconds,"offered_rps":rate,"tenants":tenants,"users_per_tenant":users,"accounts":accounts,"mode":mode,"stream_ms":stream_ms,"writer_connections":writer_connections,"distributed_cache_configured":state.cache.is_available()},
         "planned":planned,"sent":samples.len(),"generator_dropped":generator_drops,"status_counts":statuses,"completed_success":success,
@@ -496,7 +496,7 @@ async fn sustained_real_http_database_redis_and_billing_profile() {
         "success_complete_ms":percentiles(good.iter().map(|s|s.elapsed_ms).collect()),"schedule_lag_ms":percentiles(samples.iter().map(|s|s.schedule_lag_ms).collect()),
         "rss_observed_peak_bytes":rss_peak,"rss_scope":"shared harness/gateway process, sampled; not a proven server-only RSS ceiling",
         "upstream_completed_including_warmup":mock.completed.load(Ordering::Relaxed),"ledger_including_warmup":ledger,"active_balance_reservations":active,"settled_balance_reservations":settled,"drained":drain.is_ok(),"inconsistent_fixture_balances":monetary,
-        "before":before,"after":keycompute_server::handlers::admin_capacity::process_snapshot(&state)});
+        "before":before,"after":apigateway_server::handlers::admin_capacity::process_snapshot(&state)});
     println!("KC_LOAD_REPORT={report}");
     if let Ok(path) = std::env::var("KC_LOAD_REPORT") {
         use std::io::Write;

@@ -4,8 +4,8 @@ use integration_tests::{
     common::{VerificationChain, generate_test_id},
     db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{CreateUserRequest, TenantMembership, UpdateUserRequest, User};
-use keycompute_types::{MembershipStatus, PlatformRole, TenantRole};
+use apigateway_db::{CreateUserRequest, TenantMembership, UpdateUserRequest, User};
+use apigateway_types::{MembershipStatus, PlatformRole, TenantRole};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 #[tokio::test]
@@ -18,13 +18,13 @@ async fn test_user_crud() {
 
     let found = User::find_by_id(&pool, actor.id).await.unwrap().unwrap();
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "User::find_by_id",
         "global identity found",
         found.id == actor.id,
     );
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "User::platform_role",
         "membership does not become platform authority",
         found.platform_role().unwrap() == PlatformRole::None,
@@ -33,7 +33,7 @@ async fn test_user_crud() {
         .await
         .unwrap();
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "User::find_by_tenant",
         "explicit tenant membership filter",
         members.iter().any(|u| u.user_id == actor.id),
@@ -48,7 +48,7 @@ async fn test_user_crud() {
         .await
         .unwrap();
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "User::update",
         "profile update",
         updated.name.as_deref() == Some("Updated User"),

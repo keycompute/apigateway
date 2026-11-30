@@ -12,9 +12,9 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantFixture, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{DbRouter, Tenant, TenantMembership, User};
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, UserStatus};
+use apigateway_db::{DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, UserStatus};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -385,7 +385,7 @@ async fn operator_without_tenant_membership_cannot_use_a_tenant_url() {
         .unwrap();
     let operator = User::create(
         &f.db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("test-operator-{}@example.com", f.run),
             name: Some("Test Operator".into()),
         },
@@ -393,12 +393,12 @@ async fn operator_without_tenant_membership_cannot_use_a_tenant_url() {
     .await
     .unwrap();
     let tx = f.db.begin().await.unwrap();
-    keycompute_db::User::set_security(
+    apigateway_db::User::set_security(
         &tx,
         operator.id,
         PlatformRole::Operator,
         UserStatus::Active,
-        &keycompute_db::AuditContext {
+        &apigateway_db::AuditContext {
             actor_user_id: root.id,
             credential_kind: CredentialKind::Jwt,
             actor_platform_role: PlatformRole::Root,
@@ -593,21 +593,21 @@ async fn queued_member_change_revalidates_administrator_after_demotion() {
 #[tokio::test]
 async fn bare_tenant_routes_reject_inference_keys_and_keep_personal_authority_narrow() {
     let mut f = Fixture::new().await;
-    let raw = keycompute_auth::ProduceAiKeyValidator::generate_key();
+    let raw = apigateway_auth::ProduceAiKeyValidator::generate_key();
     integration_tests::db::create_test_api_key(
         &f.db,
-        &keycompute_db::CreateProduceAiKeyRequest {
+        &apigateway_db::CreateProduceAiKeyRequest {
             tenant_id: f.tenant.id,
             user_id: f.administrator.id,
             name: "bare-control-test".into(),
-            produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&raw),
+            produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&raw),
             produce_ai_key_preview: "test-only".into(),
             expires_at: None,
         },
     )
     .await
     .unwrap();
-    let bare = keycompute_server::handlers::tenant_control::router().with_state(f.state.clone());
+    let bare = apigateway_server::handlers::tenant_control::router().with_state(f.state.clone());
     let path = format!("/api/v1/tenants/{}/members", f.tenant.id);
     for (credential, expected) in [
         (raw.as_str(), StatusCode::FORBIDDEN),

@@ -9,9 +9,9 @@ use integration_tests::mocks::MockExecutionContext;
 use integration_tests::mocks::database::{MockDatabase, MockDistributionRecord, MockUsageLog};
 use integration_tests::mocks::provider::MockProviderFactory;
 
-use keycompute_billing::calculate_amount;
-use keycompute_routing::AccountStateStore;
-use keycompute_types::{Message, PricingSnapshot, RequestContext, UsageAccumulator};
+use apigateway_billing::calculate_amount;
+use apigateway_routing::AccountStateStore;
+use apigateway_types::{Message, PricingSnapshot, RequestContext, UsageAccumulator};
 use llm_protocol_provider::ProviderAdapter;
 
 use futures::StreamExt;
@@ -45,7 +45,7 @@ async fn test_full_request_chain() {
     ));
 
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "RequestContext::new",
         format!("Request ID: {:?}", request_context.request_id),
         // 验证 RequestContext 成功创建（request_id 不为 nil）
@@ -55,7 +55,7 @@ async fn test_full_request_chain() {
     // 2. 创建运行时状态存储
     let _account_states = Arc::new(AccountStateStore::new());
     chain.add_step(
-        "keycompute-runtime",
+        "apigateway-runtime",
         "AccountStateStore::new",
         "Account state store created",
         true,
@@ -117,7 +117,7 @@ async fn test_full_request_chain() {
     // 5. 验证 Token 累积
     let (input_tokens, output_tokens) = request_context.usage_snapshot();
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "UsageAccumulator::snapshot",
         format!("Input: {}, Output: {}", input_tokens, output_tokens),
         output_tokens > 0,
@@ -127,7 +127,7 @@ async fn test_full_request_chain() {
     let user_amount = calculate_amount(input_tokens, output_tokens, &pricing);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "BillingCalculator::calculate",
         format!("User amount: {:?}", user_amount),
         user_amount > Decimal::ZERO,
@@ -151,7 +151,7 @@ async fn test_full_request_chain() {
     db.insert_usage_log(usage_log.clone());
 
     chain.add_step(
-        "keycompute-db (simulated)",
+        "apigateway-db (simulated)",
         "insert_usage_log",
         format!("Usage log ID: {:?}", usage_log.id),
         !usage_log.id.is_nil(),
@@ -165,7 +165,7 @@ async fn test_full_request_chain() {
     db.insert_distribution_record(distribution_record.clone());
 
     chain.add_step(
-        "keycompute-distribution (simulated)",
+        "apigateway-distribution (simulated)",
         "insert_distribution_record",
         format!("Share amount: {:?}", distribution_record.share_amount),
         distribution_record.share_amount > Decimal::ZERO,
@@ -327,7 +327,7 @@ fn test_multi_tenant_isolation() {
     let amount2 = log2.user_amount;
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "verify_tenant_billing",
         format!("Tenant1: {:?}, Tenant2: {:?}", amount1, amount2),
         amount2 > amount1, // Tenant2 用量更多，费用应该更高

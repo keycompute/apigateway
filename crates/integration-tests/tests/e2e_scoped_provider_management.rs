@@ -9,13 +9,13 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_db::models::account::{AccountListFilter, ProviderAuthzSnapshot};
-use keycompute_db::models::passthrough_binding::PassthroughBindingListFilter;
-use keycompute_db::{
+use apigateway_db::models::account::{AccountListFilter, ProviderAuthzSnapshot};
+use apigateway_db::models::passthrough_binding::PassthroughBindingListFilter;
+use apigateway_db::{
     Account, CreateAccountRequest, CreatePassthroughBindingRequest, DbError, ResponseAffinity,
     Tenant, UpdateAccountRequest, User,
 };
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };
@@ -23,12 +23,12 @@ use serde_json::json;
 use std::time::Duration as StdDuration;
 use uuid::Uuid;
 
-fn tenant_admin(tenant: &Tenant, user_id: Uuid) -> keycompute_types::TenantScope {
-    keycompute_types::TenantScope::checked(tenant.id, user_id, TenantRole::Admin).unwrap()
+fn tenant_admin(tenant: &Tenant, user_id: Uuid) -> apigateway_types::TenantScope {
+    apigateway_types::TenantScope::checked(tenant.id, user_id, TenantRole::Admin).unwrap()
 }
 
-fn tenant_member(tenant: &Tenant, user_id: Uuid) -> keycompute_types::TenantScope {
-    keycompute_types::TenantScope::checked(tenant.id, user_id, TenantRole::Member).unwrap()
+fn tenant_member(tenant: &Tenant, user_id: Uuid) -> apigateway_types::TenantScope {
+    apigateway_types::TenantScope::checked(tenant.id, user_id, TenantRole::Member).unwrap()
 }
 
 fn root_scope(user: &User) -> PlatformScope {
@@ -40,7 +40,7 @@ async fn tenant_snapshot(
     tenant: &Tenant,
     user: &User,
 ) -> ProviderAuthzSnapshot {
-    let member = keycompute_db::TenantMembership::find(db, tenant.id, user.id)
+    let member = apigateway_db::TenantMembership::find(db, tenant.id, user.id)
         .await
         .unwrap()
         .expect("active fixture membership");
@@ -56,10 +56,10 @@ fn root_snapshot(user: &User) -> ProviderAuthzSnapshot {
 }
 
 fn audit_tenant(
-    scope: keycompute_types::TenantScope,
+    scope: apigateway_types::TenantScope,
     request_id: Option<Uuid>,
-) -> keycompute_db::AuditContext {
-    keycompute_db::AuditContext {
+) -> apigateway_db::AuditContext {
+    apigateway_db::AuditContext {
         actor_user_id: scope.user_id(),
         credential_kind: CredentialKind::Jwt,
         actor_platform_role: PlatformRole::None,
@@ -68,8 +68,8 @@ fn audit_tenant(
     }
 }
 
-fn audit_root(scope: PlatformScope, request_id: Option<Uuid>) -> keycompute_db::AuditContext {
-    keycompute_db::AuditContext {
+fn audit_root(scope: PlatformScope, request_id: Option<Uuid>) -> apigateway_db::AuditContext {
+    apigateway_db::AuditContext {
         actor_user_id: scope.user_id(),
         credential_kind: CredentialKind::Jwt,
         actor_platform_role: PlatformRole::Root,
@@ -185,11 +185,11 @@ impl Fixture {
         }
     }
 
-    fn a_scope(&self) -> keycompute_types::TenantScope {
+    fn a_scope(&self) -> apigateway_types::TenantScope {
         tenant_admin(&self.a, self.a_admin.id)
     }
 
-    fn b_scope(&self) -> keycompute_types::TenantScope {
+    fn b_scope(&self) -> apigateway_types::TenantScope {
         tenant_admin(&self.b, self.b_admin.id)
     }
 
@@ -202,9 +202,9 @@ impl Fixture {
         account_id: Uuid,
         tenant_id: Uuid,
         is_global: bool,
-    ) -> keycompute_db::models::passthrough_binding::PassthroughBinding {
+    ) -> apigateway_db::models::passthrough_binding::PassthroughBinding {
         let scope = self.root_scope();
-        keycompute_db::models::passthrough_binding::PassthroughBinding::create_platform(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::create_platform(
             &self.db,
             scope,
             &CreatePassthroughBindingRequest {
@@ -342,7 +342,7 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
     let foreign_global = f.create_binding(global_account.id, f.b.id, true).await;
 
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::find_in_tenant(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::find_in_tenant(
             &f.db,
             f.a_scope(),
             own.id
@@ -352,7 +352,7 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
         .is_none()
     );
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::find_in_tenant(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::find_in_tenant(
             &f.db,
             f.b_scope(),
             foreign_global.id
@@ -362,7 +362,7 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
         .is_none()
     );
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::list_in_tenant(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::list_in_tenant(
             &f.db,
             f.b_scope(),
             &PassthroughBindingListFilter {
@@ -379,7 +379,7 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
     // The schema permits one binding per account/tenant. Reanchor the one
     // global grant through root authority after removing the local grant;
     // neither duplicate account/tenant pairs nor two global grants are legal.
-    keycompute_db::PassthroughBinding::delete_platform(
+    apigateway_db::PassthroughBinding::delete_platform(
         &f.db,
         f.root_scope(),
         own.id,
@@ -389,11 +389,11 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
     )
     .await
     .unwrap();
-    let owned_global = keycompute_db::PassthroughBinding::update_platform(
+    let owned_global = apigateway_db::PassthroughBinding::update_platform(
         &f.db,
         f.root_scope(),
         foreign_global.id,
-        &keycompute_db::UpdatePassthroughBindingRequest {
+        &apigateway_db::UpdatePassthroughBindingRequest {
             account_id: None,
             tenant_id: Some(f.a.id),
             is_global: None,
@@ -406,11 +406,11 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
     .await
     .unwrap();
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::update_in_tenant(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::update_in_tenant(
             &f.db,
             f.a_scope(),
             owned_global.id,
-            &keycompute_db::models::passthrough_binding::UpdatePassthroughBindingRequest {
+            &apigateway_db::models::passthrough_binding::UpdatePassthroughBindingRequest {
                 account_id: None,
                 tenant_id: None,
                 is_global: None,
@@ -424,7 +424,7 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
         .is_err()
     );
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::find_platform(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::find_platform(
             &f.db,
             f.root_scope(),
             foreign_global.id
@@ -434,7 +434,7 @@ async fn global_consumption_does_not_grant_foreign_binding_ownership() {
         .is_some()
     );
     let binding_json = serde_json::to_value(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::find_platform(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::find_platform(
             &f.db,
             f.root_scope(),
             foreign_global.id,
@@ -499,7 +499,7 @@ async fn actor_and_credential_mismatches_have_no_side_effect_and_operator_can_re
 
     let operator = User::create(
         &f.db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("test-provider-operator-{}@example.com", f.run_id),
             name: Some("provider operator".into()),
         },
@@ -571,11 +571,11 @@ async fn foreign_writes_revision_conflicts_and_disable_then_revoke_are_guarded()
         foreign_before.name
     );
 
-    let changed = keycompute_db::models::passthrough_binding::PassthroughBinding::update_platform(
+    let changed = apigateway_db::models::passthrough_binding::PassthroughBinding::update_platform(
         &f.db,
         f.root_scope(),
         binding.id,
-        &keycompute_db::models::passthrough_binding::UpdatePassthroughBindingRequest {
+        &apigateway_db::models::passthrough_binding::UpdatePassthroughBindingRequest {
             account_id: None,
             tenant_id: None,
             is_global: None,
@@ -589,11 +589,11 @@ async fn foreign_writes_revision_conflicts_and_disable_then_revoke_are_guarded()
     .unwrap();
     assert_eq!(changed.revision, binding.revision + 1);
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::update_platform(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::update_platform(
             &f.db,
             f.root_scope(),
             binding.id,
-            &keycompute_db::models::passthrough_binding::UpdatePassthroughBindingRequest {
+            &apigateway_db::models::passthrough_binding::UpdatePassthroughBindingRequest {
                 account_id: None,
                 tenant_id: None,
                 is_global: None,
@@ -626,7 +626,7 @@ async fn foreign_writes_revision_conflicts_and_disable_then_revoke_are_guarded()
     .await
     .unwrap();
     assert!(!disabled.enabled);
-    keycompute_db::models::passthrough_binding::PassthroughBinding::delete_platform(
+    apigateway_db::models::passthrough_binding::PassthroughBinding::delete_platform(
         &f.db,
         f.root_scope(),
         changed.id,
@@ -637,7 +637,7 @@ async fn foreign_writes_revision_conflicts_and_disable_then_revoke_are_guarded()
     .await
     .unwrap();
     assert!(
-        keycompute_db::models::passthrough_binding::PassthroughBinding::find_platform(
+        apigateway_db::models::passthrough_binding::PassthroughBinding::find_platform(
             &f.db,
             f.root_scope(),
             changed.id
@@ -810,7 +810,7 @@ async fn demotion_while_waiting_on_tenant_lock_is_rechecked_before_commit() {
 
 #[tokio::test]
 async fn probe_material_and_binding_counts_follow_the_current_authorized_owner() {
-    use keycompute_db::models::account::AccountManagementScope;
+    use apigateway_db::models::account::AccountManagementScope;
     let mut f = Fixture::new().await;
     let _own = f.create_binding(f.account_a.id, f.a.id, false).await;
     let own_view = Account::find_in_tenant(&f.db, f.a_scope(), f.account_a.id)

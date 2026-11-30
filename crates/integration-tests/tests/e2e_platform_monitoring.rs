@@ -10,15 +10,15 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, DbRouter, User,
     models::{
         financial_scope::{FinancialScope, FinancialSession},
         platform_monitoring::{MonitoringAction, MonitoringRead},
     },
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,
@@ -39,7 +39,7 @@ struct Fixture {
 }
 impl Fixture {
     async fn new(db: DatabaseConnection) -> Self {
-        keycompute_db::initialize_schema(&db).await.unwrap();
+        apigateway_db::initialize_schema(&db).await.unwrap();
         let tx = db.begin().await.unwrap();
         let root = User::bootstrap_root(&tx, "settings-root@fixture.invalid", None)
             .await
@@ -55,7 +55,7 @@ impl Fixture {
             .id;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: "monitoring-operator@fixture.invalid".into(),
                 name: Some("monitoring-operator".into()),
             },
@@ -77,14 +77,14 @@ impl Fixture {
         ))
         .await
         .unwrap();
-        let key = keycompute_auth::ProduceAiKeyValidator::generate_key();
+        let key = apigateway_auth::ProduceAiKeyValidator::generate_key();
         create_test_api_key(
             &db,
             &CreateProduceAiKeyRequest {
                 tenant_id: tenant,
                 user_id: user,
                 name: "settings inference fixture".into(),
-                produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&key),
+                produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&key),
                 produce_ai_key_preview: "fixture***".into(),
                 expires_at: None,
             },
@@ -121,11 +121,11 @@ impl Fixture {
     async fn token(&self, state: &AppState, id: Uuid, selected: bool, seconds: i64) -> String {
         let user = User::find_by_id(&self.db, id).await.unwrap().unwrap();
         let (tenant, tv, mv) = if selected {
-            let tenant = keycompute_db::Tenant::find_by_id(&self.db, self.tenant)
+            let tenant = apigateway_db::Tenant::find_by_id(&self.db, self.tenant)
                 .await
                 .unwrap()
                 .unwrap();
-            let member = keycompute_db::TenantMembership::find(&self.db, tenant.id, id)
+            let member = apigateway_db::TenantMembership::find(&self.db, tenant.id, id)
                 .await
                 .unwrap()
                 .unwrap();
@@ -153,11 +153,11 @@ impl Fixture {
         seconds: i64,
     ) -> String {
         let user = User::find_by_id(&self.db, id).await.unwrap().unwrap();
-        let tenant = keycompute_db::Tenant::find_by_id(&self.db, tenant_id)
+        let tenant = apigateway_db::Tenant::find_by_id(&self.db, tenant_id)
             .await
             .unwrap()
             .unwrap();
-        let membership = keycompute_db::TenantMembership::find(&self.db, tenant_id, id)
+        let membership = apigateway_db::TenantMembership::find(&self.db, tenant_id, id)
             .await
             .unwrap()
             .unwrap();
@@ -261,7 +261,7 @@ fn ok(r: (StatusCode, Value, HeaderMap)) -> Value {
 }
 
 fn bare(state: AppState) -> Router {
-    use keycompute_server::handlers::admin_monitoring as m;
+    use apigateway_server::handlers::admin_monitoring as m;
     Router::new()
         .route("/overview", get(m::get_monitoring_overview))
         .route("/requests", get(m::list_monitoring_requests))
@@ -271,7 +271,7 @@ fn bare(state: AppState) -> Router {
         .route("/probe", post(m::probe_monitoring_targets))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            keycompute_server::middleware::trace_id_middleware,
+            apigateway_server::middleware::trace_id_middleware,
         ))
         .with_state(state)
 }
@@ -281,9 +281,9 @@ async fn trace(f: &Fixture, tenant: Uuid, owner: Uuid, model: &str, currency: &s
     f.db.execute(Statement::from_sql_and_values(DbBackend::Postgres,
         "INSERT INTO gateway_requests(request_id,tenant_id,user_id,produce_ai_key_id,protocol,request_path,requested_model,is_stream,route_type,status,received_at,finished_at,billing_status) VALUES($1,$2,$3,$4,'openai','/v1/responses',$5,FALSE,'provider_account','succeeded',NOW()-INTERVAL '2 seconds',NOW()-INTERVAL '1 second','succeeded')",
         [id.into(),tenant.into(),owner.into(),key_id.into(),model.into()])).await.unwrap();
-    keycompute_db::UsageLog::create(
+    apigateway_db::UsageLog::create(
         &f.db,
-        &keycompute_db::CreateUsageLogRequest {
+        &apigateway_db::CreateUsageLogRequest {
             request_id: id,
             tenant_id: tenant,
             user_id: owner,
@@ -442,9 +442,9 @@ async fn raw_detail_never_joins_usage_owned_by_a_different_tenant() {
         ))
         .await
         .unwrap();
-        keycompute_db::UsageLog::create(
+        apigateway_db::UsageLog::create(
             &f.db,
-            &keycompute_db::CreateUsageLogRequest {
+            &apigateway_db::CreateUsageLogRequest {
                 request_id: id,
                 tenant_id: other.id,
                 user_id: other.admin_user_id,
@@ -787,7 +787,7 @@ async fn batch_probe_revalidates_original_session_between_physical_capability_re
                 .load(std::sync::atomic::Ordering::SeqCst),
             0
         );
-        let stored = keycompute_db::Account::find_by_id(&f.db, account)
+        let stored = apigateway_db::Account::find_by_id(&f.db, account)
             .await
             .unwrap()
             .unwrap();
@@ -904,7 +904,7 @@ async fn target_health_filter_uses_resource_owner_tenant_instead_of_returning_ev
 async fn console_probe_material_checks_selected_resource_owner_and_current_tenant_config_without_shared_secret_grants()
  {
     isolated(|f| async move {
-        use keycompute_db::models::financial_scope::FinancialMembership;
+        use apigateway_db::models::financial_scope::FinancialMembership;
         let state = f.state();
         let server = probe_server(&f, false).await;
         let id = create_tenant_probe_account(
@@ -916,11 +916,11 @@ async fn console_probe_material_checks_selected_resource_owner_and_current_tenan
             "owned probe material",
         )
         .await;
-        let tenant = keycompute_db::Tenant::find_by_id(&f.db, f.tenant)
+        let tenant = apigateway_db::Tenant::find_by_id(&f.db, f.tenant)
             .await
             .unwrap()
             .unwrap();
-        let member = keycompute_db::TenantMembership::find(&f.db, f.tenant, f.admin)
+        let member = apigateway_db::TenantMembership::find(&f.db, f.tenant, f.admin)
             .await
             .unwrap()
             .unwrap();
@@ -932,27 +932,27 @@ async fn console_probe_material_checks_selected_resource_owner_and_current_tenan
             expires_at: Utc::now().timestamp() + 3600,
             selected: Some(FinancialMembership {
                 tenant_id: f.tenant,
-                tenant_role: keycompute_types::TenantRole::Admin,
+                tenant_role: apigateway_types::TenantRole::Admin,
                 tenant_authz_version: tenant.authz_version,
                 membership_authz_version: member.authz_version,
             }),
         };
         let scope = FinancialScope::tenant_admin(
-            keycompute_types::TenantScope::checked(
+            apigateway_types::TenantScope::checked(
                 f.tenant,
                 f.admin,
-                keycompute_types::TenantRole::Admin,
+                apigateway_types::TenantRole::Admin,
             )
             .unwrap(),
             selected,
         )
         .unwrap();
-        let own = keycompute_db::Account::load_console_probe(&f.db, scope, id)
+        let own = apigateway_db::Account::load_console_probe(&f.db, scope, id)
             .await
             .unwrap()
             .unwrap();
         assert!(
-            keycompute_db::Account::console_probe_is_current(&f.db, scope, &own, false)
+            apigateway_db::Account::console_probe_is_current(&f.db, scope, &own, false)
                 .await
                 .unwrap()
         );
@@ -976,7 +976,7 @@ async fn console_probe_material_checks_selected_resource_owner_and_current_tenan
         )
         .await;
         assert!(
-            keycompute_db::Account::load_console_probe(&f.db, scope, other_id)
+            apigateway_db::Account::load_console_probe(&f.db, scope, other_id)
                 .await
                 .unwrap()
                 .is_none()
@@ -989,7 +989,7 @@ async fn console_probe_material_checks_selected_resource_owner_and_current_tenan
         .await
         .unwrap();
         assert!(
-            !keycompute_db::Account::console_probe_is_current(&f.db, scope, &own, false)
+            !apigateway_db::Account::console_probe_is_current(&f.db, scope, &own, false)
                 .await
                 .unwrap()
         );
@@ -1001,7 +1001,7 @@ async fn console_probe_material_checks_selected_resource_owner_and_current_tenan
         .await
         .unwrap();
         assert!(
-            keycompute_db::Account::load_console_probe(&f.db, scope, id)
+            apigateway_db::Account::load_console_probe(&f.db, scope, id)
                 .await
                 .unwrap()
                 .is_none()

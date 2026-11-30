@@ -32,6 +32,6 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(classify(secret),'select:usage_logs')
         self.assertNotIn('private',classify(secret))
         with self.assertRaises(ValueError):check_owner({'Config':{'Labels':{}}},'a'*12)
-        check_owner({'Config':{'Labels':{'keycompute.capacity_run':'a'*12}}},'a'*12)
+        check_owner({'Config':{'Labels':{'apigateway.capacity_run':'a'*12}}},'a'*12)
 
 if __name__=='__main__':unittest.main()

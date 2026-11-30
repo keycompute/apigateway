@@ -14,11 +14,11 @@
 
 use crate::{GatewayConfig, HttpProxy, streaming::StreamPipeline};
 use futures::StreamExt;
-use keycompute_routing::{AccountStateStore, ProviderHealthStore};
-use keycompute_types::{
+use apigateway_routing::{AccountStateStore, ProviderHealthStore};
+use apigateway_types::{
     AccountModelHealthSnapshot, AttemptKind, AttemptRef, AttemptResponseMeta, AttemptStatus,
     AttemptTraceFinish, AttemptTraceStart, BillingStatus, ClientUpstreamResponse, ErrorOrigin,
-    ExecutionPlan, ExecutionTarget, KeyComputeError, ModelHealthObservation,
+    ExecutionPlan, ExecutionTarget, ApiGatewayError, ModelHealthObservation,
     NoopRequestLifecycleRecorder, PassthroughBindingError, RequestContext, RequestExecutionFailure,
     RequestLifecycleRecorder, RequestStatus, Result, RouteType, StreamEndReason,
     TraceErrorCategory, TraceErrorInfo, sanitize_error_summary,
@@ -75,7 +75,7 @@ fn same_provider_account(left: &ExecutionTarget, right: &ExecutionTarget) -> boo
     )
 }
 
-fn normalize_stream_error(error: KeyComputeError) -> KeyComputeError {
+fn normalize_stream_error(error: ApiGatewayError) -> ApiGatewayError {
     match error {
         // The protocol parsers historically use ProviderError for malformed
         // SSE, invalid UTF-8, and missing terminal markers. These are protocol
@@ -83,7 +83,7 @@ fn normalize_stream_error(error: KeyComputeError) -> KeyComputeError {
         // Their provider outcome is ambiguous, so they must stop the entire
         // retry/fallback chain. Do not retain their raw text because malformed
         // events can contain sensitive details.
-        KeyComputeError::ProviderError(_) => KeyComputeError::UpstreamFailure {
+        ApiGatewayError::ProviderError(_) => ApiGatewayError::UpstreamFailure {
             status: None,
             stable_code: "upstream_stream_protocol".to_string(),
             retryable: false,
@@ -108,8 +108,8 @@ fn execution_timeout(config: &GatewayConfig, ctx: &RequestContext) -> Duration {
 /// failed outcome, unlike a malformed/truncated response whose billing outcome
 /// is unknown. It may therefore fall back to another account if no response
 /// content has been committed to the client.
-fn provider_declared_stream_error() -> KeyComputeError {
-    KeyComputeError::UpstreamFailure {
+fn provider_declared_stream_error() -> ApiGatewayError {
+    ApiGatewayError::UpstreamFailure {
         status: None,
         stable_code: "upstream_declared_error".to_string(),
         retryable: false,
@@ -117,23 +117,23 @@ fn provider_declared_stream_error() -> KeyComputeError {
     }
 }
 
-fn is_payload_capacity_error(error: &KeyComputeError) -> bool {
+fn is_payload_capacity_error(error: &ApiGatewayError) -> bool {
     matches!(error,
-        KeyComputeError::ServiceUnavailable(code) if code == "process_payload_memory_exhausted")
-        || matches!(error, KeyComputeError::UpstreamFailure { stable_code, .. }
+        ApiGatewayError::ServiceUnavailable(code) if code == "process_payload_memory_exhausted")
+        || matches!(error, ApiGatewayError::UpstreamFailure { stable_code, .. }
             if matches!(stable_code.as_str(), "upstream_body_capacity_exhausted" | "upstream_json_capacity_exhausted"))
 }
 
-fn is_dispatch_authority_error(error: &KeyComputeError) -> bool {
-    matches!(error, KeyComputeError::PermissionDenied(code) if code=="execution_authority_invalid")
-        || matches!(error, KeyComputeError::ServiceUnavailable(code) if code=="execution_authority_unavailable")
+fn is_dispatch_authority_error(error: &ApiGatewayError) -> bool {
+    matches!(error, ApiGatewayError::PermissionDenied(code) if code=="execution_authority_invalid")
+        || matches!(error, ApiGatewayError::ServiceUnavailable(code) if code=="execution_authority_unavailable")
 }
 
-fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, String, bool) {
+fn classify_execution_error(error: &ApiGatewayError) -> (TraceErrorCategory, String, bool) {
     if is_dispatch_authority_error(error) {
         return (
             TraceErrorCategory::Authorization,
-            if matches!(error, KeyComputeError::PermissionDenied(_)) {
+            if matches!(error, ApiGatewayError::PermissionDenied(_)) {
                 "execution_authority_invalid".into()
             } else {
                 "execution_authority_unavailable".into()
@@ -142,7 +142,7 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
         );
     }
     match error {
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(status),
             stable_code,
             retryable,
@@ -152,7 +152,7 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
             stable_code.clone(),
             *retryable,
         ),
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(status),
             stable_code,
             retryable,
@@ -162,7 +162,7 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
             stable_code.clone(),
             *retryable,
         ),
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             stable_code,
             retryable,
             ..
@@ -177,7 +177,7 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
                 *retryable,
             )
         }
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             stable_code,
             retryable,
             ..
@@ -188,7 +188,7 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
         {
             (TraceErrorCategory::Timeout, stable_code.clone(), *retryable)
         }
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             stable_code,
             retryable,
             ..
@@ -197,7 +197,7 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
             stable_code.clone(),
             *retryable,
         ),
-        KeyComputeError::Timeout(_) | KeyComputeError::ProviderTimeout(_, _) => (
+        ApiGatewayError::Timeout(_) | ApiGatewayError::ProviderTimeout(_, _) => (
             TraceErrorCategory::Timeout,
             "provider_timeout".to_string(),
             true,
@@ -215,50 +215,50 @@ fn classify_execution_error(error: &KeyComputeError) -> (TraceErrorCategory, Str
 /// shape. Authentication, endpoint and transport failures remain account
 /// observations; ambiguous model/status failures are persisted through the
 /// model-health validator instead.
-fn should_record_account_health_failure(_ctx: &RequestContext, error: &KeyComputeError) -> bool {
+fn should_record_account_health_failure(_ctx: &RequestContext, error: &ApiGatewayError) -> bool {
     !matches!(
         error,
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(400 | 404 | 422),
             ..
-        } | KeyComputeError::ProviderError(_)
-            | KeyComputeError::SerializationError(_)
-            | KeyComputeError::ValidationError(_)
+        } | ApiGatewayError::ProviderError(_)
+            | ApiGatewayError::SerializationError(_)
+            | ApiGatewayError::ValidationError(_)
     )
 }
 
-fn should_record_model_health_failure(error: &KeyComputeError) -> bool {
+fn should_record_model_health_failure(error: &ApiGatewayError) -> bool {
     matches!(
         error,
-        KeyComputeError::UpstreamFailure { .. }
-            | KeyComputeError::ProviderTimeout(_, _)
-            | KeyComputeError::Timeout(_)
+        ApiGatewayError::UpstreamFailure { .. }
+            | ApiGatewayError::ProviderTimeout(_, _)
+            | ApiGatewayError::Timeout(_)
     ) && !matches!(
         error,
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(400 | 422),
             ..
         }
     )
 }
 
-fn model_health_reason_code(error: &KeyComputeError) -> &'static str {
+fn model_health_reason_code(error: &ApiGatewayError) -> &'static str {
     match error {
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(401 | 403),
             ..
         } => "upstream_http_401",
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(404), ..
         } => "upstream_http_404",
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(429), ..
         } => "upstream_http_429",
-        KeyComputeError::UpstreamFailure { stable_code, .. } if stable_code.contains("timeout") => {
+        ApiGatewayError::UpstreamFailure { stable_code, .. } if stable_code.contains("timeout") => {
             "upstream_timeout"
         }
-        KeyComputeError::Timeout(_) | KeyComputeError::ProviderTimeout(_, _) => "upstream_timeout",
-        KeyComputeError::UpstreamFailure { stable_code, .. }
+        ApiGatewayError::Timeout(_) | ApiGatewayError::ProviderTimeout(_, _) => "upstream_timeout",
+        ApiGatewayError::UpstreamFailure { stable_code, .. }
             if stable_code.contains("protocol") =>
         {
             "upstream_protocol"
@@ -280,16 +280,16 @@ enum FailureContinuation {
 /// intermediary can fail after committing the resource: without idempotency it
 /// must stop, while a forwarded idempotency key permits retries only inside the
 /// same upstream account namespace.
-fn failure_continuation(ctx: &RequestContext, error: &KeyComputeError) -> FailureContinuation {
+fn failure_continuation(ctx: &RequestContext, error: &ApiGatewayError) -> FailureContinuation {
     if is_dispatch_authority_error(error) {
         return FailureContinuation::Stop;
     }
     match error {
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(200..=299),
             ..
         } => FailureContinuation::Stop,
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(status),
             ..
         } if *status >= 500 && ctx.native_openai_responses_request.is_some() => {
@@ -305,10 +305,10 @@ fn failure_continuation(ctx: &RequestContext, error: &KeyComputeError) -> Failur
         // Definite rejection statuses can continue through normal policy. In
         // particular, 408/409/429 are retryable but do not represent a
         // committed Responses resource.
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: Some(_), ..
         } => FailureContinuation::RetryOrFallback,
-        KeyComputeError::UpstreamFailure {
+        ApiGatewayError::UpstreamFailure {
             status: None,
             stable_code,
             ..
@@ -350,7 +350,7 @@ async fn finish_pre_attempt_client_disconnect(
 ) {
     ctx.mark_client_disconnected();
     let _ = lifecycle
-        .finish_request_without_attempt(keycompute_types::RequestTraceFinish {
+        .finish_request_without_attempt(apigateway_types::RequestTraceFinish {
             request_id: ctx.request_id,
             status: RequestStatus::Cancelled,
             error: Some(TraceErrorInfo {
@@ -532,9 +532,9 @@ pub struct GatewayExecutor {
     http_proxy: Option<Arc<HttpProxy>>,
     /// 默认 HTTP 传输层（无代理时复用，避免每次请求重建 reqwest::Client 连接池）
     default_transport: Arc<DefaultHttpTransport>,
-    account_admission: Option<Arc<keycompute_runtime::admission::BoundedAdmission>>,
-    account_capacity: Option<Arc<dyn keycompute_types::AccountCapacityPolicy>>,
-    dispatch_authorizer: Option<Arc<dyn keycompute_types::DispatchAuthorizer>>,
+    account_admission: Option<Arc<apigateway_runtime::admission::BoundedAdmission>>,
+    account_capacity: Option<Arc<dyn apigateway_types::AccountCapacityPolicy>>,
+    dispatch_authorizer: Option<Arc<dyn apigateway_types::DispatchAuthorizer>>,
 }
 
 impl GatewayExecutor {
@@ -573,7 +573,7 @@ impl GatewayExecutor {
 
     pub fn with_dispatch_authorizer(
         mut self,
-        authorizer: Arc<dyn keycompute_types::DispatchAuthorizer>,
+        authorizer: Arc<dyn apigateway_types::DispatchAuthorizer>,
     ) -> Self {
         self.dispatch_authorizer = Some(authorizer);
         self
@@ -588,7 +588,7 @@ impl GatewayExecutor {
             tokio::time::timeout(Duration::from_secs(3), authorizer.authorize_dispatch(ctx))
                 .await
                 .unwrap_or_else(|_| {
-                    Err(KeyComputeError::ServiceUnavailable(
+                    Err(ApiGatewayError::ServiceUnavailable(
                         "execution_authority_unavailable".into(),
                     ))
                 });
@@ -597,13 +597,13 @@ impl GatewayExecutor {
         // dispatch, and its private diagnostic text never reaches retry policy,
         // account-health accounting, client payloads or execution logs.
         let result = result.map_err(|error| match error {
-            KeyComputeError::PermissionDenied(_) | KeyComputeError::AuthError(_) => {
-                KeyComputeError::PermissionDenied("execution_authority_invalid".into())
+            ApiGatewayError::PermissionDenied(_) | ApiGatewayError::AuthError(_) => {
+                ApiGatewayError::PermissionDenied("execution_authority_invalid".into())
             }
-            _ => KeyComputeError::ServiceUnavailable("execution_authority_unavailable".into()),
+            _ => ApiGatewayError::ServiceUnavailable("execution_authority_unavailable".into()),
         });
         if let Err(error) = &result {
-            let denied = matches!(error, KeyComputeError::PermissionDenied(_));
+            let denied = matches!(error, ApiGatewayError::PermissionDenied(_));
             ctx.set_client_upstream_response(ClientUpstreamResponse {
                 status: if denied {403} else {503}, headers: vec![],
                 body: serde_json::json!({"error":{"type":if denied {"permission_error"} else {"server_error"},
@@ -616,7 +616,7 @@ impl GatewayExecutor {
 
     pub fn with_account_capacity(
         mut self,
-        capacity: Arc<dyn keycompute_types::AccountCapacityPolicy>,
+        capacity: Arc<dyn apigateway_types::AccountCapacityPolicy>,
     ) -> Self {
         self.account_capacity = Some(capacity);
         self
@@ -624,7 +624,7 @@ impl GatewayExecutor {
 
     pub fn with_account_admission(
         mut self,
-        admission: Arc<keycompute_runtime::admission::BoundedAdmission>,
+        admission: Arc<apigateway_runtime::admission::BoundedAdmission>,
     ) -> Self {
         self.account_admission = Some(admission);
         self
@@ -736,7 +736,7 @@ impl GatewayExecutor {
                         .await;
                 }
                 Ok(Err(error)) => {
-                    if let KeyComputeError::PassthroughBinding(code) = &error {
+                    if let ApiGatewayError::PassthroughBinding(code) = &error {
                         ctx.set_execution_failure(RequestExecutionFailure {
                             status: RequestStatus::Failed,
                             error: TraceErrorInfo {
@@ -854,12 +854,12 @@ impl GatewayExecutor {
         let target_binding = match &plan.primary {
             ExecutionTarget::UpstreamAccount {
                 selection:
-                    keycompute_types::AccountSelection::PassthroughBinding {
+                    apigateway_types::AccountSelection::PassthroughBinding {
                         binding_id,
                         binding_revision,
                     },
                 ..
-            } => Some(keycompute_types::PassthroughBindingSelection {
+            } => Some(apigateway_types::PassthroughBindingSelection {
                 binding_id: *binding_id,
                 binding_revision: *binding_revision,
             }),
@@ -873,12 +873,12 @@ impl GatewayExecutor {
                 || ctx.passthrough_binding_account_config_version.is_none()
                 || !plan.fallback_chain.is_empty())
         {
-            return Err(KeyComputeError::ServiceUnavailable(
+            return Err(ApiGatewayError::ServiceUnavailable(
                 "passthrough_binding_plan_invalid".to_string(),
             ));
         }
         if !model_bound && ctx.passthrough_binding.is_some() {
-            return Err(KeyComputeError::ServiceUnavailable(
+            return Err(ApiGatewayError::ServiceUnavailable(
                 "passthrough_binding_plan_invalid".to_string(),
             ));
         }
@@ -968,7 +968,7 @@ impl GatewayExecutor {
                     // still be settled after the client disconnects.
                     finish_pre_attempt_client_disconnect(&ctx, &lifecycle, BillingStatus::Pending)
                         .await;
-                    return Err(KeyComputeError::Internal("client disconnected".to_string()));
+                    return Err(ApiGatewayError::Internal("client disconnected".to_string()));
                 }
             }
             if tx.is_closed() || ctx.is_client_disconnected() {
@@ -978,7 +978,7 @@ impl GatewayExecutor {
                     BillingStatus::Pending
                 };
                 finish_pre_attempt_client_disconnect(&ctx, &lifecycle, billing_status).await;
-                return Err(KeyComputeError::Internal("client disconnected".to_string()));
+                return Err(ApiGatewayError::Internal("client disconnected".to_string()));
             }
             // Local capacity rejection is not an upstream failure. Do not
             // poison health or retry the same saturated account repeatedly.
@@ -989,8 +989,8 @@ impl GatewayExecutor {
             {
                 let acquired = tokio::select! {
                     biased;
-                    _ = tx.closed() => return Err(KeyComputeError::ServiceUnavailable("client disconnected during admission".into())),
-                    _ = ctx.wait_for_client_disconnect() => return Err(KeyComputeError::ServiceUnavailable("client disconnected during admission".into())),
+                    _ = tx.closed() => return Err(ApiGatewayError::ServiceUnavailable("client disconnected during admission".into())),
+                    _ = ctx.wait_for_client_disconnect() => return Err(ApiGatewayError::ServiceUnavailable("client disconnected during admission".into())),
                     result = admission.acquire(*account_id) => result,
                 };
                 match acquired {
@@ -999,7 +999,7 @@ impl GatewayExecutor {
                         last_error = Some(if model_bound {
                             PassthroughBindingError::CapacityExhausted.into()
                         } else {
-                            KeyComputeError::ServiceUnavailable(
+                            ApiGatewayError::ServiceUnavailable(
                                 "upstream_capacity_exhausted".into(),
                             )
                         });
@@ -1026,23 +1026,23 @@ impl GatewayExecutor {
             let mut quota_lease = if let Some(capacity) = &self.account_capacity {
                 let admitted = tokio::select! {
                     biased;
-                    _ = tx.closed() => return Err(KeyComputeError::ServiceUnavailable("client disconnected during account quota admission".into())),
-                    _ = ctx.wait_for_client_disconnect() => return Err(KeyComputeError::ServiceUnavailable("client disconnected during account quota admission".into())),
-                    result = keycompute_observability::capacity::measure(
-                        keycompute_observability::capacity::Stage::AccountAdmission,
+                    _ = tx.closed() => return Err(ApiGatewayError::ServiceUnavailable("client disconnected during account quota admission".into())),
+                    _ = ctx.wait_for_client_disconnect() => return Err(ApiGatewayError::ServiceUnavailable("client disconnected during account quota admission".into())),
+                    result = apigateway_observability::capacity::measure(
+                        apigateway_observability::capacity::Stage::AccountAdmission,
                         capacity.admit(&ctx, &target),
                     ) => result,
                 };
                 match admitted {
                     Ok(lease) => Some(lease),
                     Err(
-                        KeyComputeError::RateLimitExceeded(_)
-                        | KeyComputeError::PermissionDenied(_),
+                        ApiGatewayError::RateLimitExceeded(_)
+                        | ApiGatewayError::PermissionDenied(_),
                     ) => {
                         last_error = Some(if model_bound {
                             PassthroughBindingError::CapacityExhausted.into()
                         } else {
-                            KeyComputeError::ServiceUnavailable(
+                            ApiGatewayError::ServiceUnavailable(
                                 "upstream_capacity_exhausted".into(),
                             )
                         });
@@ -1059,7 +1059,7 @@ impl GatewayExecutor {
                         last_error = Some(if model_bound {
                             PassthroughBindingError::DependencyUnavailable.into()
                         } else {
-                            KeyComputeError::ServiceUnavailable(
+                            ApiGatewayError::ServiceUnavailable(
                                 "upstream_capacity_exhausted".into(),
                             )
                         });
@@ -1107,7 +1107,7 @@ impl GatewayExecutor {
                 )
                 .await
                 .unwrap_or_else(|_| {
-                    Err(KeyComputeError::ServiceUnavailable(
+                    Err(ApiGatewayError::ServiceUnavailable(
                         "model health state unavailable".into(),
                     ))
                 })
@@ -1167,8 +1167,8 @@ impl GatewayExecutor {
                 .expect("active attempt state poisoned") = attempt;
             let mut quota_lost = false;
             let result = {
-                let execution = keycompute_observability::capacity::measure(
-                    keycompute_observability::capacity::Stage::Upstream,
+                let execution = apigateway_observability::capacity::measure(
+                    apigateway_observability::capacity::Stage::Upstream,
                     self.try_execute(
                         &ctx,
                         &target,
@@ -1193,7 +1193,7 @@ impl GatewayExecutor {
                         biased;
                         error = lease.keep_alive() => {
                             quota_lost = true;
-                            Err(error.err().unwrap_or_else(|| KeyComputeError::ServiceUnavailable("account quota renewal ended".into())))
+                            Err(error.err().unwrap_or_else(|| ApiGatewayError::ServiceUnavailable("account quota renewal ended".into())))
                         }
                         result = execution => result,
                     }
@@ -1212,7 +1212,7 @@ impl GatewayExecutor {
                         .err()
                         .is_some_and(is_dispatch_authority_error)
                     || matches!(&result,
-                    Err(KeyComputeError::UpstreamFailure { status:Some(status), .. }) if *status >= 400);
+                    Err(ApiGatewayError::UpstreamFailure { status:Some(status), .. }) if *status >= 400);
                 if let Err(error) = lease.finish(exact, release).await {
                     // Upstream may already have delivered its terminal event.
                     // Preserve success, retain conservative quota and report the
@@ -1276,7 +1276,7 @@ impl GatewayExecutor {
                     .take();
                 // A local lease outage is not evidence that an upstream account
                 // is unhealthy, and must not launch a fallback after ambiguity.
-                return Err(KeyComputeError::ServiceUnavailable(failure_code.into()));
+                return Err(ApiGatewayError::ServiceUnavailable(failure_code.into()));
             }
             match result {
                 Ok(()) => {
@@ -1292,7 +1292,7 @@ impl GatewayExecutor {
                         )
                         .await
                         .unwrap_or_else(|_| {
-                            Err(KeyComputeError::ServiceUnavailable(
+                            Err(ApiGatewayError::ServiceUnavailable(
                                 "model_health_timeout".into(),
                             ))
                         }) {
@@ -1338,7 +1338,7 @@ impl GatewayExecutor {
                 Err(e) => {
                     if matches!(
                         &e,
-                        KeyComputeError::UpstreamFailure { stable_code, .. }
+                        ApiGatewayError::UpstreamFailure { stable_code, .. }
                             if stable_code == "upstream_stream_options_unsupported"
                     ) && let ExecutionTarget::UpstreamAccount { account_id, .. } = &target
                     {
@@ -1451,9 +1451,9 @@ impl GatewayExecutor {
                     if client_gone {
                         ctx.mark_client_disconnected();
                         let _ = lifecycle.finish_request_without_attempt(
-                            keycompute_types::client_response_trace_finish(
+                            apigateway_types::client_response_trace_finish(
                                 ctx.request_id,
-                                keycompute_types::ClientResponseOutcome::ClientDisconnected,
+                                apigateway_types::ClientResponseOutcome::ClientDisconnected,
                             ),
                         ).await.map_err(|error| tracing::warn!(request_id=%ctx.request_id, %error, "failed to finish partial provider failure trace"));
                     }
@@ -1505,7 +1505,7 @@ impl GatewayExecutor {
                         )
                         .await
                         .unwrap_or_else(|_| {
-                            Err(KeyComputeError::ServiceUnavailable(
+                            Err(ApiGatewayError::ServiceUnavailable(
                                 "model_health_timeout".into(),
                             ))
                         })
@@ -1549,7 +1549,7 @@ impl GatewayExecutor {
             let _ = tx.send(StreamEvent::Native { event }).await;
         }
 
-        if matches!(&last_error, Some(KeyComputeError::ServiceUnavailable(message)) if message == "upstream_capacity_exhausted")
+        if matches!(&last_error, Some(ApiGatewayError::ServiceUnavailable(message)) if message == "upstream_capacity_exhausted")
         {
             ctx.set_execution_failure(RequestExecutionFailure {
                 status: RequestStatus::Failed,
@@ -1562,7 +1562,7 @@ impl GatewayExecutor {
                 },
                 billing_status: BillingStatus::Pending,
             });
-            ctx.set_client_upstream_response(keycompute_types::ClientUpstreamResponse {
+            ctx.set_client_upstream_response(apigateway_types::ClientUpstreamResponse {
                 status: 503,
                 headers: vec![("retry-after".into(), "1".into())],
                 body: serde_json::json!({"error": {
@@ -1573,7 +1573,7 @@ impl GatewayExecutor {
             });
         }
         // 所有 target 都失败
-        Err(last_error.unwrap_or_else(|| KeyComputeError::RoutingFailed(ctx.model.clone())))
+        Err(last_error.unwrap_or_else(|| ApiGatewayError::RoutingFailed(ctx.model.clone())))
     }
 
     /// 尝试执行单个 target
@@ -1608,7 +1608,7 @@ impl GatewayExecutor {
                 // 防护性检查：Node 执行在 handler 层分流（openai.rs），
                 // 通过 node_gateway.enqueue_and_wait() + simulate_node_stream() 实现，
                 // 正常流程不应到达此处
-                return Err(KeyComputeError::Internal(
+                return Err(ApiGatewayError::Internal(
                     "Node execution not supported in stream executor".into(),
                 ));
             }
@@ -1625,7 +1625,7 @@ impl GatewayExecutor {
         let provider_impl = self
             .providers
             .get(provider.as_str())
-            .ok_or_else(|| KeyComputeError::Internal(format!("Provider {} not found", provider)))?;
+            .ok_or_else(|| ApiGatewayError::Internal(format!("Provider {} not found", provider)))?;
 
         // 获取 HTTP 传输层（优先 HttpProxy，否则复用缓存的默认 transport 避免重复建连接池）
         let transport: Arc<dyn HttpTransport> = if let Some(ref proxy) = self.http_proxy {
@@ -1700,10 +1700,10 @@ impl GatewayExecutor {
         let response_result = tokio::select! {
             biased;
             _ = tx.closed() => {
-                return Err(KeyComputeError::Internal("client disconnected".to_string()));
+                return Err(ApiGatewayError::Internal("client disconnected".to_string()));
             }
             _ = ctx.wait_for_client_disconnect() => {
-                return Err(KeyComputeError::Internal("client disconnected".to_string()));
+                return Err(ApiGatewayError::Internal("client disconnected".to_string()));
             }
             result = async {
                 if let Some(native_request) = native_responses_request {
@@ -1736,7 +1736,7 @@ impl GatewayExecutor {
                 if let Some(response) = failure.client_response.take() {
                     ctx.set_client_upstream_response(*response);
                 }
-                return Err(KeyComputeError::UpstreamFailure {
+                return Err(ApiGatewayError::UpstreamFailure {
                     status: failure.status,
                     stable_code: failure.stable_error_code,
                     retryable: failure.retryable,
@@ -1816,10 +1816,10 @@ impl GatewayExecutor {
             let event = tokio::select! {
                 biased;
                 _ = tx.closed() => {
-                    return Err(KeyComputeError::Internal("client disconnected".to_string()));
+                    return Err(ApiGatewayError::Internal("client disconnected".to_string()));
                 }
                 _ = ctx.wait_for_client_disconnect() => {
-                    return Err(KeyComputeError::Internal("client disconnected".to_string()));
+                    return Err(ApiGatewayError::Internal("client disconnected".to_string()));
                 }
                 event = stream.next() => event,
             };
@@ -1860,7 +1860,7 @@ impl GatewayExecutor {
                     pipeline.process_event(&event);
                     tx.send(event)
                         .await
-                        .map_err(|_| KeyComputeError::Internal("Send error".into()))?;
+                        .map_err(|_| ApiGatewayError::Internal("Send error".into()))?;
                     *sent_content = true;
 
                     if finish_reason.is_some() {
@@ -1953,7 +1953,7 @@ impl GatewayExecutor {
                     }
                     tx.send(StreamEvent::Raw { data, admission })
                         .await
-                        .map_err(|_| KeyComputeError::Internal("Send error".into()))?;
+                        .map_err(|_| ApiGatewayError::Internal("Send error".into()))?;
                     // 原生 SSE 的 `message_start` 等事件一旦对客户端可见，就不能
                     // 再切换 fallback，否则同一条流会出现两个消息序列。`ping`
                     // 仅是 keepalive，不会开始消息，之后失败仍可安全回退。
@@ -1966,7 +1966,7 @@ impl GatewayExecutor {
                         Err(response) => {
                             let status = response.status;
                             ctx.set_client_upstream_response(response);
-                            return Err(KeyComputeError::UpstreamFailure {
+                            return Err(ApiGatewayError::UpstreamFailure {
                                 status: Some(status),
                                 stable_code: format!("upstream_http_{status}"),
                                 retryable: status == 408
@@ -2042,14 +2042,14 @@ impl GatewayExecutor {
                     }
                     tx.send(StreamEvent::Native { event })
                         .await
-                        .map_err(|_| KeyComputeError::Internal("Send error".into()))?;
+                        .map_err(|_| ApiGatewayError::Internal("Send error".into()))?;
                     *sent_content = true;
                 }
             }
         }
 
         if !received_done {
-            return Err(normalize_stream_error(KeyComputeError::ProviderError(
+            return Err(normalize_stream_error(ApiGatewayError::ProviderError(
                 "Upstream stream ended without a terminal Done event".to_string(),
             )));
         }
@@ -2081,8 +2081,8 @@ impl GatewayExecutor {
     /// 不使用 get_chat_completion_max_tokens，因为它返回的是"剩余可用token数"而非"输入token数"
     /// 而是直接序列化messages为JSON，然后用tiktoken计算整个JSON的token数
     /// 这样可以正确包含role名称、格式化等所有token
-    fn estimate_input_tokens(messages: &[keycompute_types::Message]) -> u32 {
-        // 直接序列化 keycompute_types::Message 而非 UpstreamMessage 进行估算。
+    fn estimate_input_tokens(messages: &[apigateway_types::Message]) -> u32 {
+        // 直接序列化 apigateway_types::Message 而非 UpstreamMessage 进行估算。
         // 原因：两者 JSON 输出等价（MessageRole 经 #[serde(rename_all = "lowercase")]
         // 序列化为 "user"/"system" 字符串，与 UpstreamMessage.role 一致），
         // 且 ctx.messages 已经以 Message 形式存在，避免了额外的 Vec<UpstreamMessage> 构建。
@@ -2217,10 +2217,10 @@ impl GatewayExecutor {
 /// upstream request. In particular, a bound primary may never smuggle an
 /// ordinary or differently-bound fallback into the executor.
 fn validate_execution_plan(ctx: &RequestContext, plan: &ExecutionPlan) -> Result<()> {
-    if ctx.access_mode == keycompute_types::ModelAccessMode::NodeDispatch
+    if ctx.access_mode == apigateway_types::ModelAccessMode::NodeDispatch
         || plan.all_targets().any(ExecutionTarget::is_node)
     {
-        return Err(KeyComputeError::InvalidRequest(
+        return Err(ApiGatewayError::InvalidRequest(
             "NodeDispatch must execute through the node task service, not an upstream account"
                 .into(),
         ));
@@ -2242,7 +2242,7 @@ fn validate_execution_plan(ctx: &RequestContext, plan: &ExecutionPlan) -> Result
             endpoint,
             upstream_api_key,
             selection:
-                keycompute_types::AccountSelection::PassthroughBinding {
+                apigateway_types::AccountSelection::PassthroughBinding {
                     binding_id,
                     binding_revision,
                 },
@@ -2258,7 +2258,7 @@ fn validate_execution_plan(ctx: &RequestContext, plan: &ExecutionPlan) -> Result
             {
                 return Err(PassthroughBindingError::InvalidPlan.into());
             }
-            bound_selection = Some(keycompute_types::PassthroughBindingSelection {
+            bound_selection = Some(apigateway_types::PassthroughBindingSelection {
                 binding_id: *binding_id,
                 binding_revision: *binding_revision,
             });
@@ -2499,7 +2499,7 @@ fn collect_responses_output_fragments<'a>(
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use keycompute_types::{Message, PricingSnapshot};
+    use apigateway_types::{Message, PricingSnapshot};
     use rust_decimal::Decimal;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
@@ -2537,22 +2537,22 @@ mod tests {
 
     #[derive(Debug, Default)]
     struct SlowTerminalRecorder {
-        inner: keycompute_types::TestRequestLifecycleRecorder,
+        inner: apigateway_types::TestRequestLifecycleRecorder,
         terminal_statuses: Mutex<Vec<RequestStatus>>,
         attempt_finality: Mutex<Vec<bool>>,
     }
 
     #[derive(Debug, Default)]
     struct FailingAttemptRecorder {
-        inner: keycompute_types::TestRequestLifecycleRecorder,
+        inner: apigateway_types::TestRequestLifecycleRecorder,
     }
 
     #[async_trait]
     impl RequestLifecycleRecorder for FailingAttemptRecorder {
         async fn start_request(
             &self,
-            value: keycompute_types::RequestTraceStart,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+            value: apigateway_types::RequestTraceStart,
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.start_request(value).await
         }
 
@@ -2561,21 +2561,21 @@ mod tests {
             request_id: Uuid,
             route: RouteType,
             status: RequestStatus,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.set_route(request_id, route, status).await
         }
 
         async fn start_attempt(
             &self,
             value: AttemptTraceStart,
-        ) -> std::result::Result<AttemptRef, keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<AttemptRef, apigateway_types::TraceWriteError> {
             self.inner.start_attempt(value).await
         }
 
         async fn mark_trace_partial(
             &self,
             request_id: Uuid,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.mark_trace_partial(request_id).await
         }
 
@@ -2584,7 +2584,7 @@ mod tests {
             request_id: Uuid,
             attempt_id: Uuid,
             meta: AttemptResponseMeta,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner
                 .record_attempt_response_meta(request_id, attempt_id, meta)
                 .await
@@ -2595,7 +2595,7 @@ mod tests {
             request_id: Uuid,
             attempt_id: Uuid,
             at: chrono::DateTime<chrono::Utc>,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner
                 .record_attempt_first_content(request_id, attempt_id, at)
                 .await
@@ -2605,38 +2605,38 @@ mod tests {
             &self,
             request_id: Uuid,
             at: chrono::DateTime<chrono::Utc>,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.record_client_first_content(request_id, at).await
         }
 
         async fn finish_attempt_and_request(
             &self,
             value: AttemptTraceFinish,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.finish_attempt_and_request(value).await?;
-            Err(keycompute_types::TraceWriteError(
+            Err(apigateway_types::TraceWriteError(
                 "injected attempt finalization failure".to_string(),
             ))
         }
 
         async fn finish_request_without_attempt(
             &self,
-            value: keycompute_types::RequestTraceFinish,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+            value: apigateway_types::RequestTraceFinish,
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.finish_request_without_attempt(value).await
         }
 
         async fn mark_billing_succeeded(
             &self,
             request_id: Uuid,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.mark_billing_succeeded(request_id).await
         }
 
         async fn mark_billing_failed(
             &self,
             request_id: Uuid,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.mark_billing_failed(request_id).await
         }
     }
@@ -2645,8 +2645,8 @@ mod tests {
     impl RequestLifecycleRecorder for SlowTerminalRecorder {
         async fn start_request(
             &self,
-            value: keycompute_types::RequestTraceStart,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+            value: apigateway_types::RequestTraceStart,
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.start_request(value).await
         }
 
@@ -2655,21 +2655,21 @@ mod tests {
             request_id: Uuid,
             route: RouteType,
             status: RequestStatus,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.set_route(request_id, route, status).await
         }
 
         async fn start_attempt(
             &self,
             value: AttemptTraceStart,
-        ) -> std::result::Result<AttemptRef, keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<AttemptRef, apigateway_types::TraceWriteError> {
             self.inner.start_attempt(value).await
         }
 
         async fn mark_trace_partial(
             &self,
             request_id: Uuid,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.mark_trace_partial(request_id).await
         }
 
@@ -2678,7 +2678,7 @@ mod tests {
             request_id: Uuid,
             attempt_id: Uuid,
             meta: AttemptResponseMeta,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner
                 .record_attempt_response_meta(request_id, attempt_id, meta)
                 .await
@@ -2689,7 +2689,7 @@ mod tests {
             request_id: Uuid,
             attempt_id: Uuid,
             at: chrono::DateTime<chrono::Utc>,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner
                 .record_attempt_first_content(request_id, attempt_id, at)
                 .await
@@ -2699,14 +2699,14 @@ mod tests {
             &self,
             request_id: Uuid,
             at: chrono::DateTime<chrono::Utc>,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.record_client_first_content(request_id, at).await
         }
 
         async fn finish_attempt_and_request(
             &self,
             value: AttemptTraceFinish,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             tokio::time::sleep(Duration::from_secs(2)).await;
             self.attempt_finality
                 .lock()
@@ -2721,8 +2721,8 @@ mod tests {
 
         async fn finish_request_without_attempt(
             &self,
-            value: keycompute_types::RequestTraceFinish,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+            value: apigateway_types::RequestTraceFinish,
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             tokio::time::sleep(Duration::from_secs(2)).await;
             self.terminal_statuses
                 .lock()
@@ -2734,14 +2734,14 @@ mod tests {
         async fn mark_billing_succeeded(
             &self,
             request_id: Uuid,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.mark_billing_succeeded(request_id).await
         }
 
         async fn mark_billing_failed(
             &self,
             request_id: Uuid,
-        ) -> std::result::Result<(), keycompute_types::TraceWriteError> {
+        ) -> std::result::Result<(), apigateway_types::TraceWriteError> {
             self.inner.mark_billing_failed(request_id).await
         }
     }
@@ -2899,7 +2899,7 @@ mod tests {
             if let Some(notified) = &self.notified {
                 notified.notify_one();
             }
-            Err(KeyComputeError::ProviderError("upstream down".into()))
+            Err(ApiGatewayError::ProviderError("upstream down".into()))
         }
     }
 
@@ -3043,8 +3043,8 @@ mod tests {
     #[derive(Debug)]
     struct PingingFailProvider;
 
-    fn stream_read_failure() -> KeyComputeError {
-        KeyComputeError::UpstreamFailure {
+    fn stream_read_failure() -> ApiGatewayError {
+        ApiGatewayError::UpstreamFailure {
             status: Some(200),
             stable_code: "upstream_stream_read".to_string(),
             retryable: false,
@@ -3639,7 +3639,7 @@ mod tests {
             _transport: &dyn HttpTransport,
             _request: UpstreamRequest,
         ) -> Result<llm_protocol_provider::StreamBox> {
-            Err(KeyComputeError::ProviderError("upstream down".into()))
+            Err(ApiGatewayError::ProviderError("upstream down".into()))
         }
     }
 
@@ -3786,11 +3786,11 @@ mod tests {
     #[test]
     fn parser_stream_errors_become_chain_terminal_protocol_failures() {
         let ctx = create_test_context();
-        let error = normalize_stream_error(KeyComputeError::ProviderError(
+        let error = normalize_stream_error(ApiGatewayError::ProviderError(
             "client_secret=secret prompt=private".to_string(),
         ));
 
-        let KeyComputeError::UpstreamFailure {
+        let ApiGatewayError::UpstreamFailure {
             stable_code,
             retryable,
             summary,
@@ -3839,7 +3839,7 @@ mod tests {
     #[test]
     fn ambiguous_post_dispatch_failures_stop_the_execution_chain() {
         let mut ctx = create_test_context();
-        let error = normalize_stream_error(KeyComputeError::UpstreamFailure {
+        let error = normalize_stream_error(ApiGatewayError::UpstreamFailure {
             status: Some(200),
             stable_code: "upstream_stream_read".to_string(),
             retryable: false,
@@ -3868,7 +3868,7 @@ mod tests {
             assert_eq!(
                 failure_continuation(
                     &ctx,
-                    &KeyComputeError::UpstreamFailure {
+                    &ApiGatewayError::UpstreamFailure {
                         status: None,
                         stable_code: stable_code.to_string(),
                         retryable: false,
@@ -3883,7 +3883,7 @@ mod tests {
             assert_eq!(
                 failure_continuation(
                     &ctx,
-                    &KeyComputeError::UpstreamFailure {
+                    &ApiGatewayError::UpstreamFailure {
                         status: Some(200),
                         stable_code: stable_code.to_string(),
                         retryable: false,
@@ -3894,7 +3894,7 @@ mod tests {
             );
         }
 
-        let server_error = KeyComputeError::UpstreamFailure {
+        let server_error = ApiGatewayError::UpstreamFailure {
             status: Some(502),
             stable_code: "upstream_http_status".to_string(),
             retryable: true,
@@ -3926,7 +3926,7 @@ mod tests {
         assert_eq!(
             failure_continuation(
                 &ctx,
-                &KeyComputeError::UpstreamFailure {
+                &ApiGatewayError::UpstreamFailure {
                     status: None,
                     stable_code: "upstream_protocol".to_string(),
                     retryable: true,
@@ -3938,7 +3938,7 @@ mod tests {
         assert_eq!(
             failure_continuation(
                 &ctx,
-                &KeyComputeError::UpstreamFailure {
+                &ApiGatewayError::UpstreamFailure {
                     status: Some(429),
                     stable_code: "upstream_body_read".to_string(),
                     retryable: true,
@@ -3948,7 +3948,7 @@ mod tests {
             FailureContinuation::RetryOrFallback
         );
 
-        let ambiguous_timeout = KeyComputeError::UpstreamFailure {
+        let ambiguous_timeout = ApiGatewayError::UpstreamFailure {
             status: None,
             stable_code: "upstream_ambiguous_timeout".to_string(),
             retryable: false,
@@ -4004,7 +4004,7 @@ mod tests {
             },
             providers,
         );
-        let recorder = Arc::new(keycompute_types::TestRequestLifecycleRecorder::default());
+        let recorder = Arc::new(apigateway_types::TestRequestLifecycleRecorder::default());
         let ctx = Arc::new(create_test_context());
         let mut rx = executor
             .execute_with_recorder(
@@ -4087,7 +4087,7 @@ mod tests {
     #[test]
     fn test_estimate_input_tokens_single_message() {
         // 测试单个消息的 token 估算
-        let messages = vec![keycompute_types::Message::user("Hello")];
+        let messages = vec![apigateway_types::Message::user("Hello")];
         let tokens = GatewayExecutor::estimate_input_tokens(&messages);
         // 单个 "Hello" 约 1-2 tokens，加上 JSON 格式化和 role 名称
         assert!(
@@ -4107,8 +4107,8 @@ mod tests {
     fn test_estimate_input_tokens_multiple_messages() {
         // 测试多个消息的 token 估算
         let messages = vec![
-            keycompute_types::Message::system("You are a helpful assistant."),
-            keycompute_types::Message::user("Hello"),
+            apigateway_types::Message::system("You are a helpful assistant."),
+            apigateway_types::Message::user("Hello"),
         ];
         let tokens = GatewayExecutor::estimate_input_tokens(&messages);
         assert!(tokens > 0, "Token count should be greater than 0");
@@ -4124,7 +4124,7 @@ mod tests {
     fn test_estimate_input_tokens_empty() {
         // 测试空消息列表
         // 注意：空列表序列化后是 "[]"，这本身也是有 token 的
-        let messages: Vec<keycompute_types::Message> = vec![];
+        let messages: Vec<apigateway_types::Message> = vec![];
         let tokens = GatewayExecutor::estimate_input_tokens(&messages);
         // 空 JSON "[]" 在 tiktoken 中也会计算为约 1 token
         // 这是正确的，因为即使空消息数组也有序列化开销
@@ -4138,7 +4138,7 @@ mod tests {
     #[test]
     fn test_estimate_input_tokens_chinese() {
         // 测试中文消息的 token 估算
-        let messages = vec![keycompute_types::Message::user("你好世界")];
+        let messages = vec![apigateway_types::Message::user("你好世界")];
         let tokens = GatewayExecutor::estimate_input_tokens(&messages);
         assert!(tokens > 0, "Chinese content should have token count > 0");
     }
@@ -4147,7 +4147,7 @@ mod tests {
     fn test_estimate_input_tokens_includes_role_format() {
         // 测试估算是否包含 role 和格式
         // 将 messages 序列化为 JSON，确保包含 role 信息
-        let messages = vec![keycompute_types::Message::user("test")];
+        let messages = vec![apigateway_types::Message::user("test")];
         let tokens = GatewayExecutor::estimate_input_tokens(&messages);
         let json = serde_json::to_string(&messages).unwrap();
         let json_tokens = GatewayExecutor::estimate_tokens(&json);
@@ -4375,7 +4375,7 @@ mod tests {
             Arc::new(EstimateOnlyProvider) as Arc<dyn ProviderAdapter>,
         );
         let executor = GatewayExecutor::new(GatewayConfig::default(), providers);
-        let recorder = Arc::new(keycompute_types::TestRequestLifecycleRecorder::default());
+        let recorder = Arc::new(apigateway_types::TestRequestLifecycleRecorder::default());
         let ctx = Arc::new(RequestContext::new(
             Uuid::new_v4(),
             Uuid::new_v4(),
@@ -5925,7 +5925,7 @@ mod tests {
             },
             providers,
         );
-        let recorder = Arc::new(keycompute_types::TestRequestLifecycleRecorder::default());
+        let recorder = Arc::new(apigateway_types::TestRequestLifecycleRecorder::default());
         let account_id = Uuid::new_v4();
         let mut rx = executor
             .execute_with_recorder(
@@ -6361,7 +6361,7 @@ mod tests {
         assert_eq!(provider_health.get_fallback_count(), 1);
         assert_eq!(
             ctx.executed_provider_account(),
-            Some(keycompute_types::ExecutedProviderAccount {
+            Some(apigateway_types::ExecutedProviderAccount {
                 provider: "many-chunks".to_string(),
                 account_id: fallback_account_id,
             }),
@@ -6505,8 +6505,8 @@ mod tests {
             ("mid-stream-fail".to_string(), fallback_account_id)
         );
     }
-    fn account_limiter(queue: usize) -> Arc<keycompute_runtime::admission::BoundedAdmission> {
-        use keycompute_runtime::admission::{AdmissionLimits, BoundedAdmission};
+    fn account_limiter(queue: usize) -> Arc<apigateway_runtime::admission::BoundedAdmission> {
+        use apigateway_runtime::admission::{AdmissionLimits, BoundedAdmission};
         BoundedAdmission::new(AdmissionLimits {
             total: 4,
             per_key: 1,
@@ -6663,26 +6663,26 @@ mod tests {
         lost: Arc<Notify>,
     }
     #[async_trait]
-    impl keycompute_types::AccountCapacityPolicy for TestQuotaPolicy {
-        async fn snapshot(&self, _: Uuid) -> Result<keycompute_types::AccountCapacitySnapshot> {
+    impl apigateway_types::AccountCapacityPolicy for TestQuotaPolicy {
+        async fn snapshot(&self, _: Uuid) -> Result<apigateway_types::AccountCapacitySnapshot> {
             unreachable!()
         }
         async fn admit(
             &self,
             _: &RequestContext,
             target: &ExecutionTarget,
-        ) -> Result<Box<dyn keycompute_types::AccountAttemptLease>> {
+        ) -> Result<Box<dyn apigateway_types::AccountAttemptLease>> {
             let ExecutionTarget::UpstreamAccount { account_id, .. } = target else {
                 unreachable!()
             };
             self.admissions.lock().unwrap().push(*account_id);
             if self.dependency_error {
-                return Err(KeyComputeError::Internal(
+                return Err(ApiGatewayError::Internal(
                     "quota backend unavailable".into(),
                 ));
             }
             if self.denied == Some(*account_id) {
-                return Err(KeyComputeError::RateLimitExceeded(
+                return Err(ApiGatewayError::RateLimitExceeded(
                     "shared quota exhausted".into(),
                 ));
             }
@@ -6693,10 +6693,10 @@ mod tests {
         }
     }
     #[async_trait]
-    impl keycompute_types::AccountAttemptLease for TestQuotaLease {
+    impl apigateway_types::AccountAttemptLease for TestQuotaLease {
         async fn keep_alive(&self) -> Result<()> {
             self.lost.notified().await;
-            Err(KeyComputeError::ServiceUnavailable(
+            Err(ApiGatewayError::ServiceUnavailable(
                 "quota lease lost".into(),
             ))
         }
@@ -6710,14 +6710,14 @@ mod tests {
         unavailable: bool,
     }
     #[async_trait]
-    impl keycompute_types::DispatchAuthorizer for RejectDispatch {
+    impl apigateway_types::DispatchAuthorizer for RejectDispatch {
         async fn authorize_dispatch(&self, _: &RequestContext) -> Result<()> {
             if self.unavailable {
-                Err(KeyComputeError::ServiceUnavailable(
+                Err(ApiGatewayError::ServiceUnavailable(
                     "execution_authority_unavailable".into(),
                 ))
             } else {
-                Err(KeyComputeError::PermissionDenied(
+                Err(ApiGatewayError::PermissionDenied(
                     "execution_authority_invalid".into(),
                 ))
             }
@@ -6729,17 +6729,17 @@ mod tests {
         calls: AtomicUsize,
     }
     #[async_trait]
-    impl keycompute_types::DispatchAuthorizer for RejectDispatchAfterFirstCheck {
+    impl apigateway_types::DispatchAuthorizer for RejectDispatchAfterFirstCheck {
         async fn authorize_dispatch(&self, _: &RequestContext) -> Result<()> {
             if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
                 return Ok(());
             }
             if self.unavailable {
-                Err(KeyComputeError::ServiceUnavailable(
+                Err(ApiGatewayError::ServiceUnavailable(
                     "execution_authority_unavailable".into(),
                 ))
             } else {
-                Err(KeyComputeError::PermissionDenied(
+                Err(ApiGatewayError::PermissionDenied(
                     "execution_authority_invalid".into(),
                 ))
             }
@@ -6748,9 +6748,9 @@ mod tests {
     #[derive(Debug)]
     struct UnclassifiedDispatchFailure;
     #[async_trait]
-    impl keycompute_types::DispatchAuthorizer for UnclassifiedDispatchFailure {
+    impl apigateway_types::DispatchAuthorizer for UnclassifiedDispatchFailure {
         async fn authorize_dispatch(&self, _: &RequestContext) -> Result<()> {
-            Err(KeyComputeError::AuthError(
+            Err(ApiGatewayError::AuthError(
                 "do-not-leak-custom-authority-detail".into(),
             ))
         }
@@ -6762,7 +6762,7 @@ mod tests {
         let ctx = create_test_context();
         let error = executor.authorize_dispatch(&ctx).await.unwrap_err();
         assert!(
-            matches!(&error,KeyComputeError::PermissionDenied(c) if c=="execution_authority_invalid")
+            matches!(&error,ApiGatewayError::PermissionDenied(c) if c=="execution_authority_invalid")
         );
         assert_eq!(
             failure_continuation(&ctx, &error),
@@ -7036,7 +7036,7 @@ mod tests {
             "http://mock",
             "key",
         ));
-        let recorder = Arc::new(keycompute_types::TestRequestLifecycleRecorder::default());
+        let recorder = Arc::new(apigateway_types::TestRequestLifecycleRecorder::default());
         let mut rx = executor
             .execute_with_recorder(
                 ctx.clone(),
@@ -7091,7 +7091,7 @@ mod tests {
         ) -> Result<llm_protocol_provider::StreamBox> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             Ok(Box::pin(futures::stream::iter(vec![Err(
-                KeyComputeError::ServiceUnavailable("process_payload_memory_exhausted".into()),
+                ApiGatewayError::ServiceUnavailable("process_payload_memory_exhausted".into()),
             )])))
         }
     }
@@ -7161,7 +7161,7 @@ mod tests {
 #[cfg(test)]
 mod passthrough_binding_contract_tests {
     use super::*;
-    use keycompute_types::{
+    use apigateway_types::{
         AccountModelHealthObserver, PassthroughBindingSelection, PassthroughBindingValidator,
     };
     use uuid::Uuid;
@@ -7213,7 +7213,7 @@ mod passthrough_binding_contract_tests {
             "bound-model",
             Vec::new(),
             false,
-            keycompute_types::PricingSnapshot::default(),
+            apigateway_types::PricingSnapshot::default(),
         );
         ctx.native_openai_chat_request = Some(Arc::new(
             serde_json::json!({"model":"bound-model","messages":[]}),
@@ -7232,7 +7232,7 @@ mod passthrough_binding_contract_tests {
             "http://bound.test/v1",
             "test-secret",
         )
-        .with_selection(keycompute_types::AccountSelection::PassthroughBinding {
+        .with_selection(apigateway_types::AccountSelection::PassthroughBinding {
             binding_id: selection.binding_id,
             binding_revision: 1,
         });
@@ -7275,7 +7275,7 @@ mod passthrough_binding_contract_tests {
                 10 => {
                     plan.primary = plan
                         .primary
-                        .with_selection(keycompute_types::AccountSelection::Pool)
+                        .with_selection(apigateway_types::AccountSelection::Pool)
                 }
                 11 => {
                     let bound_target = plan.primary.clone();
@@ -7302,7 +7302,7 @@ mod passthrough_binding_contract_tests {
             assert!(
                 matches!(
                     result,
-                    Err(KeyComputeError::PassthroughBinding(
+                    Err(ApiGatewayError::PassthroughBinding(
                         PassthroughBindingError::InvalidPlan
                     ))
                 ),
@@ -7327,13 +7327,13 @@ mod passthrough_binding_contract_tests {
                     1 => *account_id = Uuid::nil(),
                     2 => *endpoint = String::new(),
                     3 => {
-                        *selection = keycompute_types::AccountSelection::PassthroughBinding {
+                        *selection = apigateway_types::AccountSelection::PassthroughBinding {
                             binding_id: Uuid::nil(),
                             binding_revision: 1,
                         }
                     }
                     4 => {
-                        *selection = keycompute_types::AccountSelection::PassthroughBinding {
+                        *selection = apigateway_types::AccountSelection::PassthroughBinding {
                             binding_id: ctx.passthrough_binding.unwrap().binding_id,
                             binding_revision: 0,
                         }
@@ -7347,7 +7347,7 @@ mod passthrough_binding_contract_tests {
     #[test]
     fn request_validation_failures_are_not_model_health_observations() {
         for status in [400, 422] {
-            let e = KeyComputeError::UpstreamFailure {
+            let e = ApiGatewayError::UpstreamFailure {
                 status: Some(status),
                 stable_code: format!("upstream_http_{status}"),
                 retryable: false,
@@ -7358,7 +7358,7 @@ mod passthrough_binding_contract_tests {
         assert!(!should_record_model_health_failure(
             &PassthroughBindingError::Changed.into()
         ));
-        let e = KeyComputeError::UpstreamFailure {
+        let e = ApiGatewayError::UpstreamFailure {
             status: Some(404),
             stable_code: "upstream_http_404".into(),
             retryable: false,

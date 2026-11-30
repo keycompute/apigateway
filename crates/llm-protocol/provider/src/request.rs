@@ -7,7 +7,7 @@
 //! - 这些值通常从数据库中的 Account 表获取，而非配置文件
 //! - 管理员可通过前端界面动态配置 Provider 端点和 Upstream API Key，无需重启系统
 
-use keycompute_types::{MessageContent, SensitiveString};
+use apigateway_types::{MessageContent, SensitiveString};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -227,7 +227,7 @@ impl UpstreamMessage {
     }
 
     /// 创建带 Vision 内容的消息
-    pub fn with_parts(role: impl Into<String>, parts: Vec<keycompute_types::ContentPart>) -> Self {
+    pub fn with_parts(role: impl Into<String>, parts: Vec<apigateway_types::ContentPart>) -> Self {
         Self {
             role: role.into(),
             content: MessageContent::Parts(parts),

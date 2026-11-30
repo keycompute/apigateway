@@ -11,9 +11,9 @@
 
 use futures::StreamExt;
 use integration_tests::mocks::provider::MockProviderFactory;
-use keycompute_billing::BillingService;
-use keycompute_routing::{AccountStateStore, ProviderHealthStore};
-use keycompute_types::{ExecutionPlan, ExecutionTarget, KeyComputeError, Message, RequestContext};
+use apigateway_billing::BillingService;
+use apigateway_routing::{AccountStateStore, ProviderHealthStore};
+use apigateway_types::{ExecutionPlan, ExecutionTarget, ApiGatewayError, Message, RequestContext};
 use llm_gateway::{GatewayConfig, GatewayExecutor};
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamRequest,
@@ -41,7 +41,7 @@ impl ProviderAdapter for MessageStartThenPendingProvider {
         &self,
         _transport: &dyn HttpTransport,
         _request: UpstreamRequest,
-    ) -> keycompute_types::Result<StreamBox> {
+    ) -> apigateway_types::Result<StreamBox> {
         let stream = futures::stream::iter(vec![Ok(StreamEvent::raw(
             r#"{"kind":"anthropic_sse","event":"message_start","data":{"type":"message_start","message":{"id":"msg_test"}}}"#
                 .to_string(),
@@ -75,7 +75,7 @@ impl ProviderAdapter for PingThenDeclaredErrorProvider {
         &self,
         _transport: &dyn HttpTransport,
         _request: UpstreamRequest,
-    ) -> keycompute_types::Result<StreamBox> {
+    ) -> apigateway_types::Result<StreamBox> {
         let fail = Arc::clone(&self.fail);
         let stream = futures::stream::iter(vec![Ok(StreamEvent::raw(
             r#"{"kind":"anthropic_sse","event":"ping","data":{"type":"ping"}}"#.to_string(),
@@ -110,9 +110,9 @@ impl ProviderAdapter for CountingFailProvider {
         &self,
         _transport: &dyn HttpTransport,
         _request: UpstreamRequest,
-    ) -> keycompute_types::Result<StreamBox> {
+    ) -> apigateway_types::Result<StreamBox> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        Err(KeyComputeError::ProviderError("upstream down".into()))
+        Err(ApiGatewayError::ProviderError("upstream down".into()))
     }
 }
 
@@ -149,7 +149,7 @@ async fn anthropic_stream_disconnect_aborts_fallback_and_billing_stays_on_primar
         "claude-test",
         vec![Message::user("Hello")],
         true,
-        keycompute_types::PricingSnapshot::default(),
+        apigateway_types::PricingSnapshot::default(),
     ));
     let primary_account_id = uuid::Uuid::new_v4();
     let mut rx = executor
@@ -273,7 +273,7 @@ async fn anthropic_stream_ping_disconnect_aborts_fallback_via_disconnect_flag() 
         "claude-test",
         vec![Message::user("Hello")],
         true,
-        keycompute_types::PricingSnapshot::default(),
+        apigateway_types::PricingSnapshot::default(),
     ));
     let mut rx = executor
         .execute(
@@ -355,7 +355,7 @@ async fn anthropic_stream_fallback_still_works_when_client_stays_connected() {
         "claude-test",
         vec![Message::user("Hello")],
         true,
-        keycompute_types::PricingSnapshot::default(),
+        apigateway_types::PricingSnapshot::default(),
     ));
     let fallback_account_id = uuid::Uuid::new_v4();
     let mut rx = executor
@@ -416,7 +416,7 @@ async fn anthropic_stream_fallback_still_works_when_client_stays_connected() {
     assert!(saw_done, "fallback should complete with Done");
     assert_eq!(
         ctx.executed_provider_account(),
-        Some(keycompute_types::ExecutedProviderAccount {
+        Some(apigateway_types::ExecutedProviderAccount {
             provider: "openai".to_string(),
             account_id: fallback_account_id,
         }),

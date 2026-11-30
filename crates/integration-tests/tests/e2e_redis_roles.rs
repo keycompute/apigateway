@@ -1,11 +1,11 @@
 //! Separate disposable cache pressure from quota and runtime-state correctness.
 use deadpool_redis::{Pool, redis};
-use keycompute_config::RedisConfig;
-use keycompute_db::DbRouter;
-use keycompute_ratelimit::{RateLimitConfig, RateLimitKey, account::AccountQuotaService};
-use keycompute_runtime::{redis_roles::RedisConnectionRole, redis_store::RedisRuntimeStore};
-use keycompute_server::{AppState, AppStateConfig, state::RateLimitBackendConfig};
-use keycompute_types::{AccountAttemptLease, KeyComputeError};
+use apigateway_config::RedisConfig;
+use apigateway_db::DbRouter;
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, account::AccountQuotaService};
+use apigateway_runtime::{redis_roles::RedisConnectionRole, redis_store::RedisRuntimeStore};
+use apigateway_server::{AppState, AppStateConfig, state::RateLimitBackendConfig};
+use apigateway_types::{AccountAttemptLease, ApiGatewayError};
 use serial_test::serial;
 use std::time::Duration;
 use uuid::Uuid;
@@ -25,7 +25,7 @@ fn cache_url() -> Option<String> {
         }
     }
 }
-async fn state_with_cache(cache: Option<String>) -> keycompute_server::error::Result<AppState> {
+async fn state_with_cache(cache: Option<String>) -> apigateway_server::error::Result<AppState> {
     AppState::try_with_pool_and_config(
         DbRouter::single(sea_orm::DatabaseConnection::Disconnected),
         AppStateConfig {
@@ -109,7 +109,7 @@ async fn optional_cache_outage_does_not_disable_critical_quota_checks() {
             .rate_limiter
             .check_and_record_with_config(&key, &RateLimitConfig::new(1, 100))
             .await,
-        Err(KeyComputeError::RateLimitExceeded(_))
+        Err(ApiGatewayError::RateLimitExceeded(_))
     ));
 }
 
@@ -243,7 +243,7 @@ async fn cache_eviction_does_not_erase_quota_slots_or_runtime_affinity() {
             .rate_limiter
             .check_and_record_with_config(&caller_key, &RateLimitConfig::new(1, 1000))
             .await,
-        Err(KeyComputeError::RateLimitExceeded(_))
+        Err(ApiGatewayError::RateLimitExceeded(_))
     ));
     let usage = quotas.snapshot(account).await.unwrap();
     assert_eq!((usage.rpm, usage.tpm, usage.in_flight), (1, 17, 1));

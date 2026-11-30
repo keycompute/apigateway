@@ -8,9 +8,9 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::{AuthContext, ProduceAiKeyValidator};
-use keycompute_db::{CreateProduceAiKeyRequest, DbRouter, ProduceAiKey};
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_auth::{AuthContext, ProduceAiKeyValidator};
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, ProduceAiKey};
+use apigateway_types::{ApiGatewayError, Result};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
     TransactionTrait,
@@ -237,7 +237,7 @@ async fn key_mutations_committed_while_validation_waits_are_rechecked() {
         .expect("key mutation should succeed");
         gate.commit().await.expect("key mutation should commit");
         assert!(
-            matches!(pending.finish().await, Err(KeyComputeError::AuthError(_))),
+            matches!(pending.finish().await, Err(ApiGatewayError::AuthError(_))),
             "validation must reject the current key, not authenticate a stale candidate"
         );
         f.guard.cleanup().await.expect("cleanup should succeed");
@@ -324,7 +324,7 @@ async fn cancelling_a_waiting_validator_releases_parent_locks() {
     gate.rollback().await.expect("gate should release");
     assert!(matches!(
         f.validator.validate(&f.token).await,
-        Err(KeyComputeError::AuthError(_))
+        Err(ApiGatewayError::AuthError(_))
     ));
     f.guard.cleanup().await.expect("cleanup should succeed");
 }
@@ -413,7 +413,7 @@ async fn authentication_lock_timeout_fails_closed_and_allows_retry() {
         .await
         .expect_err("a blocked authentication must fail closed");
     assert!(
-        matches!(&error, KeyComputeError::DatabaseError(message) if message.contains("lock timeout")),
+        matches!(&error, ApiGatewayError::DatabaseError(message) if message.contains("lock timeout")),
         "unexpected authentication failure: {error}"
     );
     let row = ProduceAiKey::find_owned(&f.pool, f.user.scope(), f.key.id)

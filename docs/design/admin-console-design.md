@@ -1,5 +1,5 @@
 ---
-name: KeyCompute Admin Console
+name: ApiGateway Admin Console
 source: awesome-design-md/design-md/linear.app/DESIGN.md
 reference: Linear-inspired authenticated console
 ---

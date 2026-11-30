@@ -7,9 +7,9 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{DbRouter, TenantMembership};
-use keycompute_ratelimit::{RateLimitConfig, RateLimitKey};
-use keycompute_server::{AppState, create_router};
+use apigateway_db::{DbRouter, TenantMembership};
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use std::time::Duration;
 use tower::ServiceExt;

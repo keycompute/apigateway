@@ -10,7 +10,7 @@
 use async_trait::async_trait;
 use bytes::Bytes;
 use futures::stream;
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use llm_protocol_provider::{ByteStream, GetBinaryResponse, HttpTransport};
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -409,13 +409,13 @@ impl HttpTransport for MockHttpTransport {
             if response.status >= 200 && response.status < 300 {
                 Ok(response.body)
             } else {
-                Err(KeyComputeError::ProviderError(format!(
+                Err(ApiGatewayError::ProviderError(format!(
                     "HTTP error ({}): {}",
                     response.status, response.body
                 )))
             }
         } else if self.should_fail {
-            Err(KeyComputeError::ProviderError(self.failure_message.clone()))
+            Err(ApiGatewayError::ProviderError(self.failure_message.clone()))
         } else {
             // 默认返回空成功响应
             Ok(r#"{"status": "ok"}"#.to_string())
@@ -433,7 +433,7 @@ impl HttpTransport for MockHttpTransport {
 
         // 检查是否应该失败
         if self.should_fail {
-            return Err(KeyComputeError::ProviderError(self.failure_message.clone()));
+            return Err(ApiGatewayError::ProviderError(self.failure_message.clone()));
         }
 
         // 获取流配置
@@ -463,7 +463,7 @@ impl HttpTransport for MockHttpTransport {
                         && let Some(msg) = error_message
                     {
                         return Some((
-                            Err(KeyComputeError::ProviderError(msg)),
+                            Err(ApiGatewayError::ProviderError(msg)),
                             (chunks, index + 1, delay, None, None),
                         ));
                     }
@@ -501,13 +501,13 @@ impl HttpTransport for MockHttpTransport {
             if response.status >= 200 && response.status < 300 {
                 Ok(response.body)
             } else {
-                Err(KeyComputeError::ProviderError(format!(
+                Err(ApiGatewayError::ProviderError(format!(
                     "HTTP error ({}): {}",
                     response.status, response.body
                 )))
             }
         } else if self.should_fail {
-            Err(KeyComputeError::ProviderError(self.failure_message.clone()))
+            Err(ApiGatewayError::ProviderError(self.failure_message.clone()))
         } else {
             // 默认返回空成功响应
             Ok(r#"{"status": "ok"}"#.to_string())
@@ -547,13 +547,13 @@ impl HttpTransport for MockHttpTransport {
                     content_type,
                 })
             } else {
-                Err(KeyComputeError::ProviderError(format!(
+                Err(ApiGatewayError::ProviderError(format!(
                     "HTTP error ({}): {}",
                     response.status, response.body
                 )))
             }
         } else if self.should_fail {
-            Err(KeyComputeError::ProviderError(self.failure_message.clone()))
+            Err(ApiGatewayError::ProviderError(self.failure_message.clone()))
         } else {
             // 默认返回空字节
             Ok(GetBinaryResponse {

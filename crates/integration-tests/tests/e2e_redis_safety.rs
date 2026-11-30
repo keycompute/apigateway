@@ -4,11 +4,11 @@ use deadpool_redis::{
     Pool,
     redis::{self, aio::MultiplexedConnection},
 };
-use keycompute_config::RedisConfig;
-use keycompute_db::DbRouter;
-use keycompute_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
-use keycompute_runtime::{redis_roles::RedisConnectionRole, redis_store::RedisRuntimeStore};
-use keycompute_server::{AppState, AppStateConfig, state::RateLimitBackendConfig};
+use apigateway_config::RedisConfig;
+use apigateway_db::DbRouter;
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
+use apigateway_runtime::{redis_roles::RedisConnectionRole, redis_store::RedisRuntimeStore};
+use apigateway_server::{AppState, AppStateConfig, state::RateLimitBackendConfig};
 use node_gateway::NodeGatewayRedis;
 use serial_test::serial;
 use std::{sync::Arc, time::Duration};
@@ -42,7 +42,7 @@ impl FaultRedis {
         .unwrap();
         admin.set_response_timeout(Duration::from_secs(3));
         let marker: Option<String> = redis::cmd("GET")
-            .arg("keycompute:test:fault-instance")
+            .arg("apigateway:test:fault-instance")
             .query_async(&mut admin)
             .await
             .unwrap();
@@ -140,7 +140,7 @@ async fn critical_oom_rejects_growth_before_mutation_but_cleanup_and_recovery_wo
         .await
         .unwrap();
     let lock_key = format!("safety:lock:{}", Uuid::new_v4());
-    let (locked, owner) = keycompute_cache::lock::acquire_lock(
+    let (locked, owner) = apigateway_cache::lock::acquire_lock(
         &command_pool,
         &lock_key,
         120,
@@ -227,7 +227,7 @@ async fn critical_oom_rejects_growth_before_mutation_but_cleanup_and_recovery_wo
         .unwrap();
     assert_eq!(limiter.get_tpm_count(&key).await.unwrap(), 7);
     assert_eq!(node.remove_from_model_queue(&model, task).await.unwrap(), 1);
-    keycompute_cache::lock::release_lock(&command_pool, &lock_key, "wrong-owner")
+    apigateway_cache::lock::release_lock(&command_pool, &lock_key, "wrong-owner")
         .await
         .unwrap();
     let retained: Option<String> = redis::cmd("GET")
@@ -236,7 +236,7 @@ async fn critical_oom_rejects_growth_before_mutation_but_cleanup_and_recovery_wo
         .await
         .unwrap();
     assert_eq!(retained.as_deref(), Some(owner.as_str()));
-    keycompute_cache::lock::release_lock(&command_pool, &lock_key, &owner)
+    apigateway_cache::lock::release_lock(&command_pool, &lock_key, &owner)
         .await
         .unwrap();
     let released: Option<String> = redis::cmd("GET")

@@ -1,11 +1,11 @@
 //! Writer-backed eligibility and shared Redis account budgets across callers.
 use integration_tests::db::{TestDataGuard, create_test_pool, create_test_tenant};
-use keycompute_db::{Account, CreateAccountRequest, DbRouter};
-use keycompute_ratelimit::account::AccountQuotaService;
-use keycompute_runtime::redis_store::RedisRuntimeStore;
-use keycompute_server::account_capacity::ServerAccountCapacity;
-use keycompute_types::{
-    AccountCapacityPolicy, ExecutionTarget, KeyComputeError, Message, PricingSnapshot,
+use apigateway_db::{Account, CreateAccountRequest, DbRouter};
+use apigateway_ratelimit::account::AccountQuotaService;
+use apigateway_runtime::redis_store::RedisRuntimeStore;
+use apigateway_server::account_capacity::ServerAccountCapacity;
+use apigateway_types::{
+    AccountCapacityPolicy, ExecutionTarget, ApiGatewayError, Message, PricingSnapshot,
     RequestContext,
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
@@ -29,7 +29,7 @@ impl Fixture {
         let cleanup = TestDataGuard::new(db.clone(), run.clone());
         let owner = create_test_tenant(&db, "capacity-owner", &run).await.id;
         let consumer = create_test_tenant(&db, "capacity-consumer", &run).await.id;
-        keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+        apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
             .unwrap();
         let account = Account::create(
             &db,
@@ -38,7 +38,7 @@ impl Fixture {
                 provider: "openai".into(),
                 name: format!("capacity-{run}"),
                 endpoint: "https://provider.example/v1".into(),
-                upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(KEY)
+                upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(KEY)
                     .unwrap()
                     .into_inner(),
                 upstream_api_key_preview: "sk-****".into(),
@@ -111,7 +111,7 @@ async fn account_quota_two_replicas_aggregate_distinct_tenants_users_and_api_key
     assert_eq!(b.snapshot(f.account.id).await.unwrap().in_flight, 1);
     lease.finish(Some(7), true).await.unwrap();
     let denied = b.admit(&f.context(f.consumer), &f.target()).await;
-    assert!(matches!(denied, Err(KeyComputeError::RateLimitExceeded(_))));
+    assert!(matches!(denied, Err(ApiGatewayError::RateLimitExceeded(_))));
     let counts = b.snapshot(f.account.id).await.unwrap();
     assert_eq!(counts.rpm, 1);
     assert_eq!(counts.tpm, 7);
@@ -129,7 +129,7 @@ async fn account_policy_rechecks_scope_enabled_model_and_capability() {
         .await;
     assert!(matches!(
         policy.admit(&ctx, &target).await,
-        Err(KeyComputeError::PermissionDenied(_))
+        Err(ApiGatewayError::PermissionDenied(_))
     ));
     f.update("tenant_id=NULL,visibility='global'").await;
     for (change, restore) in [
@@ -148,7 +148,7 @@ async fn account_policy_rechecks_scope_enabled_model_and_capability() {
         assert!(
             matches!(
                 policy.admit(&ctx, &target).await,
-                Err(KeyComputeError::PermissionDenied(_))
+                Err(ApiGatewayError::PermissionDenied(_))
             ),
             "stale target accepted after {change}"
         );
@@ -167,10 +167,10 @@ async fn account_policy_rejects_changed_connection_and_inactive_account_owner() 
     f.update("endpoint='https://changed.example/v1'").await;
     assert!(matches!(
         policy.admit(&ctx, &target).await,
-        Err(KeyComputeError::PermissionDenied(_))
+        Err(ApiGatewayError::PermissionDenied(_))
     ));
     f.update("endpoint='https://provider.example/v1'").await;
-    let encrypted = keycompute_runtime::encrypt_api_key("replacement-key")
+    let encrypted = apigateway_runtime::encrypt_api_key("replacement-key")
         .unwrap()
         .into_inner();
     f.db.execute(Statement::from_sql_and_values(
@@ -182,7 +182,7 @@ async fn account_policy_rejects_changed_connection_and_inactive_account_owner() 
     .unwrap();
     assert!(matches!(
         policy.admit(&ctx, &target).await,
-        Err(KeyComputeError::PermissionDenied(_))
+        Err(ApiGatewayError::PermissionDenied(_))
     ));
     f.db.execute(Statement::from_sql_and_values(
         DbBackend::Postgres,
@@ -195,7 +195,7 @@ async fn account_policy_rejects_changed_connection_and_inactive_account_owner() 
         .await;
     assert!(matches!(
         policy.admit(&ctx, &target).await,
-        Err(KeyComputeError::PermissionDenied(_))
+        Err(ApiGatewayError::PermissionDenied(_))
     ));
     assert_eq!(policy.snapshot(f.account.id).await.unwrap().rpm, 0);
     f.cleanup.cleanup().await.unwrap();
@@ -219,7 +219,7 @@ async fn account_policy_snapshot_outage_and_configuration_failure_are_fail_close
     let target = ExecutionTarget::new_provider("openai", Uuid::new_v4(), "http://mock", KEY);
     assert!(matches!(
         policy.admit(&ctx, &target).await,
-        Err(KeyComputeError::ServiceUnavailable(_))
+        Err(ApiGatewayError::ServiceUnavailable(_))
     ));
     assert_eq!(
         policy
@@ -236,8 +236,8 @@ async fn account_policy_snapshot_outage_and_configuration_failure_are_fail_close
 
 #[tokio::test]
 async fn account_snapshot_uses_one_checkout_without_changing_quota_semantics() {
-    use keycompute_ratelimit::RateLimitConfig;
-    use keycompute_types::AccountAttemptLease;
+    use apigateway_ratelimit::RateLimitConfig;
+    use apigateway_types::AccountAttemptLease;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},

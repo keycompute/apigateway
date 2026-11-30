@@ -1,13 +1,13 @@
 # 支付模块与支付中心优化方案（设计记录）
 
-> 适用范围：KeyCompute Web、Server、Client API、数据库与支付 provider crate  
+> 适用范围：ApiGateway Web、Server、Client API、数据库与支付 provider crate  
 > 目标版本：Dioxus 0.7.9
 > 方案结论：保留支付宝，完整接入微信支付 API v3；支付方式由服务端按真实运行状态判定，前端只展示当前可用渠道。
 >
 > 文档状态：这是改造方案与设计记录；第 2 节记录的是改造前基线，并非当前缺陷清单。
 > 部署时以根目录 README、`.env.example` 与 `config.example.toml` 为准。支付渠道是
 > 可选能力：渠道变量缺失或无效时，该 provider 会被标记为未配置/不可用并从用户侧
-> 隐藏，但不会阻止 KeyCompute 主服务启动。本文所称“启动检查”仅指单个支付 provider
+> 隐藏，但不会阻止 ApiGateway 主服务启动。本文所称“启动检查”仅指单个支付 provider
 > 在 `PaymentRegistry` 构造时的本地初始化检查，不属于 JWT、存储加密密钥、节点 HMAC
 > 密钥（仅配置 Redis 时）和首次管理员密码（仅尚无 `platform root` 用户时）这四类系统强制
 > 启动检查。
@@ -35,7 +35,7 @@
 
 | 位置 | 改造前问题 | 影响 |
 | --- | --- | --- |
-| `keycompute-wechatpay` | 仍是 `add(2, 2)` 模板 | 微信支付完全未实现 |
+| `apigateway-wechatpay` | 仍是 `add(2, 2)` 模板 | 微信支付完全未实现 |
 | `AppState.payment` | 类型固定为支付宝 `PaymentService` | 服务端无法同时装载两个渠道 |
 | 创建订单接口 | 请求只有 `payment_type`，没有 `payment_method` | 前端选择微信后仍会进入支付宝服务 |
 | 订单落库 | `PaymentOrder::create` 固定写入 `alipay` | 渠道记录错误，后续查单与回调无法路由 |
@@ -194,7 +194,7 @@ GET /api/v1/payments/methods
 
 ### 5.1 配置与密钥
 
-当前实现不在 `keycompute-config` 的 TOML 模型中声明支付配置。`PaymentRegistry`
+当前实现不在 `apigateway-config` 的 TOML 模型中声明支付配置。`PaymentRegistry`
 直接从进程环境构造可选 provider；密钥不写入 `system_settings`，也不通过管理 API
 回传明文。支付宝使用 `ALIPAY_*` 变量：
 
@@ -273,7 +273,7 @@ POST /api/v1/payments/notify/wechatpay
 
 ### 6.1 数据库
 
-当前仅支持全新部署，以下结构调整直接合并进 `crates/keycompute-db/migrations/001_init.sql`，不新增增量或兼容迁移：
+当前仅支持全新部署，以下结构调整直接合并进 `crates/apigateway-db/migrations/001_init.sql`，不新增增量或兼容迁移：
 
 - 将语义为支付宝的 `trade_no` 演进为 `provider_trade_no`；兼容期可先新增列并回填。
 - `payment_method` 改为创建订单时必填，不再由模型默认支付宝。

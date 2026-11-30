@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt};
-use keycompute_types::Result;
+use apigateway_types::Result;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::pin::Pin;
@@ -68,7 +68,7 @@ pub struct UpstreamFailure {
     /// Bounded native-protocol HTTP error retained for the public compatibility
     /// handler. Debug output of the nested value redacts its body.
     #[serde(skip)]
-    pub client_response: Option<Box<keycompute_types::ClientUpstreamResponse>>,
+    pub client_response: Option<Box<apigateway_types::ClientUpstreamResponse>>,
     pub retryable: bool,
     pub stable_error_code: String,
     pub sanitized_summary: String,
@@ -100,12 +100,12 @@ impl UpstreamFailure {
                 "upstream_transport"
             }
             .to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         }
     }
 
-    pub fn into_keycompute_error(self) -> keycompute_types::KeyComputeError {
-        keycompute_types::KeyComputeError::UpstreamFailure {
+    pub fn into_apigateway_error(self) -> apigateway_types::ApiGatewayError {
+        apigateway_types::ApiGatewayError::UpstreamFailure {
             status: self.status,
             stable_code: self.stable_error_code,
             retryable: self.retryable,
@@ -198,7 +198,7 @@ fn large_json_body_slots() -> Arc<Semaphore> {
 #[derive(Debug, Clone)]
 pub struct LargeBodyPermit {
     _permit: Option<Arc<OwnedSemaphorePermit>>,
-    memory: keycompute_types::memory::MemoryPermit,
+    memory: apigateway_types::memory::MemoryPermit,
 }
 impl LargeBodyPermit {
     pub fn has_large_slot(&self) -> bool {
@@ -207,7 +207,7 @@ impl LargeBodyPermit {
     pub fn reserve(bytes: usize) -> Option<Self> {
         Some(Self {
             _permit: None,
-            memory: keycompute_types::memory::reserve_process_memory(bytes).ok()?,
+            memory: apigateway_types::memory::reserve_process_memory(bytes).ok()?,
         })
     }
     pub fn grow_to(&self, bytes: usize) -> bool {
@@ -319,7 +319,7 @@ pub fn body_read_failure(
         client_response: None,
         retryable: http_status_is_retryable(meta.status),
         stable_error_code: stable_error_code.to_string(),
-        sanitized_summary: keycompute_types::sanitize_error_summary(&summary.into()),
+        sanitized_summary: apigateway_types::sanitize_error_summary(&summary.into()),
     }
 }
 
@@ -499,14 +499,14 @@ async fn http_failure(response: reqwest::Response, meta: UpstreamResponseMeta) -
         status: Some(status),
         headers_received_at: Some(meta.headers_received_at),
         upstream_request_id: meta.upstream_request_id.clone(),
-        client_response: Some(Box::new(keycompute_types::ClientUpstreamResponse {
+        client_response: Some(Box::new(apigateway_types::ClientUpstreamResponse {
             status,
             headers: meta.headers,
             body,
         })),
         retryable: http_status_is_retryable(status),
         stable_error_code: format!("upstream_http_{status}"),
-        sanitized_summary: keycompute_types::sanitize_error_summary(&summary),
+        sanitized_summary: apigateway_types::sanitize_error_summary(&summary),
     }
 }
 
@@ -546,7 +546,7 @@ pub trait HttpTransport: Send + Sync + std::fmt::Debug {
                 client_response: None,
                 retryable: error.is_retryable(),
                 stable_error_code: "upstream_transport".to_string(),
-                sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
     }
 
@@ -575,7 +575,7 @@ pub trait HttpTransport: Send + Sync + std::fmt::Debug {
                 client_response: None,
                 retryable: error.is_retryable(),
                 stable_error_code: "upstream_transport".to_string(),
-                sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
     }
 
@@ -631,7 +631,7 @@ pub trait HttpTransport: Send + Sync + std::fmt::Debug {
         _headers: Vec<(String, String)>,
         _body: Vec<u8>,
     ) -> Result<String> {
-        Err(keycompute_types::KeyComputeError::ProviderError(
+        Err(apigateway_types::ApiGatewayError::ProviderError(
             "post_raw is not supported by this transport implementation".into(),
         ))
     }
@@ -659,7 +659,7 @@ pub trait HttpTransport: Send + Sync + std::fmt::Debug {
         _url: &str,
         _headers: Vec<(String, String)>,
     ) -> Result<GetBinaryResponse> {
-        Err(keycompute_types::KeyComputeError::ProviderError(
+        Err(apigateway_types::ApiGatewayError::ProviderError(
             "get_binary is not supported by this transport implementation".into(),
         ))
     }
@@ -686,7 +686,7 @@ pub trait HttpTransport: Send + Sync + std::fmt::Debug {
                 client_response: None,
                 retryable: error.is_retryable(),
                 stable_error_code: "upstream_transport".to_string(),
-                sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
     }
 }
@@ -797,11 +797,11 @@ impl HttpTransport for DefaultHttpTransport {
         let meta = response_meta(&response);
         let stream_status = meta.status;
         let stream = response.bytes_stream().map(move |result| {
-            result.map_err(|error| keycompute_types::KeyComputeError::UpstreamFailure {
+            result.map_err(|error| apigateway_types::ApiGatewayError::UpstreamFailure {
                 status: Some(stream_status),
                 stable_code: "upstream_stream_read".to_string(),
                 retryable: false,
-                summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
         });
         Ok(UpstreamResponse {
@@ -850,12 +850,12 @@ impl HttpTransport for DefaultHttpTransport {
         }
         let stream_status = meta.status;
         let stream = response.bytes_stream().map(move |result| {
-            result.map_err(|error| keycompute_types::KeyComputeError::UpstreamFailure {
+            result.map_err(|error| apigateway_types::ApiGatewayError::UpstreamFailure {
                 status: Some(stream_status),
                 stable_code: "upstream_stream_read".to_string(),
                 // Do not repeat a paid POST after the provider accepted it.
                 retryable: false,
-                summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
         });
         Ok(UpstreamResponse {
@@ -873,7 +873,7 @@ impl HttpTransport for DefaultHttpTransport {
         self.post_json_response(url, headers, body)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn post_stream(
@@ -885,7 +885,7 @@ impl HttpTransport for DefaultHttpTransport {
         self.post_stream_response(url, headers, body)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn post_raw(
@@ -904,11 +904,11 @@ impl HttpTransport for DefaultHttpTransport {
             .timeout(self.request_timeout)
             .send()
             .await
-            .map_err(|error| UpstreamFailure::transport(&error, false).into_keycompute_error())?;
+            .map_err(|error| UpstreamFailure::transport(&error, false).into_apigateway_error())?;
 
         let meta = response_meta(&response);
         if !response.status().is_success() {
-            return Err(http_failure(response, meta).await.into_keycompute_error());
+            return Err(http_failure(response, meta).await.into_apigateway_error());
         }
 
         response
@@ -922,9 +922,9 @@ impl HttpTransport for DefaultHttpTransport {
                 client_response: None,
                 retryable: false,
                 stable_error_code: "upstream_body_read".to_string(),
-                sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     fn request_timeout(&self) -> Duration {
@@ -943,7 +943,7 @@ impl HttpTransport for DefaultHttpTransport {
         self.get_binary_response(url, headers)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn get_binary_response(
@@ -981,7 +981,7 @@ impl HttpTransport for DefaultHttpTransport {
             client_response: None,
             retryable: true,
             stable_error_code: "upstream_body_read".to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         })?;
         Ok(UpstreamResponse {
             meta,
@@ -1082,7 +1082,7 @@ mod tests {
                     .await
                     .expect("test semaphore remains open"),
             )),
-            memory: keycompute_types::memory::reserve_process_memory(0).unwrap(),
+            memory: apigateway_types::memory::reserve_process_memory(0).unwrap(),
         };
         let admitted = AdmittedResponseText {
             text: "{}".to_string(),

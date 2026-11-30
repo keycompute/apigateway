@@ -19,7 +19,7 @@ async fn test_get_system_settings_success() {
     Mock::given(method("GET"))
         .and(path("/api/v1/platform/settings"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "site_name": "KeyCompute",
+            "site_name": "ApiGateway",
             "maintenance_mode": false,
             "max_api_keys_per_user": 10
         })))
@@ -71,7 +71,7 @@ async fn test_get_system_setting_by_key_success() {
         .and(path("/api/v1/platform/settings/site_name"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "key": "site_name",
-            "value": "KeyCompute",
+            "value": "ApiGateway",
             "value_type": "string",
             "description": "Platform site name"
         })))
@@ -85,7 +85,7 @@ async fn test_get_system_setting_by_key_success() {
     assert!(result.is_ok());
     let record = result.unwrap();
     assert_eq!(record.key, "site_name");
-    assert_eq!(record.value, "KeyCompute");
+    assert_eq!(record.value, "ApiGateway");
 }
 
 #[tokio::test]
@@ -166,7 +166,7 @@ async fn test_get_public_settings_success() {
     Mock::given(method("GET"))
         .and(path("/api/v1/settings/public"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "site_name": "KeyCompute",
+            "site_name": "ApiGateway",
             "site_description": null,
             "site_logo_url": null,
             "site_favicon_url": null,
@@ -188,7 +188,7 @@ async fn test_get_public_settings_success() {
 
     assert!(result.is_ok());
     let settings = result.unwrap();
-    assert_eq!(settings.site_name, "KeyCompute");
+    assert_eq!(settings.site_name, "ApiGateway");
 }
 
 #[tokio::test]

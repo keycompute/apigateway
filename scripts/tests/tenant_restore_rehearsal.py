@@ -99,7 +99,7 @@ def run(container: str) -> dict:
         subprocess.run(['docker','exec',container,'createdb','-U',source.role,source.name],
             check=True, capture_output=True, text=True, timeout=30)
         source_created = True
-        source.sql('BEGIN;\n'+(ROOT/'crates/keycompute-db/migrations/001_init.sql').read_text()+'\nCOMMIT;')
+        source.sql('BEGIN;\n'+(ROOT/'crates/apigateway-db/migrations/001_init.sql').read_text()+'\nCOMMIT;')
         exercise_schema(source)
         # A pending, one-time hashed invitation is also retained by the snapshot.
         source.sql("INSERT INTO tenant_invitations(tenant_id,invited_by,email,tenant_role,token_hash,expires_at) SELECT m.tenant_id,m.user_id,'restore-invite@fixture.invalid','member',repeat('a',64),clock_timestamp()+interval '1 hour' FROM tenant_memberships m JOIN users u ON u.id=m.user_id WHERE m.tenant_role='admin' AND m.status='active' AND u.status='active' ORDER BY m.tenant_id,m.joined_at,m.user_id LIMIT 1;")
@@ -128,7 +128,7 @@ def run(container: str) -> dict:
                 raise RuntimeError('restored row, constraint or trigger fingerprints differ')
             check_invariants(restored)
             # Replay final startup schema; all row and constraint identities must remain.
-            restored.sql('BEGIN;\n'+(ROOT/'crates/keycompute-db/migrations/001_init.sql').read_text()+'\nCOMMIT;')
+            restored.sql('BEGIN;\n'+(ROOT/'crates/apigateway-db/migrations/001_init.sql').read_text()+'\nCOMMIT;')
             if fingerprints(restored) != after:
                 raise RuntimeError('schema replay changed restored fixture state')
             return {'passed': True, 'tables_verified': int(after['tables']),

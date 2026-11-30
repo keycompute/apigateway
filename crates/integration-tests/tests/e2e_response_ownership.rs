@@ -14,12 +14,12 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, ResponseAffinity,
     UserBalance,
 };
-use keycompute_server::{AppState, create_router};
+use apigateway_server::{AppState, create_router};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
@@ -169,7 +169,7 @@ impl Fixture {
             .try_init();
         static CRYPTO: Once = Once::new();
         CRYPTO.call_once(|| {
-            keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+            apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
                 .unwrap()
         });
         let db = create_test_pool().await;
@@ -222,7 +222,7 @@ impl Fixture {
                 provider: "openai".into(),
                 name: format!("ownership-{run}"),
                 endpoint: format!("http://{address}/v1"),
-                upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(
+                upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(
                     "fixture-upstream-secret",
                 )
                 .unwrap()
@@ -925,13 +925,13 @@ async fn owner_scoped_late_settlement_never_resurrects_a_deleted_resource() {
 }
 
 async fn redis_backed_state(db: &DatabaseConnection) -> AppState {
-    use keycompute_server::state::{AppStateConfig, RateLimitBackendConfig};
+    use apigateway_server::state::{AppStateConfig, RateLimitBackendConfig};
     let url = std::env::var("REDIS_URL")
         .expect("REDIS_URL must explicitly identify an isolated test Redis");
     let state = AppState::try_with_pool_and_config(
         DbRouter::single(db.clone()),
         AppStateConfig {
-            rate_limit: RateLimitBackendConfig::Redis(keycompute_config::RedisConfig {
+            rate_limit: RateLimitBackendConfig::Redis(apigateway_config::RedisConfig {
                 url,
                 ..Default::default()
             }),

@@ -1,9 +1,9 @@
 //! Writer-fresh node profile lookup shared with model discovery.
 use async_trait::async_trait;
-use keycompute_db::DbRouter;
-use keycompute_routing::NodeCapabilityIndex;
-use keycompute_types::node_capability::NativeRequirements;
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_db::DbRouter;
+use apigateway_routing::NodeCapabilityIndex;
+use apigateway_types::node_capability::NativeRequirements;
+use apigateway_types::{ApiGatewayError, Result};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -28,7 +28,7 @@ impl PostgresNodeIndex {
             WHERE n.tenant_id=$2 AND EXISTS(SELECT 1 FROM tenant_memberships m JOIN users u ON u.id=m.user_id AND u.status='active' WHERE m.tenant_id=n.tenant_id AND m.user_id=n.owner_user_id AND m.status='active') AND {READY_NODE_CONDITION} AND ns.accepted_models_json @> jsonb_build_array(r->>'model')
               AND ns.native_operations_json @> jsonb_build_array(r->>'operation')
               AND EXISTS(SELECT 1 FROM jsonb_array_elements(ns.native_profiles_json) p WHERE {profile}))"#,
-            profile = keycompute_db::models::native_capability::profile_matches("p", "r")
+            profile = apigateway_db::models::native_capability::profile_matches("p", "r")
         );
         let row = tokio::time::timeout(
             std::time::Duration::from_secs(3),
@@ -42,16 +42,16 @@ impl PostgresNodeIndex {
         )
         .await
         .map_err(|_| {
-            KeyComputeError::ServiceUnavailable("node capability lookup timed out".into())
+            ApiGatewayError::ServiceUnavailable("node capability lookup timed out".into())
         })?
         .map_err(|_| {
-            KeyComputeError::ServiceUnavailable("node capability lookup unavailable".into())
+            ApiGatewayError::ServiceUnavailable("node capability lookup unavailable".into())
         })?;
         row.ok_or_else(|| {
-            KeyComputeError::ServiceUnavailable("node capability result unavailable".into())
+            ApiGatewayError::ServiceUnavailable("node capability result unavailable".into())
         })?
         .try_get_by_index::<bool>(0)
-        .map_err(|_| KeyComputeError::ServiceUnavailable("node capability result invalid".into()))
+        .map_err(|_| ApiGatewayError::ServiceUnavailable("node capability result invalid".into()))
     }
 }
 #[async_trait]
@@ -61,7 +61,7 @@ impl NodeCapabilityIndex for PostgresNodeIndex {
     }
     async fn has_ready_native(&self, tenant_id: Uuid, needed: &NativeRequirements) -> Result<bool> {
         let value = serde_json::to_value(needed)
-            .map_err(|_| KeyComputeError::InvalidRequest("invalid native requirements".into()))?;
+            .map_err(|_| ApiGatewayError::InvalidRequest("invalid native requirements".into()))?;
         self.query(tenant_id, value).await
     }
 }

@@ -3,8 +3,8 @@
 //! 验证双层路由：Layer1 模型路由 + Layer2 账号路由
 
 use integration_tests::common::VerificationChain;
-use keycompute_routing::{AccountStateStore, ProviderHealthStore, RoutingEngine};
-use keycompute_types::{ExecutionTarget, PricingSnapshot, RequestContext};
+use apigateway_routing::{AccountStateStore, ProviderHealthStore, RoutingEngine};
+use apigateway_types::{ExecutionTarget, PricingSnapshot, RequestContext};
 use rust_decimal::Decimal;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -65,7 +65,7 @@ async fn test_routing_dual_layer_flow() {
     // 1. 创建路由引擎
     let engine = create_test_engine();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::new",
         format!("Configured providers: {:?}", engine.configured_providers()),
         engine.configured_providers().len() == 4,
@@ -74,7 +74,7 @@ async fn test_routing_dual_layer_flow() {
     // 2. 创建请求上下文
     let ctx = create_test_context();
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "RequestContext::for_routing",
         format!("Model: {}", ctx.model),
         ctx.model == "gpt-4o",
@@ -83,7 +83,7 @@ async fn test_routing_dual_layer_flow() {
     // 3. 执行路由（Layer1 + Layer2）
     let plan = engine.route(&ctx).await;
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::route",
         format!("Route result: {:?}", plan.is_ok()),
         plan.is_ok(),
@@ -93,20 +93,20 @@ async fn test_routing_dual_layer_flow() {
     if let Ok(plan) = plan {
         let primary_provider = get_provider_name(&plan.primary);
         chain.add_step(
-            "keycompute-routing",
+            "apigateway-routing",
             "ExecutionPlan::primary",
             format!("Primary provider: {}", primary_provider),
             !primary_provider.is_empty(),
         );
         chain.add_step(
-            "keycompute-routing",
+            "apigateway-routing",
             "ExecutionPlan::fallback_chain",
             format!("Fallback chain length: {}", plan.fallback_chain.len()),
             true, // fallback 可能为空
         );
         if let Some(endpoint) = get_endpoint(&plan.primary) {
             chain.add_step(
-                "keycompute-routing",
+                "apigateway-routing",
                 "ExecutionTarget::endpoint",
                 format!("Endpoint: {}", endpoint),
                 endpoint.starts_with("https://"),
@@ -136,7 +136,7 @@ async fn test_routing_provider_health() {
     let engine = RoutingEngine::new(account_states, provider_health.clone(), providers);
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ProviderHealthStore::record_success",
         "OpenAI success recorded",
         true,
@@ -145,7 +145,7 @@ async fn test_routing_provider_health() {
     // 3. 检查健康状态
     let openai_healthy = engine.is_provider_healthy("openai");
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::is_provider_healthy",
         format!("OpenAI healthy: {}", openai_healthy),
         openai_healthy,
@@ -154,7 +154,7 @@ async fn test_routing_provider_health() {
     // 4. 获取健康评分
     let openai_score = engine.get_provider_health_score("openai");
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::get_provider_health_score",
         format!("OpenAI health score: {}", openai_score),
         openai_score > 50,
@@ -163,7 +163,7 @@ async fn test_routing_provider_health() {
     // 5. 获取健康 Provider 列表
     let healthy_providers = engine.healthy_providers();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::healthy_providers",
         format!("Healthy providers: {:?}", healthy_providers),
         !healthy_providers.is_empty(),
@@ -189,7 +189,7 @@ async fn test_routing_provider_cooldown() {
     let account_id = Uuid::new_v4();
     let initial_cooling = account_states.is_cooling_down(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::initial_state",
         format!("Account initially cooling: {}", initial_cooling),
         !initial_cooling,
@@ -199,7 +199,7 @@ async fn test_routing_provider_cooldown() {
     account_states.set_cooldown(account_id, 60);
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::set_cooldown",
         "Account cooldown set",
         true,
@@ -208,7 +208,7 @@ async fn test_routing_provider_cooldown() {
     // 4. 检查冷却状态
     let now_cooling = engine.is_account_cooling(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::is_account_cooling",
         format!("Account now cooling: {}", now_cooling),
         now_cooling,
@@ -217,7 +217,7 @@ async fn test_routing_provider_cooldown() {
     // 5. 检查冷却剩余时间
     let remaining = engine.account_cooldown_remaining(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::account_cooldown_remaining",
         format!("Remaining cooldown: {:?}", remaining),
         remaining.is_some(),
@@ -227,7 +227,7 @@ async fn test_routing_provider_cooldown() {
     let other_account = Uuid::new_v4();
     let other_cooling = engine.is_account_cooling(&other_account);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::isolation",
         format!("Other account cooling: {}", other_cooling),
         !other_cooling,
@@ -254,7 +254,7 @@ async fn test_routing_account_cooldown() {
 
     let initial_cooling = engine.is_account_cooling(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountCooldown::initial_state",
         format!("Account initially cooling: {}", initial_cooling),
         !initial_cooling,
@@ -264,7 +264,7 @@ async fn test_routing_account_cooldown() {
     account_states.set_cooldown(account_id, 30);
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::set_cooldown",
         "Account cooldown set",
         true,
@@ -273,7 +273,7 @@ async fn test_routing_account_cooldown() {
     // 4. 检查账号冷却状态
     let now_cooling = engine.is_account_cooling(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::is_account_cooling",
         format!("Account now cooling: {}", now_cooling),
         now_cooling,
@@ -282,7 +282,7 @@ async fn test_routing_account_cooldown() {
     // 5. 检查冷却剩余时间
     let remaining = engine.account_cooldown_remaining(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::account_cooldown_remaining",
         format!("Remaining cooldown: {:?}", remaining),
         remaining.is_some(),
@@ -309,7 +309,7 @@ fn test_routing_config() {
     let engine = RoutingEngine::new(account_states, provider_health, providers);
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::new_with_hardcoded_weights",
         format!(
             "Configured providers: {}",
@@ -342,7 +342,7 @@ async fn test_routing_unhealthy_provider_filtering() {
     // 3. 检查 claude 健康状态
     let claude_healthy = engine.is_provider_healthy("claude");
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ProviderHealthStore::unhealthy_detection",
         format!("Claude healthy after failures: {}", claude_healthy),
         !claude_healthy,
@@ -351,7 +351,7 @@ async fn test_routing_unhealthy_provider_filtering() {
     // 4. 检查健康列表
     let healthy_providers = engine.healthy_providers();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::healthy_providers_filter",
         format!("Healthy providers (no claude): {:?}", healthy_providers),
         !healthy_providers.contains(&"claude".to_string()),
@@ -364,7 +364,7 @@ async fn test_routing_unhealthy_provider_filtering() {
     if let Ok(plan) = plan {
         let primary_provider = get_provider_name(&plan.primary);
         chain.add_step(
-            "keycompute-routing",
+            "apigateway-routing",
             "RoutingEngine::skip_unhealthy",
             format!("Primary provider (not claude): {}", primary_provider),
             primary_provider != "claude",
@@ -385,7 +385,7 @@ fn test_routing_provider_management() {
 
     let initial_count = engine.configured_providers().len();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::initial_providers",
         format!("Initial provider count: {}", initial_count),
         initial_count == 4,
@@ -394,7 +394,7 @@ fn test_routing_provider_management() {
     // 2. 添加 Provider
     engine.add_provider("gemini");
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::add_provider",
         format!("After adding gemini: {:?}", engine.configured_providers()),
         engine
@@ -405,7 +405,7 @@ fn test_routing_provider_management() {
     // 3. 移除 Provider
     engine.remove_provider("deepseek");
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::remove_provider",
         format!(
             "After removing deepseek: {:?}",
@@ -424,7 +424,7 @@ fn test_routing_provider_management() {
         .filter(|p| *p == "openai")
         .count();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::no_duplicate",
         format!("OpenAI count: {}", openai_count),
         openai_count == 1,

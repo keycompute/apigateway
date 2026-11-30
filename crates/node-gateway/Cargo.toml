@@ -7,12 +7,12 @@ edition = "2024"
 hmac = "0.12"
 hex = "0.4"
 
-keycompute-types = { path = "../keycompute-types" }
-keycompute-db = { path = "../keycompute-db" }
-keycompute-config = { path = "../keycompute-config" }
-keycompute-routing = { path = "../keycompute-routing" }
-keycompute-runtime = { path = "../keycompute-runtime", features = ["redis"] }
-keycompute-observability = { path = "../keycompute-observability" }
+apigateway-types = { path = "../apigateway-types" }
+apigateway-db = { path = "../apigateway-db" }
+apigateway-config = { path = "../apigateway-config" }
+apigateway-routing = { path = "../apigateway-routing" }
+apigateway-runtime = { path = "../apigateway-runtime", features = ["redis"] }
+apigateway-observability = { path = "../apigateway-observability" }
 
 anyhow = "1"
 async-trait = "0.1"
@@ -30,4 +30,4 @@ thiserror = "2"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
-keycompute-ratelimit = { path = "../keycompute-ratelimit", features = ["redis"] }
+apigateway-ratelimit = { path = "../apigateway-ratelimit", features = ["redis"] }

@@ -3,7 +3,7 @@
 //! 将 OpenAI 的 SSE 流解析为标准化的 StreamEvent
 
 use futures::{Stream, StreamExt};
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use llm_protocol_provider::ByteStream;
 use llm_protocol_provider::stream::sse;
 use llm_protocol_provider::{LARGE_NATIVE_EVENT_CHANNEL_CAPACITY, NativeStreamEvent, StreamEvent};
@@ -54,7 +54,7 @@ fn parse_chat_stream(
         // with U+FFFD before the next chunk arrives.
         let mut buffer = Vec::new();
         let parser_memory =
-            keycompute_types::memory::reserve_process_memory(0).expect("zero claim");
+            apigateway_types::memory::reserve_process_memory(0).expect("zero claim");
         let mut stream = stream;
 
         loop {
@@ -76,7 +76,7 @@ fn parse_chat_stream(
                         || parser_memory.grow_to(pending.saturating_mul(6)).is_err()
                     {
                         let _ = tx
-                            .send(Err(KeyComputeError::ServiceUnavailable(
+                            .send(Err(ApiGatewayError::ServiceUnavailable(
                                 "process_payload_memory_exhausted".into(),
                             )))
                             .await;
@@ -97,7 +97,7 @@ fn parse_chat_stream(
                             Ok(line) => line,
                             Err(error) => {
                                 let _ = tx
-                                    .send(Err(KeyComputeError::ProviderError(format!(
+                                    .send(Err(ApiGatewayError::ProviderError(format!(
                                         "OpenAI stream contained invalid UTF-8: {error}"
                                     ))))
                                     .await;
@@ -131,7 +131,7 @@ fn parse_chat_stream(
                 Ok(text) => text,
                 Err(error) => {
                     let _ = tx
-                        .send(Err(KeyComputeError::ProviderError(format!(
+                        .send(Err(ApiGatewayError::ProviderError(format!(
                             "OpenAI stream contained invalid UTF-8: {error}"
                         ))))
                         .await;
@@ -150,7 +150,7 @@ fn parse_chat_stream(
         // the protocol's explicit `[DONE]` marker proves that the response
         // completed.
         let _ = tx
-            .send(Err(KeyComputeError::ProviderError(
+            .send(Err(ApiGatewayError::ProviderError(
                 "OpenAI stream ended without a terminal [DONE] marker".to_string(),
             )))
             .await;
@@ -184,7 +184,7 @@ async fn handle_sse_line(
         )
     {
         let _ = tx
-            .send(Err(KeyComputeError::ServiceUnavailable(
+            .send(Err(ApiGatewayError::ServiceUnavailable(
                 "process_payload_memory_exhausted".into(),
             )))
             .await;
@@ -227,7 +227,7 @@ fn parse_openai_event_with_mode(data: &str, mode: ChatStreamMode) -> Result<Vec<
     //（`{"error": {...}}`，限流/内容过滤时常见），
     // 否则会因结构不匹配报 serde 错误，掩盖真实的上游错误信息
     let value: serde_json::Value = serde_json::from_str(data).map_err(|e| {
-        KeyComputeError::ProviderError(format!("Failed to parse OpenAI stream event: {}", e))
+        ApiGatewayError::ProviderError(format!("Failed to parse OpenAI stream event: {}", e))
     })?;
 
     if let Some(message) = extract_upstream_error(&value) {
@@ -239,7 +239,7 @@ fn parse_openai_event_with_mode(data: &str, mode: ChatStreamMode) -> Result<Vec<
     }
 
     let response: OpenAIStreamResponse = serde_json::from_value(value).map_err(|e| {
-        KeyComputeError::ProviderError(format!("Failed to parse OpenAI stream event: {}", e))
+        ApiGatewayError::ProviderError(format!("Failed to parse OpenAI stream event: {}", e))
     })?;
 
     let mut events = Vec::new();
@@ -313,7 +313,7 @@ fn parse_native_openai_event(
 
 fn validate_native_openai_chunk(value: &serde_json::Value) -> Result<()> {
     let Some(object) = value.as_object() else {
-        return Err(KeyComputeError::ProviderError(
+        return Err(ApiGatewayError::ProviderError(
             "OpenAI stream event must be a JSON object".to_string(),
         ));
     };
@@ -321,7 +321,7 @@ fn validate_native_openai_chunk(value: &serde_json::Value) -> Result<()> {
     if let Some(kind) = object.get("object")
         && kind.as_str() != Some("chat.completion.chunk")
     {
-        return Err(KeyComputeError::ProviderError(
+        return Err(ApiGatewayError::ProviderError(
             "OpenAI stream event has an invalid object type".to_string(),
         ));
     }
@@ -330,54 +330,54 @@ fn validate_native_openai_chunk(value: &serde_json::Value) -> Result<()> {
             !id.is_empty() && id.len() <= 512 && !id.chars().any(char::is_control)
         })
     {
-        return Err(KeyComputeError::ProviderError(
+        return Err(ApiGatewayError::ProviderError(
             "OpenAI stream event has an invalid id".to_string(),
         ));
     }
     if let Some(created) = object.get("created")
         && created.as_i64().is_none_or(|created| created < 0)
     {
-        return Err(KeyComputeError::ProviderError(
+        return Err(ApiGatewayError::ProviderError(
             "OpenAI stream event has an invalid created timestamp".to_string(),
         ));
     }
     if let Some(model) = object.get("model")
         && model.as_str().is_none_or(|model| model.is_empty())
     {
-        return Err(KeyComputeError::ProviderError(
+        return Err(ApiGatewayError::ProviderError(
             "OpenAI stream event has an invalid model".to_string(),
         ));
     }
 
     let choices = object.get("choices");
     if choices.is_none() && object.get("usage").is_none_or(serde_json::Value::is_null) {
-        return Err(KeyComputeError::ProviderError(
+        return Err(ApiGatewayError::ProviderError(
             "OpenAI stream event must contain choices or usage".to_string(),
         ));
     }
     if let Some(choices) = choices {
         let Some(choices) = choices.as_array() else {
-            return Err(KeyComputeError::ProviderError(
+            return Err(ApiGatewayError::ProviderError(
                 "OpenAI stream event choices must be an array".to_string(),
             ));
         };
         for choice in choices {
             let Some(choice) = choice.as_object() else {
-                return Err(KeyComputeError::ProviderError(
+                return Err(ApiGatewayError::ProviderError(
                     "OpenAI stream event choices must contain objects".to_string(),
                 ));
             };
             if let Some(index) = choice.get("index")
                 && index.as_u64().is_none()
             {
-                return Err(KeyComputeError::ProviderError(
+                return Err(ApiGatewayError::ProviderError(
                     "OpenAI stream event choice has an invalid index".to_string(),
                 ));
             }
             if let Some(delta) = choice.get("delta")
                 && !delta.is_object()
             {
-                return Err(KeyComputeError::ProviderError(
+                return Err(ApiGatewayError::ProviderError(
                     "OpenAI stream event choice has an invalid delta".to_string(),
                 ));
             }
@@ -388,7 +388,7 @@ fn validate_native_openai_chunk(value: &serde_json::Value) -> Result<()> {
         && !usage.is_null()
     {
         let Some(usage) = usage.as_object() else {
-            return Err(KeyComputeError::ProviderError(
+            return Err(ApiGatewayError::ProviderError(
                 "OpenAI stream event has invalid usage".to_string(),
             ));
         };
@@ -401,7 +401,7 @@ fn validate_native_openai_chunk(value: &serde_json::Value) -> Result<()> {
                     .is_none()
             })
         {
-            return Err(KeyComputeError::ProviderError(
+            return Err(ApiGatewayError::ProviderError(
                 "OpenAI stream event has invalid usage token counts".to_string(),
             ));
         }
@@ -451,7 +451,7 @@ mod tests {
     }
 
     impl futures::Stream for PendingDropStream {
-        type Item = keycompute_types::Result<bytes::Bytes>;
+        type Item = apigateway_types::Result<bytes::Bytes>;
 
         fn poll_next(
             self: std::pin::Pin<&mut Self>,
@@ -793,7 +793,7 @@ mod tests {
         ));
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("[DONE]")
         ));
     }
@@ -835,7 +835,7 @@ mod tests {
         ));
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message))) if message.contains("[DONE]")
+            Some(Err(ApiGatewayError::ProviderError(message))) if message.contains("[DONE]")
         ));
     }
 

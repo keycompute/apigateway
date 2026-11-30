@@ -2,7 +2,7 @@
 //!
 //! 管理 fallback 链和故障切换逻辑。
 
-use keycompute_types::{ExecutionTarget, KeyComputeError};
+use apigateway_types::{ExecutionTarget, ApiGatewayError};
 
 /// 故障转移管理器
 #[derive(Debug)]
@@ -41,7 +41,7 @@ impl FailoverManager {
     }
 
     /// 记录失败
-    pub fn record_failure(&self, target: &ExecutionTarget, error: &KeyComputeError) {
+    pub fn record_failure(&self, target: &ExecutionTarget, error: &ApiGatewayError) {
         let (account_id, provider) = match target {
             ExecutionTarget::UpstreamAccount {
                 account_id,

@@ -3,7 +3,7 @@
 use integration_tests::common::VerificationChain;
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{cleanup_test_data, create_test_pool, create_test_tenant};
-use keycompute_db::Tenant;
+use apigateway_db::Tenant;
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use std::time::Duration;
 use uuid::Uuid;
@@ -16,15 +16,15 @@ mod tests {
         extract::{Path, State},
     };
     use bigdecimal::BigDecimal;
-    use keycompute_db::models::pricing_model::{BillingDimension, PricingScopeType};
-    use keycompute_db::{
+    use apigateway_db::models::pricing_model::{BillingDimension, PricingScopeType};
+    use apigateway_db::{
         Account, CreateAccountRequest, CreateDistributionRuleRequest, CreatePaymentOrderRequest,
         CreatePricingRequest, CreateTenantMembershipFixture, PaymentMethod, PaymentOrder,
         ResponseAffinity, ResponsesIdempotencyClaim, TenantDistributionRule, TenantMembership,
         UserBalance,
     };
-    use keycompute_server::AppState;
-    use keycompute_types::{CredentialKind, PlatformRole, TenantRole};
+    use apigateway_server::AppState;
+    use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
     use rust_decimal::Decimal;
     use std::{str::FromStr, sync::Arc};
 
@@ -41,7 +41,7 @@ mod tests {
         // 1. 创建租户
         let tenant = create_test_tenant(&pool, "crud", &test_id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "Tenant::create",
             format!("Tenant created: {} ({})", tenant.name, tenant.id),
             !tenant.id.is_nil() && tenant.status == "active",
@@ -50,7 +50,7 @@ mod tests {
         // 2. 查找租户 (by ID)
         let found = Tenant::find_by_id(&pool, tenant.id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "Tenant::find_by_id",
             "Tenant found by ID",
             found.is_ok() && found.as_ref().unwrap().is_some(),
@@ -59,7 +59,7 @@ mod tests {
         // 3. 查找租户 (by slug)
         let found_by_slug = Tenant::find_by_slug(&pool, &tenant.slug).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "Tenant::find_by_slug",
             format!(
                 "Tenant found by slug: {:?}",
@@ -73,7 +73,7 @@ mod tests {
         );
 
         // 4. 更新租户
-        let update_req = keycompute_db::UpdateTenantRequest {
+        let update_req = apigateway_db::UpdateTenantRequest {
             name: Some("Updated Test Tenant".to_string()),
             description: Some("Updated description".to_string()),
             status: None,
@@ -82,7 +82,7 @@ mod tests {
         };
         let updated = tenant.update(&pool, &update_req).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "Tenant::update",
             format!(
                 "Tenant updated: {:?}",
@@ -94,7 +94,7 @@ mod tests {
         // 5. 验证更新
         if let Ok(Some(t)) = Tenant::find_by_id(&pool, tenant.id).await {
             chain.add_step(
-                "keycompute-db",
+                "apigateway-db",
                 "verify_update",
                 format!("RPM: {}, TPM: {}", t.default_rpm_limit, t.default_tpm_limit),
                 t.default_rpm_limit == 200 && t.default_tpm_limit == 100000,
@@ -104,7 +104,7 @@ mod tests {
         // 6. 查找所有租户
         let all = Tenant::find_all(&pool).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "Tenant::find_all",
             format!(
                 "Found {} tenants",
@@ -116,7 +116,7 @@ mod tests {
         // 7. 删除租户
         let delete_result = tenant.delete(&pool).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "Tenant::delete",
             "Tenant deleted",
             delete_result.is_ok(),
@@ -125,7 +125,7 @@ mod tests {
         // 8. 验证删除
         let after_delete = Tenant::find_by_id(&pool, tenant.id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "verify_delete",
             "Tenant no longer exists",
             after_delete.map(|t| t.is_none()).unwrap_or(false),
@@ -193,7 +193,7 @@ mod tests {
             &pool,
             &CreateDistributionRuleRequest {
                 tenant_id: tenant.id,
-                beneficiary_scope: keycompute_db::BeneficiaryScope::Everyone,
+                beneficiary_scope: apigateway_db::BeneficiaryScope::Everyone,
                 beneficiary_id: None,
                 name: format!("distribution-delete-cascade-{test_id}"),
                 description: None,
@@ -291,9 +291,9 @@ mod tests {
             &move_tx,
             source.id,
             user.id,
-            keycompute_types::MembershipStatus::Removed,
+            apigateway_types::MembershipStatus::Removed,
             source_membership.authz_version,
-            &keycompute_db::AuditContext {
+            &apigateway_db::AuditContext {
                 actor_user_id: source.admin_user_id,
                 credential_kind: CredentialKind::Jwt,
                 actor_platform_role: PlatformRole::None,
@@ -310,7 +310,7 @@ mod tests {
                 user_id: user.id,
                 tenant_role: TenantRole::Member,
             },
-            &keycompute_db::AuditContext {
+            &apigateway_db::AuditContext {
                 actor_user_id: target.admin_user_id,
                 credential_kind: CredentialKind::Jwt,
                 actor_platform_role: PlatformRole::None,
@@ -340,7 +340,7 @@ mod tests {
         let delete_result = source.delete(&pool).await;
         assert!(matches!(
             delete_result,
-            Err(keycompute_db::DbError::TenantHasFinancialHistory {
+            Err(apigateway_db::DbError::TenantHasFinancialHistory {
                 payment_orders: 1,
                 balance_transactions: 1,
                 balance_reservations: 0,
@@ -408,7 +408,7 @@ mod tests {
         let delete_result = tenant.delete(&pool).await;
         assert!(matches!(
             delete_result,
-            Err(keycompute_db::DbError::TenantHasPendingResponsesWork {
+            Err(apigateway_db::DbError::TenantHasPendingResponsesWork {
                 pending_settlements: 1,
                 pending_reservations: 0,
                 in_progress_claims: 0,
@@ -451,7 +451,7 @@ mod tests {
         let delete_result = tenant.delete(&pool).await;
         assert!(matches!(
             delete_result,
-            Err(keycompute_db::DbError::TenantHasPendingResponsesWork {
+            Err(apigateway_db::DbError::TenantHasPendingResponsesWork {
                 pending_settlements: 0,
                 pending_reservations: 0,
                 in_progress_claims: 1,
@@ -535,7 +535,7 @@ mod tests {
         let delete_result = source.delete(&pool).await;
         assert!(matches!(
             delete_result,
-            Err(keycompute_db::DbError::TenantHasPendingResponsesWork {
+            Err(apigateway_db::DbError::TenantHasPendingResponsesWork {
                 pending_settlements: 0,
                 pending_reservations: 1,
                 in_progress_claims: 0,
@@ -753,11 +753,11 @@ mod tests {
             .expect("reservation should lock the tenant")
             .expect("tenant should exist");
 
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let state = AppState::with_pool(Arc::clone(&router));
         // Use a real global-root session; a tenant role or synthetic permission
         // list must never substitute for platform authorization.
-        let root = keycompute_db::User::find_by_email(&pool, "tenant-test-root@fixture.invalid")
+        let root = apigateway_db::User::find_by_email(&pool, "tenant-test-root@fixture.invalid")
             .await
             .unwrap()
             .unwrap();
@@ -767,11 +767,11 @@ mod tests {
             .unwrap()
             .generate_identity_token(root.id, None, root.token_version, None, None, 3600)
             .unwrap();
-        let auth = keycompute_server::extractors::GlobalConsoleAuth::try_from(
+        let auth = apigateway_server::extractors::GlobalConsoleAuth::try_from(
             state.auth.verify_token(&token).await.unwrap(),
         )
         .unwrap();
-        let request = keycompute_server::handlers::admin_account::UpdateAccountRequest {
+        let request = apigateway_server::handlers::admin_account::UpdateAccountRequest {
             name: Some("updated-lock-order".to_string()),
             api_key: None,
             api_base: None,
@@ -794,11 +794,11 @@ mod tests {
             .try_get_by_index(0)
             .unwrap();
         let update_task = tokio::spawn(async move {
-            keycompute_server::handlers::admin_account::update_account(
+            apigateway_server::handlers::admin_account::update_account(
                 auth,
                 Path(account.id),
                 State(state),
-                keycompute_server::extractors::RequestId::new(),
+                apigateway_server::extractors::RequestId::new(),
                 Json(request),
             )
             .await
@@ -928,12 +928,12 @@ mod tests {
             let tx = pool.begin().await.unwrap();
             let result = TenantMembership::create_fixture(
                 &tx,
-                &keycompute_db::CreateTenantMembershipFixture {
+                &apigateway_db::CreateTenantMembershipFixture {
                     tenant_id: target.id,
                     user_id: user.id,
                     tenant_role: TenantRole::Member,
                 },
-                &keycompute_db::AuditContext {
+                &apigateway_db::AuditContext {
                     actor_user_id: target.admin_user_id,
                     credential_kind: CredentialKind::Jwt,
                     actor_platform_role: PlatformRole::None,
@@ -942,7 +942,7 @@ mod tests {
                 },
             )
             .await;
-            assert!(matches!(result, Err(keycompute_db::DbError::Other(code)) if code == "user_already_belongs_to_tenant"));
+            assert!(matches!(result, Err(apigateway_db::DbError::Other(code)) if code == "user_already_belongs_to_tenant"));
             tx.rollback().await.unwrap();
         })
         .await

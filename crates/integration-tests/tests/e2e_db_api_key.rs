@@ -5,7 +5,7 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_db::{CreateProduceAiKeyRequest, ProduceAiKey, Tenant};
+use apigateway_db::{CreateProduceAiKeyRequest, ProduceAiKey, Tenant};
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use std::time::Duration;
 use uuid::Uuid;
@@ -44,7 +44,7 @@ mod tests {
         .await;
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "ProduceAiKey::create",
             format!("API Key created: {:?}", api_key.as_ref().map(|k| k.id)),
             api_key.is_ok(),
@@ -55,7 +55,7 @@ mod tests {
         // 3. 查找 API Key (by hash)
         let found = ProduceAiKey::find_by_hash(&pool, &key_hash).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "ProduceAiKey::find_by_hash",
             "API Key found by hash",
             found.is_ok() && found.as_ref().unwrap().is_some(),
@@ -68,7 +68,7 @@ mod tests {
             .map(|k| k.as_ref().map(|k| k.is_valid()).unwrap_or(false))
             .unwrap_or(false);
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "ProduceAiKey::is_valid",
             format!("API Key is valid: {}", is_valid),
             is_valid,
@@ -79,17 +79,17 @@ mod tests {
             &pool,
             user.scope(),
             api_key.id,
-            &keycompute_db::AuditContext {
+            &apigateway_db::AuditContext {
                 actor_user_id: user.id,
-                credential_kind: keycompute_types::CredentialKind::Jwt,
-                actor_platform_role: keycompute_types::PlatformRole::None,
+                credential_kind: apigateway_types::CredentialKind::Jwt,
+                actor_platform_role: apigateway_types::PlatformRole::None,
                 actor_tenant_role: Some(user.tenant_role),
                 request_id: None,
             },
         )
         .await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "ProduceAiKey::revoke",
             "API Key revoked",
             revoked.is_ok(),
@@ -102,7 +102,7 @@ mod tests {
             .map(|k| k.as_ref().map(|k| k.is_valid()).unwrap_or(true))
             .unwrap_or(true);
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "verify_revoked",
             "Revoked API Key is invalid",
             !is_valid_after,

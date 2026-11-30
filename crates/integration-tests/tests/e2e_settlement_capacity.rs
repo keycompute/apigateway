@@ -2,11 +2,11 @@
 use integration_tests::db::{
     TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_billing::{BillingService, balance::BalanceService};
-use keycompute_db::{
+use apigateway_billing::{BillingService, balance::BalanceService};
+use apigateway_db::{
     CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, UsageLog, models::node_tip::NodeTip,
 };
-use keycompute_types::{PricingSnapshot, RequestContext};
+use apigateway_types::{PricingSnapshot, RequestContext};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DbBackend, Statement, TransactionTrait};
 use std::{sync::Arc, time::Duration};
@@ -218,7 +218,7 @@ async fn hot_user_settlements_do_not_starve_another_users_writer_and_replay_once
         .replay_saved_usage_effects(&context(&a), &a, a.user_id)
         .await
         .unwrap();
-    let balance = keycompute_db::UserBalance::find_by_user(&admin, tenant.id, hot.id)
+    let balance = apigateway_db::UserBalance::find_by_user(&admin, tenant.id, hot.id)
         .await
         .unwrap()
         .unwrap();

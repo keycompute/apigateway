@@ -1,7 +1,7 @@
 //! Current-tenant control-plane API. Selectors never grant membership.
 //! Console reads are fresh; mutations are single-dispatch (no implicit replay).
 use crate::{ApiClient, ClientError, Result};
-use keycompute_types::{MembershipStatus, TenantRole, UserStatus};
+use apigateway_types::{MembershipStatus, TenantRole, UserStatus};
 use reqwest::Method;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use uuid::Uuid;

@@ -1,5 +1,5 @@
 # =============================================================================
-# Dockerfile.server — KeyCompute 后端服务构建
+# Dockerfile.server — ApiGateway 后端服务构建
 # =============================================================================
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -20,49 +20,49 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 
 # 创建空的 crate 目录和 src 文件（用于缓存依赖）
-RUN mkdir -p crates/keycompute-types/src \
-    crates/keycompute-db/src \
-    crates/keycompute-auth/src \
-    crates/keycompute-runtime/src \
-    crates/keycompute-ratelimit/src \
-    crates/keycompute-pricing/src \
-    crates/keycompute-routing/src \
-    crates/keycompute-billing/src \
-    crates/keycompute-distribution/src \
-    crates/keycompute-observability/src \
-    crates/keycompute-config/src \
-    crates/keycompute-emailserver/src \
-    crates/keycompute-server/src \
+RUN mkdir -p crates/apigateway-types/src \
+    crates/apigateway-db/src \
+    crates/apigateway-auth/src \
+    crates/apigateway-runtime/src \
+    crates/apigateway-ratelimit/src \
+    crates/apigateway-pricing/src \
+    crates/apigateway-routing/src \
+    crates/apigateway-billing/src \
+    crates/apigateway-distribution/src \
+    crates/apigateway-observability/src \
+    crates/apigateway-config/src \
+    crates/apigateway-emailserver/src \
+    crates/apigateway-server/src \
     crates/llm-gateway/src \
     crates/llm-protocol/provider/src \
     crates/llm-protocol/openai/src \
     crates/llm-protocol/anthropic/src \
-    crates/keycompute-payment/keycompute-alipay/src \
-    crates/keycompute-payment/keycompute-wechatpay/src \
+    crates/apigateway-payment/apigateway-alipay/src \
+    crates/apigateway-payment/apigateway-wechatpay/src \
     crates/integration-tests/src \
     packages/ui/src \
     packages/web/src \
     packages/client-api/src \
-    && touch crates/keycompute-types/src/lib.rs \
-    crates/keycompute-db/src/lib.rs \
-    crates/keycompute-auth/src/lib.rs \
-    crates/keycompute-runtime/src/lib.rs \
-    crates/keycompute-ratelimit/src/lib.rs \
-    crates/keycompute-pricing/src/lib.rs \
-    crates/keycompute-routing/src/lib.rs \
-    crates/keycompute-billing/src/lib.rs \
-    crates/keycompute-distribution/src/lib.rs \
-    crates/keycompute-observability/src/lib.rs \
-    crates/keycompute-config/src/lib.rs \
-    crates/keycompute-emailserver/src/lib.rs \
-    crates/keycompute-server/src/lib.rs \
-    crates/keycompute-server/src/main.rs \
+    && touch crates/apigateway-types/src/lib.rs \
+    crates/apigateway-db/src/lib.rs \
+    crates/apigateway-auth/src/lib.rs \
+    crates/apigateway-runtime/src/lib.rs \
+    crates/apigateway-ratelimit/src/lib.rs \
+    crates/apigateway-pricing/src/lib.rs \
+    crates/apigateway-routing/src/lib.rs \
+    crates/apigateway-billing/src/lib.rs \
+    crates/apigateway-distribution/src/lib.rs \
+    crates/apigateway-observability/src/lib.rs \
+    crates/apigateway-config/src/lib.rs \
+    crates/apigateway-emailserver/src/lib.rs \
+    crates/apigateway-server/src/lib.rs \
+    crates/apigateway-server/src/main.rs \
     crates/llm-gateway/src/lib.rs \
     crates/llm-protocol/provider/src/lib.rs \
     crates/llm-protocol/openai/src/lib.rs \
     crates/llm-protocol/anthropic/src/lib.rs \
-    crates/keycompute-payment/keycompute-alipay/src/lib.rs \
-    crates/keycompute-payment/keycompute-wechatpay/src/lib.rs \
+    crates/apigateway-payment/apigateway-alipay/src/lib.rs \
+    crates/apigateway-payment/apigateway-wechatpay/src/lib.rs \
     crates/integration-tests/src/lib.rs \
     packages/ui/src/lib.rs \
     packages/web/src/lib.rs \
@@ -72,7 +72,7 @@ RUN mkdir -p crates/keycompute-types/src \
 RUN sed -i 's/"packages\/desktop",//g; s/"packages\/mobile",//g' Cargo.toml
 
 # 构建空的依赖层以缓存依赖
-RUN cargo build --release -p keycompute-server --features redis 2>/dev/null || true
+RUN cargo build --release -p apigateway-server --features redis 2>/dev/null || true
 
 # 现在复制真实的源代码
 COPY crates/ crates/
@@ -81,7 +81,7 @@ COPY packages/ui packages/ui/
 COPY packages/web packages/web/
 
 # 重新构建实际应用
-RUN cargo build --release -p keycompute-server --features redis
+RUN cargo build --release -p apigateway-server --features redis
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 阶段 2：runtime — 最小化运行时镜像
@@ -97,20 +97,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # 创建非 root 运行用户
-RUN groupadd -r keycompute && useradd -r -g keycompute keycompute
+RUN groupadd -r apigateway && useradd -r -g apigateway apigateway
 
 WORKDIR /app
 
 # 复制编译产物
-COPY --from=builder /app/target/release/keycompute-server /usr/local/bin/keycompute-server
+COPY --from=builder /app/target/release/apigateway-server /usr/local/bin/apigateway-server
 
-RUN chmod +x /usr/local/bin/keycompute-server
+RUN chmod +x /usr/local/bin/apigateway-server
 
-USER keycompute
+USER apigateway
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD curl -f http://localhost:3000/health || exit 1
 
-ENTRYPOINT ["/usr/local/bin/keycompute-server"]
+ENTRYPOINT ["/usr/local/bin/apigateway-server"]

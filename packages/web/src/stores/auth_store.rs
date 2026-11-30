@@ -308,7 +308,7 @@ fn remove_session_storage(key: &str) -> Option<()> {
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
 fn native_storage_path() -> std::path::PathBuf {
     let mut path = std::env::temp_dir();
-    path.push("keycompute_auth.json");
+    path.push("apigateway_auth.json");
     path
 }
 

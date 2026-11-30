@@ -1,6 +1,6 @@
 # Platform-managed Responses state
 
-KeyCompute now manages Responses resources for both `/pt/v1` and `/nt/v1`.
+ApiGateway now manages Responses resources for both `/pt/v1` and `/nt/v1`.
 Ollama and other selected execution targets still receive native stateless
 Responses requests. This does not assert that Ollama implements stored responses
 or conversations. Ordinary `/v1` Responses retain their separate implementation.
@@ -40,7 +40,7 @@ Cancellation/deletion does not append a late successful result. Public item IDs
 are separate from the original native bodies, so tool-call IDs and arguments
 remain unchanged when replayed to the executor.
 
-KeyCompute consumes its state references and sends the resolved input with
+ApiGateway consumes its state references and sends the resolved input with
 `store:false` and `background:false` to the selected execution target. Other
 native fields, tool structures and extension values are preserved. Caller-supplied
 resource metadata remains authoritative even if the stateless backend returns

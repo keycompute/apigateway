@@ -11,20 +11,20 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_auth::{
+use apigateway_auth::{
     AuthorizationAction as Action, AuthorizationDecision, Permission, ProduceAiKeyValidator,
     ResourceScope, authorize,
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateUserRequest, DbRouter, TenantMembership, User,
     models::api_key::CreateProduceAiKeyRequest,
 };
-use keycompute_server::{
+use apigateway_server::{
     AppState, create_router,
     error::ApiError,
     extractors::{AuthExtractor, ConsoleAuth, GlobalConsoleAuth},
 };
-use keycompute_types::{CredentialKind, MembershipStatus, PlatformRole, TenantRole};
+use apigateway_types::{CredentialKind, MembershipStatus, PlatformRole, TenantRole};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};
 use tower::ServiceExt;

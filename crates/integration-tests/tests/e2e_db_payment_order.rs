@@ -5,12 +5,12 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_db::{
+use apigateway_db::{
     CreatePaymentOrderRequest, CreateTenantMembershipFixture, CreditPaidOrderError, DbError,
     PaymentMethod, PaymentOrder, Tenant, TenantMembership, UserBalance,
     purge_expired_payment_security_events,
 };
-use keycompute_types::{CredentialKind, PlatformRole, TenantRole};
+use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DbBackend, FromQueryResult, Statement, TransactionTrait};
 use std::time::Duration as TokioDuration;
@@ -466,9 +466,9 @@ async fn pending_payment_keeps_original_tenant_after_membership_changes() {
         &membership_tx,
         source.id,
         user.id,
-        keycompute_types::MembershipStatus::Removed,
+        apigateway_types::MembershipStatus::Removed,
         source_membership.authz_version,
-        &keycompute_db::AuditContext {
+        &apigateway_db::AuditContext {
             actor_user_id: source.admin_user_id,
             credential_kind: CredentialKind::Jwt,
             actor_platform_role: PlatformRole::None,
@@ -485,7 +485,7 @@ async fn pending_payment_keeps_original_tenant_after_membership_changes() {
             user_id: user.id,
             tenant_role: TenantRole::Member,
         },
-        &keycompute_db::AuditContext {
+        &apigateway_db::AuditContext {
             actor_user_id: target.admin_user_id,
             credential_kind: CredentialKind::Jwt,
             actor_platform_role: PlatformRole::None,

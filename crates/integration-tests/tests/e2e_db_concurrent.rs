@@ -3,7 +3,7 @@
 use integration_tests::common::VerificationChain;
 use integration_tests::common::generate_test_id;
 use integration_tests::db::{cleanup_test_data, create_test_pool, create_test_tenant};
-use keycompute_db::{CreateUserRequest, DbRouter, User};
+use apigateway_db::{CreateUserRequest, DbRouter, User};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::sync::Arc;
 use tokio::sync::Barrier;
@@ -53,7 +53,7 @@ mod tests {
                     [tenant_id.into(),user.id.into()],
                 )).await?;
                 tx.commit().await?;
-                Ok::<_,keycompute_db::DbError>(user)
+                Ok::<_,apigateway_db::DbError>(user)
             }));
         }
 
@@ -78,7 +78,7 @@ mod tests {
             .filter(|r| r.is_ok() && r.as_ref().unwrap().is_ok())
             .count();
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "concurrent_user_creation",
             format!(
                 "Created {} users concurrently (10 attempted)",
@@ -90,7 +90,7 @@ mod tests {
         // 4. 验证所有用户存在
         let all_users = integration_tests::db::list_test_members(pool.as_ref(), tenant_id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "verify_concurrent_users",
             format!(
                 "Found {} users in tenant",

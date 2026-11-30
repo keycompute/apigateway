@@ -32,7 +32,7 @@ The phase-3 baseline was non-streaming and stateless. Native SSE is now
 implemented as described in `native-streaming.md`, and platform-managed
 Responses resources/conversations/background work in `scoped-response-state.md`.
 Explicit `store:false` keeps the direct stateless path. Stateful controls are
-resolved by KeyCompute, not silently discarded by the executor. Passthrough does
+resolved by ApiGateway, not silently discarded by the executor. Passthrough does
 not inherit Ollama-only feature restrictions. Missing/null optional controls
 remain distinguishable in native JSON.
 

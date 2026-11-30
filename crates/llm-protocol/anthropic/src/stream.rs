@@ -3,7 +3,7 @@
 //! 将 Anthropic Messages API 的 SSE 流解析为标准化的 StreamEvent
 
 use futures::{Stream, StreamExt};
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use llm_protocol_provider::ByteStream;
 use llm_protocol_provider::StreamEvent;
 use std::pin::Pin;
@@ -50,7 +50,7 @@ pub fn parse_anthropic_stream_with_raw(
         // 永久替换为 U+FFFD。
         let mut buffer = Vec::new();
         let parser_memory =
-            keycompute_types::memory::reserve_process_memory(0).expect("zero claim");
+            apigateway_types::memory::reserve_process_memory(0).expect("zero claim");
         let mut stream = stream;
         let mut state = StreamState::default();
         let mut event_name: Option<String> = None;
@@ -81,7 +81,7 @@ pub fn parse_anthropic_stream_with_raw(
                         || parser_memory.grow_to(pending.saturating_mul(6)).is_err()
                     {
                         let _ = tx
-                            .send(Err(KeyComputeError::ServiceUnavailable(
+                            .send(Err(ApiGatewayError::ServiceUnavailable(
                                 "process_payload_memory_exhausted".into(),
                             )))
                             .await;
@@ -102,7 +102,7 @@ pub fn parse_anthropic_stream_with_raw(
                             Ok(line) => line,
                             Err(error) => {
                                 let _ = tx
-                                    .send(Err(KeyComputeError::ProviderError(format!(
+                                    .send(Err(ApiGatewayError::ProviderError(format!(
                                         "Anthropic stream contained invalid UTF-8: {error}"
                                     ))))
                                     .await;
@@ -146,7 +146,7 @@ pub fn parse_anthropic_stream_with_raw(
                 Ok(text) => text,
                 Err(error) => {
                     let _ = tx
-                        .send(Err(KeyComputeError::ProviderError(format!(
+                        .send(Err(ApiGatewayError::ProviderError(format!(
                             "Anthropic stream contained invalid UTF-8: {error}"
                         ))))
                         .await;
@@ -188,7 +188,7 @@ pub fn parse_anthropic_stream_with_raw(
         // 部分响应被当作成功计费。
         if !state.done_received {
             let _ = tx
-                .send(Err(KeyComputeError::ProviderError(
+                .send(Err(ApiGatewayError::ProviderError(
                     "Anthropic stream ended without a terminal message_stop marker".to_string(),
                 )))
                 .await;
@@ -265,7 +265,7 @@ async fn dispatch_anthropic_event(
         )
     {
         let _ = tx
-            .send(Err(KeyComputeError::ServiceUnavailable(
+            .send(Err(ApiGatewayError::ServiceUnavailable(
                 "process_payload_memory_exhausted".into(),
             )))
             .await;
@@ -305,13 +305,13 @@ async fn dispatch_anthropic_event(
 
 fn raw_anthropic_event(data: &str, event_name: Option<&str>) -> Result<StreamEvent> {
     let body: serde_json::Value = serde_json::from_str(data).map_err(|e| {
-        KeyComputeError::ProviderError(format!("Failed to parse Anthropic stream event: {}", e))
+        ApiGatewayError::ProviderError(format!("Failed to parse Anthropic stream event: {}", e))
     })?;
     let body_type = body
         .get("type")
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| {
-            KeyComputeError::ProviderError("Anthropic stream event missing type".into())
+            ApiGatewayError::ProviderError("Anthropic stream event missing type".into())
         })?;
     let event = event_name
         .filter(|name| !name.is_empty())
@@ -330,7 +330,7 @@ fn raw_anthropic_event(data: &str, event_name: Option<&str>) -> Result<StreamEve
 /// stop_reason 与 usage 时，先发 finish_reason Delta 再发 Usage）
 fn parse_anthropic_event(data: &str, state: &mut StreamState) -> Result<Vec<StreamEvent>> {
     let event: AnthropicStreamEvent = serde_json::from_str(data).map_err(|e| {
-        KeyComputeError::ProviderError(format!("Failed to parse Anthropic stream event: {}", e))
+        ApiGatewayError::ProviderError(format!("Failed to parse Anthropic stream event: {}", e))
     })?;
 
     match event {
@@ -425,7 +425,7 @@ mod tests {
     }
 
     impl futures::Stream for PendingDropStream {
-        type Item = keycompute_types::Result<bytes::Bytes>;
+        type Item = apigateway_types::Result<bytes::Bytes>;
 
         fn poll_next(
             self: std::pin::Pin<&mut Self>,
@@ -664,7 +664,7 @@ mod tests {
         // 截断必须以错误显式上报，与 OpenAI 解析器保持一致的完成语义。
         assert!(matches!(
             events.last(),
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("message_stop")
         ));
     }

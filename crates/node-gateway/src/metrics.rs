@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
-use keycompute_observability::metrics::{
+use apigateway_observability::metrics::{
     MONITORING_ATTEMPT_LATENCY, MONITORING_ATTEMPT_TOTAL, MONITORING_NODE_TASK_TOTAL,
 };
-use keycompute_types::node::NodeTaskCompleteAction;
+use apigateway_types::node::NodeTaskCompleteAction;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct NodeCompletionMetric {

@@ -3,8 +3,8 @@
 //! 负责任务队列管理和结果通知
 
 use deadpool_redis::{Connection, Pool, redis::AsyncCommands};
-use keycompute_config::RedisConfig;
-use keycompute_runtime::redis_store::RedisRuntimeStore;
+use apigateway_config::RedisConfig;
+use apigateway_runtime::redis_store::RedisRuntimeStore;
 use std::{sync::Arc, time::Duration};
 use tokio::time::{Instant, timeout_at};
 use tracing;
@@ -93,7 +93,7 @@ impl NodeGatewayRedis {
                 Duration::from_secs(config.connect_timeout_secs),
                 Duration::from_millis(config.pool_wait_timeout_ms),
                 Duration::from_millis(config.command_timeout_ms),
-                keycompute_runtime::redis_roles::RedisConnectionRole::CriticalState,
+                apigateway_runtime::redis_roles::RedisConnectionRole::CriticalState,
             )
         };
         Ok(Self {

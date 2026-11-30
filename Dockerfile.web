@@ -1,5 +1,5 @@
 # =============================================================================
-# Dockerfile.web — KeyCompute 前端 WASM 多阶段构建
+# Dockerfile.web — ApiGateway 前端 WASM 多阶段构建
 #
 # 构建阶段：
 #   1. wasm-builder — 安装 dioxus-cli，编译 WASM + 打包静态资产
@@ -36,15 +36,15 @@ ENV CARGO_NET_RETRY=10
 # 安装 dioxus-cli（版本必须与项目 dioxus 版本严格匹配）
 # 项目 dioxus 版本为 0.7.9（见 Cargo.toml workspace.dependencies）
 # --locked 保证 dioxus-cli 自身依赖锁定
-RUN --mount=type=cache,id=keycompute-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=keycompute-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+RUN --mount=type=cache,id=apigateway-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=apigateway-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     cargo install dioxus-cli@0.7.9 --locked
 
 # 预安装 wasm-bindgen-cli（版本必须与项目 wasm-bindgen 版本严格一致）
 # 项目 wasm-bindgen 版本为 0.2.114（见 Cargo.lock）
 # NO_DOWNLOADS=1 模式下 dx 会对 `wasm-bindgen --version` 做精确版本匹配
-RUN --mount=type=cache,id=keycompute-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=keycompute-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+RUN --mount=type=cache,id=apigateway-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=apigateway-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     cargo install wasm-bindgen-cli@0.2.114 --locked
 
 # 预安装 esbuild（dx web 构建需要；NO_DOWNLOADS=1 禁止 dx 自动下载，必须预置到 PATH）
@@ -66,7 +66,7 @@ RUN ARCH=$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/') && \
 # 避免代理中断后每次都从零开始下载。
 ENV BINARYEN_VERSION=131
 ARG BINARYEN_DOWNLOAD_BASE_URL="https://github.com/WebAssembly/binaryen/releases/download"
-RUN --mount=type=cache,id=keycompute-web-binaryen,target=/var/cache/keycompute,sharing=locked \
+RUN --mount=type=cache,id=apigateway-web-binaryen,target=/var/cache/apigateway,sharing=locked \
     set -eux; \
     ARCH="$(uname -m)"; \
     case "$ARCH" in \
@@ -74,7 +74,7 @@ RUN --mount=type=cache,id=keycompute-web-binaryen,target=/var/cache/keycompute,s
         aarch64) SHA256="ba991f677edd9a21d2bc96c0144bc8ac5b112d4d98a3eb266e075e22e557df2a" ;; \
         *) echo "Unsupported Binaryen architecture: $ARCH" >&2; exit 1 ;; \
     esac; \
-    archive="/var/cache/keycompute/binaryen-v${BINARYEN_VERSION}-${ARCH}.tar.gz"; \
+    archive="/var/cache/apigateway/binaryen-v${BINARYEN_VERSION}-${ARCH}.tar.gz"; \
     partial="${archive}.part"; \
     download_url="${BINARYEN_DOWNLOAD_BASE_URL}/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-${ARCH}-linux.tar.gz"; \
     if ! echo "$SHA256  $archive" | sha256sum -c - >/dev/null 2>&1; then \
@@ -118,17 +118,17 @@ COPY prod-build/web/Cargo.toml prod-build/web/Cargo.lock ./
 COPY packages/web packages/web/
 COPY packages/ui packages/ui/
 COPY packages/client-api packages/client-api/
-COPY crates/keycompute-types crates/keycompute-types/
+COPY crates/apigateway-types crates/apigateway-types/
 
 # dx 0.7.9 会先执行未按平台过滤的 cargo metadata。只在这个 Web-only
 # workspace 中预取锁定依赖，确保后续 dx 可完全离线运行。
-RUN --mount=type=cache,id=keycompute-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=keycompute-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+RUN --mount=type=cache,id=apigateway-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=apigateway-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     cargo fetch --locked
 
 # 仅编译 Web/WASM 生产依赖，并为后续 dx build 提前验证 Rust 代码。
-RUN --mount=type=cache,id=keycompute-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=keycompute-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+RUN --mount=type=cache,id=apigateway-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=apigateway-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     cargo check --locked --release \
     --package web \
     --target wasm32-unknown-unknown
@@ -147,8 +147,8 @@ ENV API_BASE_URL=${API_BASE_URL}
 ENV RUSTUP_AUTO_INSTALL=0
 ENV NO_DOWNLOADS=1
 ENV CARGO_NET_OFFLINE=true
-RUN --mount=type=cache,id=keycompute-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=keycompute-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+RUN --mount=type=cache,id=apigateway-web-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=apigateway-web-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     dx build --release --package web --platform web
 
 # Fail the image build before the runtime stage if Dioxus changes its output

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./logo.jpg" alt="KeyCompute logo" width="160" style="border-radius: 20px;" />
+<img src="./logo.jpg" alt="ApiGateway logo" width="160" style="border-radius: 20px;" />
 
-# KeyCompute
+# ApiGateway
 
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> |
@@ -15,8 +15,8 @@
 **Next-generation high-performance AI token compute service platform**
 
 <p align="center">
-  <a href="https://github.com/keycompute/keycompute/stargazers"><img src="https://img.shields.io/github/stars/keycompute/keycompute?style=social" alt="GitHub Stars" /></a>
-  <a href="https://github.com/keycompute/keycompute/issues"><img src="https://img.shields.io/github/issues/keycompute/keycompute" alt="GitHub Issues" /></a>
+  <a href="https://github.com/keycompute/apigateway/stargazers"><img src="https://img.shields.io/github/stars/keycompute/apigateway?style=social" alt="GitHub Stars" /></a>
+  <a href="https://github.com/keycompute/apigateway/issues"><img src="https://img.shields.io/github/issues/keycompute/apigateway" alt="GitHub Issues" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.92%2B-orange?logo=rust" alt="Rust Version" /></a>
@@ -38,7 +38,7 @@
 
 ## Overview
 
-KeyCompute is a **high-performance**, **extensible**, and **out-of-the-box** AI token compute service platform, providing enterprise-grade capabilities including unified LLM access, smart routing, metering and billing, compute node leasing, multi-level distribution, and observability.
+ApiGateway is a **high-performance**, **extensible**, and **out-of-the-box** AI token compute service platform, providing enterprise-grade capabilities including unified LLM access, smart routing, metering and billing, compute node leasing, multi-level distribution, and observability.
 
 > **Pure Rust Full Stack**: Backend (Axum) + Frontend (Dioxus WASM) + CLI client, sharing types and logic, ultimate performance and security.
 
@@ -129,7 +129,7 @@ score = 0.30 × Cost Factor + 0.25 × Latency Factor + 0.25 × Success Rate + 0.
 ```text
 [Client: Web / Desktop / Mobile (Dioxus)]
                 ↕ HTTP/SSE
-[API Layer: keycompute-server (Axum)]
+[API Layer: apigateway-server (Axum)]
        ├── Authentication (JWT + API Key)
        ├── Rate Limiting (In-memory/Redis)
        ├── Routing (Two-layer engine)
@@ -164,8 +164,8 @@ score = 0.30 × Cost Factor + 0.25 × Latency Factor + 0.25 × Success Rate + 0.
 
 ```bash
 # Clone the project
-git clone https://github.com/keycompute/keycompute.git
-cd keycompute
+git clone https://github.com/keycompute/apigateway.git
+cd apigateway
 
 # Copy and edit environment variables
 cp .env.example .env
@@ -187,7 +187,7 @@ docker compose ps
 
 After deployment, visit `http://localhost` to get started (or use the port set by `WEB_PORT`).
 
-Unless overridden, the bootstrap administrator email is `admin@keycompute.local`.
+Unless overridden, the bootstrap administrator email is `admin@apigateway.local`.
 Its password is the value you set in `KC__DEFAULT_ADMIN_PASSWORD`; production
 never accepts `change-me-admin-password` for a fresh database. After the first
 platform root identity has been created, remove this one-time password from the
@@ -216,13 +216,13 @@ docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.d
 cargo install dioxus-cli --version 0.7.9 --locked
 
 # Start the backend
-cargo run -p keycompute-server
+cargo run -p apigateway-server
 
 # Start the frontend development server (in another terminal)
 dx serve --package web --platform web --hot-reload true --addr 0.0.0.0
 ```
 
-`cargo run -p keycompute-server --release` and the Docker image select
+`cargo run -p apigateway-server --release` and the Docker image select
 production mode. The release executable reads environment variables and ignores
 `config.toml`; no configuration parameter or environment variable can change
 the runtime mode.
@@ -232,25 +232,25 @@ the runtime mode.
 ## Project Structure
 
 ```text
-keycompute/
+apigateway/
 ├── crates/                          # Backend core modules (Rust)
-│   ├── keycompute-server/            # Axum HTTP service (integrates all modules)
-│   ├── keycompute-types/             # Shared types and macros
-│   ├── keycompute-db/                # Database ORM and migrations
-│   ├── keycompute-auth/              # Auth & authorization (JWT + API Key + Password)
-│   ├── keycompute-cache/             # Cache abstraction and Redis support
-│   ├── keycompute-ratelimit/         # Rate limiting engine (In-memory/Redis dual backend)
-│   ├── keycompute-pricing/           # Pricing engine (Three-tier + LRU cache)
-│   ├── keycompute-routing/           # Two-layer smart routing engine
-│   ├── keycompute-runtime/           # Runtime (AES-256-GCM encryption + storage abstraction)
-│   ├── keycompute-billing/           # Billing & settlement (Post-stream precise settlement)
-│   ├── keycompute-distribution/      # Referral distribution system
-│   ├── keycompute-observability/     # Observability three pillars
-│   ├── keycompute-config/            # Separate debug-TOML and release-environment loaders
-│   ├── keycompute-emailserver/       # SMTP email service
-│   ├── keycompute-payment/           # Payment integration
-│   │   ├── keycompute-alipay/        # Alipay payment
-│   │   └── keycompute-wechatpay/     # WeChat Pay
+│   ├── apigateway-server/            # Axum HTTP service (integrates all modules)
+│   ├── apigateway-types/             # Shared types and macros
+│   ├── apigateway-db/                # Database ORM and migrations
+│   ├── apigateway-auth/              # Auth & authorization (JWT + API Key + Password)
+│   ├── apigateway-cache/             # Cache abstraction and Redis support
+│   ├── apigateway-ratelimit/         # Rate limiting engine (In-memory/Redis dual backend)
+│   ├── apigateway-pricing/           # Pricing engine (Three-tier + LRU cache)
+│   ├── apigateway-routing/           # Two-layer smart routing engine
+│   ├── apigateway-runtime/           # Runtime (AES-256-GCM encryption + storage abstraction)
+│   ├── apigateway-billing/           # Billing & settlement (Post-stream precise settlement)
+│   ├── apigateway-distribution/      # Referral distribution system
+│   ├── apigateway-observability/     # Observability three pillars
+│   ├── apigateway-config/            # Separate debug-TOML and release-environment loaders
+│   ├── apigateway-emailserver/       # SMTP email service
+│   ├── apigateway-payment/           # Payment integration
+│   │   ├── apigateway-alipay/        # Alipay payment
+│   │   └── apigateway-wechatpay/     # WeChat Pay
 │   ├── llm-gateway/                  # LLM execution gateway (single upstream layer)
 │   ├── llm-protocol/                 # Protocol translation and provider definitions
 │   │   ├── openai/                   # OpenAI-compatible protocol
@@ -349,7 +349,7 @@ revocation, health, API contracts and fresh-schema requirements, and
 [`docs/upstream-channels.md`](docs/upstream-channels.md) for the administration flow.
 
 The Responses API is available through `POST /v1/responses` and a WebSocket
-upgrade on `GET /v1/responses`. KeyCompute's WebSocket mode currently accepts
+upgrade on `GET /v1/responses`. ApiGateway's WebSocket mode currently accepts
 `response.create` events only; connection-control events such as
 `response.steer` and `response.inject` are not supported.
 
@@ -403,7 +403,7 @@ cargo clippy --workspace --exclude desktop --exclude mobile --all-targets --all-
 cargo fmt --all --check
 
 # Release build
-cargo build -p keycompute-server --release
+cargo build -p apigateway-server --release
 ```
 
 ---
@@ -412,8 +412,8 @@ cargo build -p keycompute-server --release
 
 We welcome contributions of all kinds. Please read [CONTRIBUTING.md](CONTRIBUTING.md) to learn how to get involved.
 
-- 🐛 [Report bugs](https://github.com/keycompute/keycompute/issues/new?template=bug_report.yml)
-- 💡 [Feature requests](https://github.com/keycompute/keycompute/issues/new?template=feature_request.yml)
+- 🐛 [Report bugs](https://github.com/keycompute/apigateway/issues/new?template=bug_report.yml)
+- 💡 [Feature requests](https://github.com/keycompute/apigateway/issues/new?template=feature_request.yml)
 - 🔧 [Submit code](CONTRIBUTING.md)
 
 ---
@@ -426,11 +426,11 @@ This project is open sourced under the [MIT](LICENSE) License.
 
 <div align="center">
 
-### 💖 Thanks for using KeyCompute
+### 💖 Thanks for using ApiGateway
 
 If this project helps you, feel free to give it a ⭐️ star.
 
-**[Quick Start](#quick-start)** • **[Report Issues](https://github.com/keycompute/keycompute/issues)** • **[Latest Releases](https://github.com/keycompute/keycompute/releases)**
+**[Quick Start](#quick-start)** • **[Report Issues](https://github.com/keycompute/apigateway/issues)** • **[Latest Releases](https://github.com/keycompute/apigateway/releases)**
 
 </div>
 
@@ -438,7 +438,7 @@ If this project helps you, feel free to give it a ⭐️ star.
 
 Account-pool (`/v1`), passthrough (`/pt/v1`) and NodeDispatch (`/nt/v1`)
 remain distinct execution families. Scoped Chat, Messages and Responses support
-complete native payloads and operation-specific SSE. KeyCompute can additionally
+complete native payloads and operation-specific SSE. ApiGateway can additionally
 manage scoped Responses history, Conversations, background work and cancellation
 without requiring stateful Ollama support. See [native streaming](docs/native-streaming.md)
 and [platform Responses state](docs/scoped-response-state.md) for API operations,

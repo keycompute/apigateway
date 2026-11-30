@@ -1,4 +1,4 @@
-//! KeyCompute 共享 UI 组件库
+//! ApiGateway 共享 UI 组件库
 //!
 //! # 模块结构
 //! - `layout`     — 应用布局（AppShell、Sidebar、Header、Footer）

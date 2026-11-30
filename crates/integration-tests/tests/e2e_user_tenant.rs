@@ -11,7 +11,7 @@ use integration_tests::common::VerificationChain;
 use integration_tests::mocks::database::{
     MockProduceAiKey, MockTenant, MockUser, MockUserTenantDatabase,
 };
-use keycompute_auth::{
+use apigateway_auth::{
     AuthService, JwtValidator, Permission, ProduceAiKeyValidator,
     user::{TenantConfig, TenantInfo, UserInfo, UserService},
 };
@@ -165,7 +165,7 @@ async fn test_user_service_no_database() {
     let user_id = Uuid::new_v4();
     let user = service.load_user(user_id).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "UserService::load_user",
         format!("Global lookup rejected without a primary database: {user:?}"),
         user.is_err(),
@@ -175,7 +175,7 @@ async fn test_user_service_no_database() {
     let tenant_id = Uuid::new_v4();
     let tenant = service.load_tenant(tenant_id).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "UserService::load_tenant",
         format!("Tenant lookup rejected without a primary database: {tenant:?}"),
         tenant.is_err(),
@@ -184,7 +184,7 @@ async fn test_user_service_no_database() {
     // 3. 加载用户和租户
     let pair = service.load_user_and_tenant(user_id, tenant_id).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "UserService::load_user_and_tenant",
         format!("Scoped lookup rejected without a primary database: {pair:?}"),
         pair.is_err(),
@@ -209,16 +209,16 @@ fn test_user_info_functionality() {
         user_id,
         "user@test.com",
         "Test User",
-        keycompute_types::PlatformRole::None,
-        keycompute_types::UserStatus::Active,
+        apigateway_types::PlatformRole::None,
+        apigateway_types::UserStatus::Active,
         0,
     );
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "UserInfo::new",
         format!("User created: {}", user.email),
-        user.email == "user@test.com" && user.platform_role == keycompute_types::PlatformRole::None,
+        user.email == "user@test.com" && user.platform_role == apigateway_types::PlatformRole::None,
     );
 
     // 2. 创建管理员用户
@@ -226,18 +226,18 @@ fn test_user_info_functionality() {
         Uuid::new_v4(),
         "admin@test.com",
         "Admin",
-        keycompute_types::PlatformRole::None,
-        keycompute_types::UserStatus::Active,
+        apigateway_types::PlatformRole::None,
+        apigateway_types::UserStatus::Active,
         0,
     );
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "UserInfo::has_admin_role",
         format!(
             "Tenant role is not represented on global identity: {}",
             admin.platform_role
         ),
-        admin.platform_role == keycompute_types::PlatformRole::None,
+        admin.platform_role == apigateway_types::PlatformRole::None,
     );
 
     // 3. 创建平台 root 身份
@@ -245,15 +245,15 @@ fn test_user_info_functionality() {
         Uuid::new_v4(),
         "system@test.com",
         "Platform Administrator",
-        keycompute_types::PlatformRole::Root,
-        keycompute_types::UserStatus::Active,
+        apigateway_types::PlatformRole::Root,
+        apigateway_types::UserStatus::Active,
         0,
     );
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "UserInfo::system_admin",
         format!("Platform root role: {}", system_admin.platform_role),
-        system_admin.platform_role == keycompute_types::PlatformRole::Root,
+        system_admin.platform_role == apigateway_types::PlatformRole::Root,
     );
 
     chain.print_report();
@@ -270,7 +270,7 @@ fn test_tenant_info_with_config() {
     let tenant = TenantInfo::new(tenant_id, "Test Corp", "test-corp");
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "TenantInfo::new",
         format!("Tenant created: {}", tenant.name),
         tenant.slug == "test-corp" && tenant.is_active(),
@@ -287,7 +287,7 @@ fn test_tenant_info_with_config() {
     };
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "TenantInfo::with_config",
         format!(
             "RPM: {}, TPM: {}",
@@ -312,9 +312,9 @@ fn test_jwt_full_flow() {
     let mut chain = VerificationChain::new();
 
     // 1. 创建验证器
-    let validator = JwtValidator::new("test-secret-key", "keycompute");
+    let validator = JwtValidator::new("test-secret-key", "apigateway");
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "JwtValidator::new",
         "JWT validator created",
         true,
@@ -328,7 +328,7 @@ fn test_jwt_full_flow() {
         .unwrap();
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "JwtValidator::generate_token",
         format!("Token length: {}", token.len()),
         !token.is_empty(),
@@ -337,7 +337,7 @@ fn test_jwt_full_flow() {
     // 3. 验证 Token
     let ctx = validator.validate(&token).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "JwtValidator::validate",
         format!("Validated identity: {}", ctx.user_id),
         ctx.user_id == user_id && ctx.selected_tenant_id == Some(tenant_id),
@@ -345,18 +345,18 @@ fn test_jwt_full_flow() {
 
     // 4. 检查权限
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "AuthContext::has_permission",
         "Identity-only JWT has no authority claims".to_string(),
         !ctx.permissions
-            .contains(&keycompute_auth::Permission::ManageUsers),
+            .contains(&apigateway_auth::Permission::ManageUsers),
     );
 
     // 5. 刷新 Token
     let refreshed = validator.refresh_token(&token).unwrap();
     let refreshed_ctx = validator.validate(&refreshed).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "JwtValidator::refresh_token",
         format!("Refreshed token for user: {}", refreshed_ctx.user_id),
         refreshed_ctx.user_id == user_id,
@@ -380,7 +380,7 @@ async fn test_produce_ai_key_validation_flow_requires_database() {
     // 1. 创建验证器（无数据库）
     let validator = ProduceAiKeyValidator::new();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "ProduceAiKeyValidator::new",
         "Produce AI Key validator created (no database)",
         true,
@@ -389,7 +389,7 @@ async fn test_produce_ai_key_validation_flow_requires_database() {
     // 2. 生成 Key
     let key = ProduceAiKeyValidator::generate_key();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "ProduceAiKeyValidator::generate_key",
         format!("Key prefix: {}", &key[..6]),
         key.starts_with("sk-"),
@@ -398,7 +398,7 @@ async fn test_produce_ai_key_validation_flow_requires_database() {
     // 3. 验证格式
     let invalid_result = validator.validate("invalid-key").await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "ProduceAiKeyValidator::validate_format",
         format!("Invalid format rejected: {}", invalid_result.is_err()),
         invalid_result.is_err(),
@@ -407,7 +407,7 @@ async fn test_produce_ai_key_validation_flow_requires_database() {
     // 4. 验证有效格式的 Key（无数据库连接时应该失败）
     let result = validator.validate(&key).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "ProduceAiKeyValidator::validate (no db)",
         "Valid format key rejected without database connection",
         result.is_err(),
@@ -417,7 +417,7 @@ async fn test_produce_ai_key_validation_flow_requires_database() {
     if let Err(e) = result {
         let err_msg = e.to_string();
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "ProduceAiKeyValidator::error_message",
             format!("Error: {}", err_msg),
             err_msg.contains("not properly configured"),
@@ -427,7 +427,7 @@ async fn test_produce_ai_key_validation_flow_requires_database() {
     // 6. 哈希测试
     let hash = ProduceAiKeyValidator::hash_key(&key);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "ProduceAiKeyValidator::hash_key",
         format!("Hash length: {}", hash.len()),
         hash.len() == 64, // SHA256 hex length
@@ -451,11 +451,11 @@ async fn test_auth_service_integration() {
 
     // 1. 创建 AuthService（无数据库连接）
     let api_validator = ProduceAiKeyValidator::new();
-    let jwt_validator = JwtValidator::new("jwt-secret", "keycompute");
+    let jwt_validator = JwtValidator::new("jwt-secret", "apigateway");
     let auth_service = AuthService::new(api_validator).with_jwt(jwt_validator);
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "AuthService::new",
         "AuthService created with Produce AI Key and JWT support (no database)",
         true,
@@ -465,7 +465,7 @@ async fn test_auth_service_integration() {
     let api_key = ProduceAiKeyValidator::generate_key();
     let api_result = auth_service.verify_api_key(&api_key).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "AuthService::verify_api_key (no db)",
         "API Key rejected without database connection",
         api_result.is_err(),
@@ -474,14 +474,14 @@ async fn test_auth_service_integration() {
     // 3. 结构性验证 JWT（不需要数据库）
     let user_id = Uuid::new_v4();
     let tenant_id = Uuid::new_v4();
-    let jwt_validator = JwtValidator::new("jwt-secret", "keycompute");
+    let jwt_validator = JwtValidator::new("jwt-secret", "apigateway");
     let token = jwt_validator
         .generate_identity_token(user_id, Some(tenant_id), 0, Some(1), Some(1), 3600)
         .unwrap();
     let jwt_ctx = auth_service.verify_jwt(&token).unwrap();
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "AuthService::verify_jwt",
         format!("JWT validated, user: {}", jwt_ctx.user_id),
         jwt_ctx.user_id == user_id,
@@ -490,7 +490,7 @@ async fn test_auth_service_integration() {
     // 4. 自动检测 Token 类型 - API Key（无数据库时应该失败）
     let detected_result = auth_service.verify_token(&api_key).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "AuthService::verify_token (API Key, no db)",
         "API Key auto-detected and rejected without database",
         detected_result.is_err(),
@@ -499,7 +499,7 @@ async fn test_auth_service_integration() {
     // 5. AuthService verification always requires current primary identity state.
     let jwt_detected = auth_service.verify_token(&token).await;
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "AuthService::verify_token (JWT)",
         "JWT rejected without primary identity storage".to_string(),
         jwt_detected.is_err(),
@@ -521,7 +521,7 @@ fn test_permission_system() {
     // 1. 权限字符串转换
     let use_api = Permission::parse("api:use").unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "Permission::from_str",
         format!("Parsed: {:?}", use_api),
         use_api == Permission::UseApi,
@@ -529,37 +529,37 @@ fn test_permission_system() {
 
     // 2. 权限检查
     let user_perms = vec![Permission::UseApi, Permission::ViewUsage];
-    let has_api = keycompute_auth::PermissionChecker::check(
-        keycompute_types::CredentialKind::Jwt,
+    let has_api = apigateway_auth::PermissionChecker::check(
+        apigateway_types::CredentialKind::Jwt,
         &user_perms,
         &Permission::UseApi,
     );
-    let has_manage = keycompute_auth::PermissionChecker::check(
-        keycompute_types::CredentialKind::Jwt,
+    let has_manage = apigateway_auth::PermissionChecker::check(
+        apigateway_types::CredentialKind::Jwt,
         &user_perms,
         &Permission::ManageUsers,
     );
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "PermissionChecker::check",
         format!("User has UseApi: {}, ManageUsers: {}", has_api, has_manage),
         has_api && !has_manage,
     );
 
     // 3. Platform root and tenant admin are distinct authority sources.
-    let admin_perms = keycompute_auth::permissions_for(
-        keycompute_types::CredentialKind::Jwt,
-        keycompute_types::PlatformRole::Root,
+    let admin_perms = apigateway_auth::permissions_for(
+        apigateway_types::CredentialKind::Jwt,
+        apigateway_types::PlatformRole::Root,
         None,
     );
-    let admin_has_manage = keycompute_auth::PermissionChecker::check(
-        keycompute_types::CredentialKind::Jwt,
+    let admin_has_manage = apigateway_auth::PermissionChecker::check(
+        apigateway_types::CredentialKind::Jwt,
         &admin_perms,
         &Permission::ManageUsers,
     );
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "PermissionChecker::admin",
         format!(
             "Admin (with JWT perms) has ManageUsers: {}",
@@ -569,19 +569,19 @@ fn test_permission_system() {
     );
 
     // 4. Tenant membership capabilities come from the verified membership.
-    let user_role = keycompute_auth::permissions_for(
-        keycompute_types::CredentialKind::Jwt,
-        keycompute_types::PlatformRole::None,
-        Some(keycompute_types::TenantRole::Member),
+    let user_role = apigateway_auth::permissions_for(
+        apigateway_types::CredentialKind::Jwt,
+        apigateway_types::PlatformRole::None,
+        Some(apigateway_types::TenantRole::Member),
     );
-    let admin_role = keycompute_auth::permissions_for(
-        keycompute_types::CredentialKind::Jwt,
-        keycompute_types::PlatformRole::None,
-        Some(keycompute_types::TenantRole::Admin),
+    let admin_role = apigateway_auth::permissions_for(
+        apigateway_types::CredentialKind::Jwt,
+        apigateway_types::PlatformRole::None,
+        Some(apigateway_types::TenantRole::Admin),
     );
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "membership::jwt",
         format!(
             "User role: {} perms, Admin: {} perms",

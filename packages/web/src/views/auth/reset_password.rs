@@ -21,7 +21,7 @@ pub fn ResetPassword(token: String) -> Element {
     let site_name = use_memo(move || {
         public_settings_store
             .site_name()
-            .unwrap_or_else(|| "KeyCompute".to_string())
+            .unwrap_or_else(|| "ApiGateway".to_string())
     });
     let document_title = format!("{} · {}", i18n.t("auth.reset_password"), site_name());
 

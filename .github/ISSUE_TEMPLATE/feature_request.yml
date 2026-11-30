@@ -41,7 +41,7 @@ body:
     attributes:
       label: Affected Component
       description: Please specify the module or component this feature relates to
-      placeholder: "e.g., keycompute-server, keycompute-routing, llm-gateway"
+      placeholder: "e.g., apigateway-server, apigateway-routing, llm-gateway"
     validations:
       required: false
 

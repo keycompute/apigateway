@@ -10,13 +10,13 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::models::{distribution_policy as dao, tenant_control::TenantAuthzSnapshot};
-use keycompute_db::{
+use apigateway_db::models::{distribution_policy as dao, tenant_control::TenantAuthzSnapshot};
+use apigateway_db::{
     AuditContext, BeneficiaryScope, CreateDistributionRuleRequest, DbRouter, Tenant,
     TenantDistributionRule, TenantMembership, User,
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,
@@ -47,7 +47,7 @@ impl Fixture {
             .user;
         let root = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("policy-platform-actor-{run}@fixture.invalid"),
                 name: Some("Policy platform actor".into()),
             },
@@ -317,7 +317,7 @@ async fn credentials_foreign_ids_and_root_without_membership_follow_distinct_rou
     assert_eq!(s, StatusCode::OK, "{created}");
     let operator = User::create(
         &f.db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("policy-operator-{}@fixture.invalid", f.run),
             name: Some("Policy operator".into()),
         },
@@ -344,14 +344,14 @@ async fn credentials_foreign_ids_and_root_without_membership_follow_distinct_rou
         .0,
         StatusCode::OK
     );
-    let raw = keycompute_auth::ProduceAiKeyValidator::generate_key();
+    let raw = apigateway_auth::ProduceAiKeyValidator::generate_key();
     integration_tests::db::create_test_api_key(
         &f.db,
-        &keycompute_db::CreateProduceAiKeyRequest {
+        &apigateway_db::CreateProduceAiKeyRequest {
             tenant_id: f.a.id,
             user_id: f.a.admin_user_id,
             name: "inference only".into(),
-            produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&raw),
+            produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&raw),
             produce_ai_key_preview: "sk-fixture-****".into(),
             expires_at: None,
         },
@@ -374,10 +374,10 @@ async fn credentials_foreign_ids_and_root_without_membership_follow_distinct_rou
     let bare = Router::new()
         .route(
             "/api/v1/distribution/rules",
-            post(keycompute_server::handlers::distribution::create_distribution_rule),
+            post(apigateway_server::handlers::distribution::create_distribution_rule),
         )
         .layer(axum::Extension(
-            keycompute_server::extractors::RequestId::new(),
+            apigateway_server::extractors::RequestId::new(),
         ))
         .with_state(f.state.clone());
     assert_eq!(
@@ -777,9 +777,9 @@ async fn changing_future_policy_cannot_rewrite_existing_distribution_or_money() 
     let mut f = Fixture::new().await;
     let row = f.create(f.a.id).await;
     let now = Utc::now();
-    let usage = keycompute_db::UsageLog::create(
+    let usage = apigateway_db::UsageLog::create(
         &f.db,
-        &keycompute_db::CreateUsageLogRequest {
+        &apigateway_db::CreateUsageLogRequest {
             request_id: Uuid::new_v4(),
             tenant_id: f.a.id,
             user_id: f.member.id,
@@ -801,9 +801,9 @@ async fn changing_future_policy_cannot_rewrite_existing_distribution_or_money() 
     )
     .await
     .unwrap();
-    let historical = keycompute_db::DistributionRecord::create(
+    let historical = apigateway_db::DistributionRecord::create(
         &f.db,
-        &keycompute_db::CreateDistributionRecordRequest {
+        &apigateway_db::CreateDistributionRecordRequest {
             usage_log_id: usage.id,
             tenant_id: f.a.id,
             beneficiary_scope: "tenant_member".into(),

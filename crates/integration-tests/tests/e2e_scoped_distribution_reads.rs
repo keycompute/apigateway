@@ -9,14 +9,14 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::models::{
+use apigateway_db::models::{
     distribution_scope::{self as dao, DistributionScope, RecordFilter, RuleFilter},
     referral_display::find_referral_display_page,
     system_setting::setting_keys,
 };
-use keycompute_db::{CreateUsageLogRequest, DbRouter, UsageLog, User};
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{PlatformRole, PlatformScope, TenantRole, TenantScope};
+use apigateway_db::{CreateUsageLogRequest, DbRouter, UsageLog, User};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{PlatformRole, PlatformScope, TenantRole, TenantScope};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -315,14 +315,14 @@ async fn forged_roles_stale_memberships_and_inference_credentials_never_read_rep
             StatusCode::BAD_REQUEST
         );
     }
-    let raw = keycompute_auth::ProduceAiKeyValidator::generate_key();
+    let raw = apigateway_auth::ProduceAiKeyValidator::generate_key();
     integration_tests::db::create_test_api_key(
         &f.db,
-        &keycompute_db::CreateProduceAiKeyRequest {
+        &apigateway_db::CreateProduceAiKeyRequest {
             tenant_id: f.a.id,
             user_id: f.a.admin_user_id,
             name: "distribution-inference-only".into(),
-            produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&raw),
+            produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&raw),
             produce_ai_key_preview: "test-only".into(),
             expires_at: None,
         },
@@ -339,7 +339,7 @@ async fn forged_roles_stale_memberships_and_inference_credentials_never_read_rep
     }
     let operator = User::create(
         &f.db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("distribution-operator-{}@fixture.invalid", f.run),
             name: Some("distribution-operator".into()),
         },
@@ -513,9 +513,9 @@ async fn rule_reports_keep_literal_search_stable_pages_and_current_admin_checks(
     ] {
         integration_tests::db::seed_distribution_rule(
             &f.db,
-            &keycompute_db::CreateDistributionRuleRequest {
+            &apigateway_db::CreateDistributionRuleRequest {
                 tenant_id: tenant,
-                beneficiary_scope: keycompute_db::BeneficiaryScope::Everyone,
+                beneficiary_scope: apigateway_db::BeneficiaryScope::Everyone,
                 beneficiary_id: None,
                 name,
                 description: None,

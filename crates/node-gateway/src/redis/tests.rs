@@ -1,7 +1,7 @@
 //! Real Redis regressions. CI must provide Redis; local runs may omit REDIS_URL.
 use super::*;
 use deadpool_redis::redis::{self, aio::MultiplexedConnection};
-use keycompute_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
 use tokio::{task::JoinHandle, time::timeout};
 
 struct TestRedis {

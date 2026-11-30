@@ -9,8 +9,8 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{DbRouter, Tenant, TenantMembership, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_db::{DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -448,14 +448,14 @@ async fn root_platform_and_inference_boundaries_do_not_depend_on_tenant_selectio
         .0,
         StatusCode::UNAUTHORIZED
     );
-    let key = keycompute_auth::ProduceAiKeyValidator::generate_key();
+    let key = apigateway_auth::ProduceAiKeyValidator::generate_key();
     integration_tests::db::create_test_api_key(
         &f.db,
-        &keycompute_db::CreateProduceAiKeyRequest {
+        &apigateway_db::CreateProduceAiKeyRequest {
             tenant_id: f.a.id,
             user_id: f.a.admin_user_id,
             name: "inference-only".into(),
-            produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&key),
+            produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&key),
             produce_ai_key_preview: "test-only".into(),
             expires_at: None,
         },

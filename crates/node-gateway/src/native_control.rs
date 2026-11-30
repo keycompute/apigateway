@@ -1,8 +1,8 @@
 //! Metadata-only lease checks for cancellation-aware native workers.
 use crate::{NodeGatewayStore, PostgresNodeIndex};
-use keycompute_db::DbError;
-use keycompute_routing::NodeCapabilityIndex;
-use keycompute_types::{
+use apigateway_db::DbError;
+use apigateway_routing::NodeCapabilityIndex;
+use apigateway_types::{
     node::{NodeTaskLeaseStatusRequest, NodeTaskLeaseStatusResponse},
     node_capability::{NativeFeature, NativeRequirements},
     node_native::NodeNativeRequest,

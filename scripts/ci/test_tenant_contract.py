@@ -49,7 +49,7 @@ CACHE_JOB_INVENTORY = """path\tline_at_audit\tsymbol\tkind\tclassification\trequ
 src/example.rs\t0\twork\tjob\tuser-owned resource\tvalidated tenant + user\tfixture
 """
 OBJECT_COVERAGE_INVENTORY = """route\tresource_category\thandler_source\thandler_symbol\tdao_source\tdao_symbol\ttest_file\ttest_symbol
-/api/v1/known\ttenant_resource\tcrates/keycompute-server/src/handlers/example.rs\tknown_handler\tcrates/keycompute-db/src/dao.rs\tScopeDao::find_in_tenant\tcrates/integration-tests/tests/e2e.rs\tcross_tenant_isolation
+/api/v1/known\ttenant_resource\tcrates/apigateway-server/src/handlers/example.rs\tknown_handler\tcrates/apigateway-db/src/dao.rs\tScopeDao::find_in_tenant\tcrates/integration-tests/tests/e2e.rs\tcross_tenant_isolation
 """
 CACHE_JOB_COVERAGE = """path\tsymbol\ttest_file\ttest_symbol
 crates/example/src/lib.rs\twork\tcrates/example/tests/e2e.rs\truntime_scope_test
@@ -163,7 +163,7 @@ let quote = '\\''; let lifetime: &'a str = text; }
     def test_route_inventory_tracks_production_route_literals(self):
         with tempfile.TemporaryDirectory(prefix='kc-route-fixture-') as temp:
             root = Path(temp)
-            source = root / 'crates/keycompute-server/src/router.rs'
+            source = root / 'crates/apigateway-server/src/router.rs'
             source.parent.mkdir(parents=True)
             source.write_text(
                 'Router::new().route("/api/v1/known", get(handler))\n'
@@ -171,7 +171,7 @@ let quote = '\\''; let lifetime: &'a str = text; }
             )
             (root / 'docs').mkdir()
             row = (
-                '/api/v1/known\tcrates/keycompute-server/src/router.rs\t1\t'
+                '/api/v1/known\tcrates/apigateway-server/src/router.rs\t1\t'
                 'platform_resource\tplatform fixture\tunchanged\n'
             )
             (root / 'docs/tenant-route-inventory.tsv').write_text(ROUTE_INVENTORY + row)
@@ -249,11 +249,11 @@ let quote = '\\''; let lifetime: &'a str = text; }
         with tempfile.TemporaryDirectory(prefix='kc-object-coverage-fixture-') as temp:
             root = Path(temp)
             (root / 'docs').mkdir()
-            (root / 'crates/keycompute-db/src').mkdir(parents=True)
-            (root / 'crates/keycompute-server/src/handlers').mkdir(parents=True)
+            (root / 'crates/apigateway-db/src').mkdir(parents=True)
+            (root / 'crates/apigateway-server/src/handlers').mkdir(parents=True)
             (root / 'crates/integration-tests/tests').mkdir(parents=True)
-            (root / 'crates/keycompute-server/src/handlers/example.rs').write_text('fn known_handler() {}\n')
-            (root / 'crates/keycompute-db/src/dao.rs').write_text('ScopeDao::find_in_tenant;\n')
+            (root / 'crates/apigateway-server/src/handlers/example.rs').write_text('fn known_handler() {}\n')
+            (root / 'crates/apigateway-db/src/dao.rs').write_text('ScopeDao::find_in_tenant;\n')
             (root / 'crates/integration-tests/tests/e2e.rs').write_text('fn cross_tenant_isolation() {}\n')
             (root / 'docs/tenant-route-inventory.tsv').write_text(
                 'existing_path\tsource_file\tline_at_audit\tresource_category\tauthority_contract\tcanonical_target\n'
@@ -327,8 +327,8 @@ let quote = '\\''; let lifetime: &'a str = text; }
 
     def test_workflow_runs_the_guard_and_triggers_for_schema_inventory_and_exclusions(self):
         root = Path(__file__).resolve().parents[2]
-        workflow = (root/'.github/workflows/keycompute.yml').read_text()
-        for path in ('crates/keycompute-db/migrations/**', 'docs/tenant-schema-inventory.tsv',
+        workflow = (root/'.github/workflows/apigateway.yml').read_text()
+        for path in ('crates/apigateway-db/migrations/**', 'docs/tenant-schema-inventory.tsv',
                      'docs/tenant-route-inventory.tsv', 'docs/tenant-cache-job-inventory.tsv',
                      'docs/tenant-object-coverage.tsv', 'docs/tenant-cache-job-coverage.tsv',
                      'docs/tenant-dynamic-sql-review.tsv', '.gitignore'):
@@ -339,9 +339,9 @@ let quote = '\\''; let lifetime: &'a str = text; }
     def test_repository_rejects_extra_migrations(self):
         with tempfile.TemporaryDirectory(prefix='kc-contract-fixture-') as temp:
             root = Path(temp)
-            (root/'crates/keycompute-db/migrations').mkdir(parents=True)
+            (root/'crates/apigateway-db/migrations').mkdir(parents=True)
             (root/'docs').mkdir()
-            (root/'crates/keycompute-db/migrations/001_init.sql').write_text(SCHEMA)
+            (root/'crates/apigateway-db/migrations/001_init.sql').write_text(SCHEMA)
             (root/'docs/tenant-schema-inventory.tsv').write_text(INVENTORY)
             (root/'docs/tenant-route-inventory.tsv').write_text(ROUTE_INVENTORY)
             (root/'src').mkdir()
@@ -365,7 +365,7 @@ let quote = '\\''; let lifetime: &'a str = text; }
             )
             (root/'Cargo.toml').write_text('[workspace]\nmembers = ["crates/example"]\n')
             tracked = '\0'.join([
-                'crates/keycompute-db/migrations/001_init.sql',
+                'crates/apigateway-db/migrations/001_init.sql',
                 'docs/tenant-schema-inventory.tsv',
                 'docs/tenant-route-inventory.tsv',
                 'docs/tenant-cache-job-inventory.tsv',
@@ -373,7 +373,7 @@ let quote = '\\''; let lifetime: &'a str = text; }
             ]).encode() + b'\0'
             with patch.object(check.subprocess, 'check_output', return_value=tracked):
                 self.assertTrue(check.check_repository(root)['passed'])
-                extra = root/'crates/keycompute-db/migrations/002_compat.sql'
+                extra = root/'crates/apigateway-db/migrations/002_compat.sql'
                 extra.write_text('-- should never be loaded')
                 self.assertFalse(check.check_repository(root)['passed'])
                 extra.unlink()

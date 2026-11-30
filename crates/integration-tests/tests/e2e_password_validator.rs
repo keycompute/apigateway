@@ -7,7 +7,7 @@
 //! - 边界条件测试
 
 use integration_tests::common::VerificationChain;
-use keycompute_auth::password::{EmailValidator, PasswordValidator};
+use apigateway_auth::password::{EmailValidator, PasswordValidator};
 
 /// 测试密码验证器默认配置
 #[test]
@@ -27,7 +27,7 @@ fn test_password_validator_default() {
     for pwd in valid_passwords {
         let result = validator.validate(pwd);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "validate_valid",
             format!("密码 '{}' 验证通过", &pwd[..8]),
             result.is_ok(),
@@ -50,21 +50,21 @@ fn test_password_length_validation() {
     let above_min = "Ab1!defghij"; // 11 characters
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "length_exact_min",
         format!("最小长度(8): {}", exact_min.len()),
         validator.validate(exact_min).is_ok(),
     );
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "length_below_min",
         format!("低于最小长度(7): {}", below_min.len()),
         validator.validate(below_min).is_err(),
     );
 
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "length_above_min",
         format!("超过最小长度(11): {}", above_min.len()),
         validator.validate(above_min).is_ok(),
@@ -73,7 +73,7 @@ fn test_password_length_validation() {
     // 2. 长密码测试
     let long_password = "A1!".to_owned() + &"a".repeat(100);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "length_long_password",
         "长密码 (103): 验证通过".to_string(),
         validator.validate(&long_password).is_ok(),
@@ -91,7 +91,7 @@ fn test_password_character_types() {
 
     // 1. 缺少大写字母
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "missing_uppercase",
         "缺少大写: 'securepass123!'",
         validator.validate("securepass123!").is_err(),
@@ -99,7 +99,7 @@ fn test_password_character_types() {
 
     // 2. 缺少小写字母
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "missing_lowercase",
         "缺少小写: 'SECUREPASS123!'",
         validator.validate("SECUREPASS123!").is_err(),
@@ -107,7 +107,7 @@ fn test_password_character_types() {
 
     // 3. 缺少数字
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "missing_digit",
         "缺少数字: 'SecurePass!!'",
         validator.validate("SecurePass!!").is_err(),
@@ -115,7 +115,7 @@ fn test_password_character_types() {
 
     // 4. 缺少特殊字符
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "missing_special",
         "缺少特殊字符: 'SecurePass123'",
         validator.validate("SecurePass123").is_err(),
@@ -123,7 +123,7 @@ fn test_password_character_types() {
 
     // 5. 同时缺少多种类型
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "missing_multiple",
         "缺少多种: 'password'",
         validator.validate("password").is_err(),
@@ -141,13 +141,13 @@ fn test_password_validator_custom() {
     // 1. 仅检查长度的宽松模式
     let lenient = PasswordValidator::lenient();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "lenient_valid",
         "宽松模式: 'simplepassword' 通过",
         lenient.validate("simplepassword").is_ok(),
     );
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "lenient_invalid",
         "宽松模式: 'short' 拒绝",
         lenient.validate("short").is_err(),
@@ -156,13 +156,13 @@ fn test_password_validator_custom() {
     // 2. 自定义最小长度
     let custom_length = PasswordValidator::new().with_min_length(12);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "custom_length_valid",
         "最小长度12: 'SecurePass123!' 通过",
         custom_length.validate("SecurePass123!").is_ok(),
     );
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "custom_length_invalid",
         "最小长度12: 'Secure1!' 拒绝",
         custom_length.validate("Secure1!").is_err(),
@@ -171,7 +171,7 @@ fn test_password_validator_custom() {
     // 3. 禁用特殊字符要求
     let no_special = PasswordValidator::new().with_special(false);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "no_special_valid",
         "无特殊字符要求: 'SecurePass123' 通过",
         no_special.validate("SecurePass123").is_ok(),
@@ -180,7 +180,7 @@ fn test_password_validator_custom() {
     // 4. 禁用数字要求
     let no_digit = PasswordValidator::new().with_digit(false);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "no_digit_valid",
         "无数字要求: 'SecurePass!!' 通过",
         no_digit.validate("SecurePass!!").is_ok(),
@@ -192,7 +192,7 @@ fn test_password_validator_custom() {
         .with_uppercase(false)
         .with_special(false);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "combined_custom",
         "组合自定义: 'simple123' 通过",
         combined.validate("simple123").is_ok(),
@@ -210,7 +210,7 @@ fn test_password_is_valid_quick() {
 
     // 1. 快速验证有效密码
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "is_valid_true",
         "快速验证: 'SecurePass123!' 为 true",
         validator.is_valid("SecurePass123!"),
@@ -218,7 +218,7 @@ fn test_password_is_valid_quick() {
 
     // 2. 快速验证无效密码
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "is_valid_false",
         "快速验证: 'weak' 为 false",
         !validator.is_valid("weak"),
@@ -250,7 +250,7 @@ fn test_email_validator_valid() {
     for email in valid_emails {
         let result = validator.validate(email);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "email_valid",
             format!("邮箱 '{}' 验证通过", email),
             result.is_ok(),
@@ -283,7 +283,7 @@ fn test_email_validator_invalid() {
     for (email, reason) in invalid_emails {
         let result = validator.validate(email);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "email_invalid",
             format!("拒绝 '{}': {}", email, reason),
             result.is_err(),
@@ -302,7 +302,7 @@ fn test_email_normalization() {
 
     // 1. 大小写转换
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "normalize_lowercase",
         "'User@Example.COM' -> 'user@example.com'",
         validator.normalize("User@Example.COM") == "user@example.com",
@@ -310,7 +310,7 @@ fn test_email_normalization() {
 
     // 2. 去除首尾空格
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "normalize_trim",
         "'  user@example.com  ' -> 'user@example.com'",
         validator.normalize("  user@example.com  ") == "user@example.com",
@@ -318,7 +318,7 @@ fn test_email_normalization() {
 
     // 3. 组合情况
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "normalize_combined",
         "'  USER@EXAMPLE.COM  ' -> 'user@example.com'",
         validator.normalize("  USER@EXAMPLE.COM  ") == "user@example.com",
@@ -327,7 +327,7 @@ fn test_email_normalization() {
     // 4. 规范化后验证
     let normalized = validator.normalize("  User@Example.COM  ");
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "validate_normalized",
         "规范化后的邮箱验证通过",
         validator.validate(&normalized).is_ok(),
@@ -346,7 +346,7 @@ fn test_email_length_validation() {
     // 1. 正常长度邮箱
     let normal_email = "user@example.com";
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_normal_length",
         format!("正常长度({}): 通过", normal_email.len()),
         validator.validate(normal_email).is_ok(),
@@ -356,7 +356,7 @@ fn test_email_length_validation() {
     let long_local = "a".repeat(250);
     let long_email = format!("{}@example.com", long_local);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_too_long",
         format!("超长邮箱({}): 拒绝", long_email.len()),
         validator.validate(&long_email).is_err(),
@@ -366,7 +366,7 @@ fn test_email_length_validation() {
     let boundary_local = "a".repeat(243); // 243 + 12 (@example.com) = 255
     let boundary_email = format!("{}@example.com", boundary_local);
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_boundary",
         format!("边界长度({}): 通过", boundary_email.len()),
         validator.validate(&boundary_email).is_ok(),
@@ -384,7 +384,7 @@ fn test_email_is_valid_quick() {
 
     // 1. 快速验证有效邮箱
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_is_valid_true",
         "快速验证: 'user@example.com' 为 true",
         validator.is_valid("user@example.com"),
@@ -392,7 +392,7 @@ fn test_email_is_valid_quick() {
 
     // 2. 快速验证无效邮箱
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_is_valid_false",
         "快速验证: 'invalid' 为 false",
         !validator.is_valid("invalid"),
@@ -400,7 +400,7 @@ fn test_email_is_valid_quick() {
 
     // 3. 空邮箱
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_is_valid_empty",
         "快速验证: '' 为 false",
         !validator.is_valid(""),
@@ -430,7 +430,7 @@ fn test_password_special_characters() {
     for pwd in special_passwords {
         let result = validator.validate(pwd);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "special_char",
             format!("特殊字符 '{}' 通过", &pwd[7..9]),
             result.is_ok(),
@@ -449,7 +449,7 @@ fn test_validator_default_impl() {
     // 1. PasswordValidator 默认
     let default_pwd: PasswordValidator = Default::default();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "password_default",
         "PasswordValidator Default 创建成功",
         default_pwd.is_valid("SecurePass123!"),
@@ -458,7 +458,7 @@ fn test_validator_default_impl() {
     // 2. EmailValidator 默认
     let default_email: EmailValidator = Default::default();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "email_default",
         "EmailValidator Default 创建成功",
         default_email.is_valid("user@example.com"),
@@ -480,7 +480,7 @@ fn test_validation_error_messages() {
     if let Err(e) = pwd_result {
         let error_msg = format!("{}", e);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "password_error_message",
             format!("密码错误包含长度提示: {}", error_msg.contains("长度")),
             error_msg.contains("长度"),
@@ -492,7 +492,7 @@ fn test_validation_error_messages() {
     if let Err(e) = email_result {
         let error_msg = format!("{}", e);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "email_error_message",
             format!("邮箱错误包含格式提示: {}", error_msg.contains("格式")),
             error_msg.contains("格式"),
@@ -504,7 +504,7 @@ fn test_validation_error_messages() {
     if let Err(e) = empty_result {
         let error_msg = format!("{}", e);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "empty_email_error",
             format!("空邮箱错误包含不能为空: {}", error_msg.contains("不能为空")),
             error_msg.contains("不能为空"),

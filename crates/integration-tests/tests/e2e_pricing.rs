@@ -3,8 +3,8 @@
 //! 验证定价服务：价格快照、成本计算
 
 use integration_tests::common::VerificationChain;
-use keycompute_pricing::PricingService;
-use keycompute_types::PricingSnapshot;
+use apigateway_pricing::PricingService;
+use apigateway_types::PricingSnapshot;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -16,7 +16,7 @@ async fn test_pricing_service_flow() {
     // 1. 创建 Pricing 服务
     let service = PricingService::new();
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingService::new",
         "Pricing service created",
         true,
@@ -30,7 +30,7 @@ async fn test_pricing_service_flow() {
         .unwrap();
 
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingService::create_snapshot",
         format!("Snapshot model: {}", snapshot.model_name),
         snapshot.model_name == "gpt-4o",
@@ -38,19 +38,19 @@ async fn test_pricing_service_flow() {
 
     // 3. 验证价格快照字段
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingSnapshot::currency",
         format!("Currency: {}", snapshot.currency),
         !snapshot.currency.is_empty(),
     );
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingSnapshot::input_price",
         format!("Input price per 1k: {:?}", snapshot.input_price_per_1k),
         snapshot.input_price_per_1k > Decimal::ZERO,
     );
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingSnapshot::output_price",
         format!("Output price per 1k: {:?}", snapshot.output_price_per_1k),
         snapshot.output_price_per_1k > Decimal::ZERO,
@@ -74,7 +74,7 @@ fn test_pricing_snapshot_immutability() {
     };
 
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "PricingSnapshot::create",
         "Snapshot created",
         true,
@@ -83,7 +83,7 @@ fn test_pricing_snapshot_immutability() {
     // 2. 验证克隆
     let snapshot_clone = snapshot.clone();
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "PricingSnapshot::clone",
         format!("Clone model: {}", snapshot_clone.model_name),
         snapshot_clone.model_name == snapshot.model_name,
@@ -125,21 +125,21 @@ fn test_pricing_cost_calculation() {
     let total_cost = input_cost + output_cost;
 
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "calculate_input_cost",
         format!("Input cost (1000 tokens): {:?}", input_cost),
         input_cost == Decimal::from(1),
     );
 
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "calculate_output_cost",
         format!("Output cost (500 tokens): {:?}", output_cost),
         output_cost == Decimal::from(1),
     );
 
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "calculate_total_cost",
         format!("Total cost: {:?}", total_cost),
         total_cost == Decimal::from(2),
@@ -168,14 +168,14 @@ async fn test_pricing_model_variations() {
         .unwrap();
 
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingService::gpt4o_snapshot",
         format!("GPT-4o input price: {:?}", gpt4o.input_price_per_1k),
         gpt4o.input_price_per_1k > Decimal::ZERO,
     );
 
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingService::gpt35_snapshot",
         format!("GPT-3.5 input price: {:?}", gpt35.input_price_per_1k),
         gpt35.input_price_per_1k > Decimal::ZERO,
@@ -183,7 +183,7 @@ async fn test_pricing_model_variations() {
 
     // 2. 验证模型名称
     chain.add_step(
-        "keycompute-pricing",
+        "apigateway-pricing",
         "PricingSnapshot::model_names",
         format!("Models: {} vs {}", gpt4o.model_name, gpt35.model_name),
         gpt4o.model_name != gpt35.model_name,

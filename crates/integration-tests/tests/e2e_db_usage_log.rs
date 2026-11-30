@@ -7,7 +7,7 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_db::{CreateProduceAiKeyRequest, CreateUsageLogRequest, UsageLog};
+use apigateway_db::{CreateProduceAiKeyRequest, CreateUsageLogRequest, UsageLog};
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -70,7 +70,7 @@ mod tests {
         .await;
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "UsageLog::create",
             format!("UsageLog created: {:?}", usage_log.as_ref().map(|l| l.id)),
             usage_log.is_ok(),
@@ -80,7 +80,7 @@ mod tests {
 
         // 3. 验证字段
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "verify_usage_log_fields",
             format!(
                 "Input: {}, Output: {}, Total: {}",
@@ -94,18 +94,18 @@ mod tests {
         // 4. 查找 UsageLog (by request_id)
         let found = UsageLog::find_by_request_id(&pool, request_id).await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "UsageLog::find_by_request_id",
             "UsageLog found by request_id",
             found.is_ok() && found.as_ref().unwrap().is_some(),
         );
 
         // 5. 查找租户的 UsageLog
-        let tenant_logs = keycompute_db::models::usage_log::TenantUsageScope::new(
-            keycompute_types::TenantScope::checked(
+        let tenant_logs = apigateway_db::models::usage_log::TenantUsageScope::new(
+            apigateway_types::TenantScope::checked(
                 tenant.id,
                 tenant.admin_user_id,
-                keycompute_types::TenantRole::Admin,
+                apigateway_types::TenantRole::Admin,
             )
             .unwrap(),
         )
@@ -113,7 +113,7 @@ mod tests {
         .list(&pool, None, None, 100, 0)
         .await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "UsageLog::find_by_tenant",
             format!(
                 "Found {} logs for tenant",
@@ -123,11 +123,11 @@ mod tests {
         );
 
         // 6. 获取租户统计
-        let stats = keycompute_db::models::usage_log::TenantUsageScope::new(
-            keycompute_types::TenantScope::checked(
+        let stats = apigateway_db::models::usage_log::TenantUsageScope::new(
+            apigateway_types::TenantScope::checked(
                 tenant.id,
                 tenant.admin_user_id,
-                keycompute_types::TenantRole::Admin,
+                apigateway_types::TenantRole::Admin,
             )
             .unwrap(),
         )
@@ -139,7 +139,7 @@ mod tests {
         )
         .await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "UsageLog::get_stats_by_tenant",
             format!(
                 "Stats: {:?} requests",
@@ -149,11 +149,11 @@ mod tests {
         );
 
         // 7. 获取用户统计
-        let user_stats = keycompute_db::models::usage_log::UserUsageScope::new(user.scope())
+        let user_stats = apigateway_db::models::usage_log::UserUsageScope::new(user.scope())
             .all_time_stats(&pool)
             .await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "UsageLog::get_user_stats",
             format!(
                 "User stats: {:?} requests, {:?} tokens",
@@ -187,7 +187,7 @@ mod tests {
         let tenant2 = create_test_tenant(&pool, "isolation-2", &test_id).await;
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "create_two_tenants",
             format!("Created tenants: {} and {}", tenant1.name, tenant2.name),
             tenant1.id != tenant2.id,
@@ -198,7 +198,7 @@ mod tests {
         let user2 = create_test_user(&pool, tenant2.id, "isolation-2", &test_id).await;
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "create_users_in_tenants",
             format!(
                 "User1 in tenant1: {}, User2 in tenant2: {}",
@@ -212,7 +212,7 @@ mod tests {
         let tenant2_users = integration_tests::db::list_test_members(&pool, tenant2.id).await;
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "verify_tenant_isolation",
             format!(
                 "Tenant1: {} users, Tenant2: {} users",
@@ -257,7 +257,7 @@ mod tests {
             .unwrap_or(false);
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "verify_cross_tenant_blocked",
             "Cross-tenant access blocked",
             !tenant2_has_user1,

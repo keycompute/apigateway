@@ -3,12 +3,12 @@
 //! These types are shared with the server so the console can render availability
 //! and next actions without inventing provider credentials or health claims.
 
-use keycompute_types::{BindingAccountOption, BindingAccountOptions, ModelCatalogPage};
+use apigateway_types::{BindingAccountOption, BindingAccountOptions, ModelCatalogPage};
 use serde::Serialize;
 
 use crate::api::common::encode_query_value;
 
-pub use keycompute_types::{
+pub use apigateway_types::{
     BindingAccountOption as SharedBindingAccountOption,
     BindingAccountOptions as SharedBindingAccountOptions, ModelAccessMode,
     ModelAccessMode as SharedModelAccessMode, ModelAvailability, ModelCatalogEntry,

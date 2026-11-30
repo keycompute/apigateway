@@ -4,13 +4,13 @@
 
 use crate::{config::NodeGatewayAppConfig, trace::node_completion_finish};
 use chrono::{DateTime, Utc};
-use keycompute_db::DbError;
-use keycompute_db::DbRouter;
-use keycompute_db::models::{
+use apigateway_db::DbError;
+use apigateway_db::DbRouter;
+use apigateway_db::models::{
     node::*, node_session::*, node_task::*, node_task_submission::*, tenant::Tenant,
     tenant_membership::TenantMembership, user::User, user_node_gateway_token::*,
 };
-use keycompute_types::node::*;
+use apigateway_types::node::*;
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, DbBackend, FromQueryResult, Statement, TransactionTrait,
 };
@@ -168,7 +168,7 @@ impl NodeGatewayStore {
                 "invalid native model/runtime declaration".into(),
             ));
         }
-        keycompute_types::node_capability::validate_profiles(
+        apigateway_types::node_capability::validate_profiles(
             &caps.native_profiles,
             &models,
             &caps.native_operations,
@@ -241,7 +241,7 @@ impl NodeGatewayStore {
             NodeSession::create(
                 &tx,
                 &CreateNodeSessionRequest {
-                    scope: keycompute_db::NodeSessionScope::for_node(&node),
+                    scope: apigateway_db::NodeSessionScope::for_node(&node),
                     session_token_hash: hash,
                     expires_at: Utc::now() + self.config.session_ttl(),
                     accepted_models_json: serde_json::json!(
@@ -452,7 +452,7 @@ impl NodeGatewayStore {
             .collect();
 
         let create_session_req = CreateNodeSessionRequest {
-            scope: keycompute_db::NodeSessionScope::for_node(&node),
+            scope: apigateway_db::NodeSessionScope::for_node(&node),
             session_token_hash,
             expires_at,
             accepted_models_json: serde_json::to_value(&accepted_models)
@@ -1386,7 +1386,7 @@ impl NodeGatewayStore {
         node_id: Uuid,
         session_id: Uuid,
         lease_id: Uuid,
-        response: keycompute_types::ChatCompletionResponse,
+        response: apigateway_types::ChatCompletionResponse,
     ) -> Result<NodeTaskCompleteResponse, DbError> {
         let response_json =
             serde_json::to_value(&response).map_err(|e| DbError::Other(e.to_string()))?;
@@ -1419,7 +1419,7 @@ impl NodeGatewayStore {
         node_id: Uuid,
         session_id: Uuid,
         lease_id: Uuid,
-        image_response: keycompute_types::node::ImageGenerationResponse,
+        image_response: apigateway_types::node::ImageGenerationResponse,
     ) -> Result<NodeTaskCompleteResponse, DbError> {
         // 对大体积图片响应记录告警日志
         let b64_total_chars: usize = image_response
@@ -1463,15 +1463,15 @@ impl NodeGatewayStore {
         _node_id: Uuid,
         session_id: Uuid,
         _lease_id: Uuid,
-        response: keycompute_types::node_native::NodeNativeHttpResult,
+        response: apigateway_types::node_native::NodeNativeHttpResult,
     ) -> Result<NodeTaskCompleteResponse, DbError> {
         let session = NodeSession::find_in_scope(tx, NodeSessionScope::for_node(node), session_id)
             .await?
             .ok_or_else(|| DbError::not_found("Session", session_id.to_string()))?;
-        let profiles: Vec<keycompute_types::node_capability::NativeModelProfile> =
+        let profiles: Vec<apigateway_types::node_capability::NativeModelProfile> =
             serde_json::from_value(session.native_profiles_json)
                 .map_err(|_| DbError::Other("invalid native session profiles".into()))?;
-        let requirements: keycompute_types::node_capability::NativeRequirements =
+        let requirements: apigateway_types::node_capability::NativeRequirements =
             serde_json::from_value(
                 task.native_requirements_json
                     .clone()
@@ -1485,7 +1485,7 @@ impl NodeGatewayStore {
         profile
             .validate_result(&response)
             .map_err(|e| DbError::Other(e.into()))?;
-        let request = serde_json::from_value::<keycompute_types::node_native::NodeNativeRequest>(
+        let request = serde_json::from_value::<apigateway_types::node_native::NodeNativeRequest>(
             task.payload_json
                 .get("native")
                 .cloned()
@@ -1536,9 +1536,9 @@ impl NodeGatewayStore {
         node_id: Uuid,
         session_id: Uuid,
         lease_id: Uuid,
-        summary: keycompute_types::node_stream::NodeNativeStreamSummary,
+        summary: apigateway_types::node_stream::NodeNativeStreamSummary,
     ) -> Result<NodeTaskCompleteResponse, DbError> {
-        let request = serde_json::from_value::<keycompute_types::node_native::NodeNativeRequest>(
+        let request = serde_json::from_value::<apigateway_types::node_native::NodeNativeRequest>(
             task.payload_json
                 .get("native")
                 .cloned()
@@ -1546,14 +1546,14 @@ impl NodeGatewayStore {
         )
         .map_err(|_| DbError::Other("invalid native task payload".into()))?;
         let expected_protocol = match request.operation {
-            keycompute_types::node_native::NodeNativeOperation::Chat => {
-                keycompute_types::node_stream::NativeStreamProtocol::Chat
+            apigateway_types::node_native::NodeNativeOperation::Chat => {
+                apigateway_types::node_stream::NativeStreamProtocol::Chat
             }
-            keycompute_types::node_native::NodeNativeOperation::Messages => {
-                keycompute_types::node_stream::NativeStreamProtocol::Messages
+            apigateway_types::node_native::NodeNativeOperation::Messages => {
+                apigateway_types::node_stream::NativeStreamProtocol::Messages
             }
-            keycompute_types::node_native::NodeNativeOperation::Responses => {
-                keycompute_types::node_stream::NativeStreamProtocol::Responses
+            apigateway_types::node_native::NodeNativeOperation::Responses => {
+                apigateway_types::node_stream::NativeStreamProtocol::Responses
             }
         };
         if request
@@ -1571,15 +1571,15 @@ impl NodeGatewayStore {
             "SELECT summary_json,node_id,session_id FROM node_native_streams WHERE task_id=$1 AND lease_id=$2 AND node_id=$3 AND session_id=$4 AND state='terminal'",
             [task.id.into(),lease_id.into(),node_id.into(),session_id.into()])).await?
             .ok_or_else(||DbError::Other("native_stream_terminal_not_recorded".into()))?;
-        let verified: keycompute_types::node_stream::NodeNativeStreamSummary =
+        let verified: apigateway_types::node_stream::NodeNativeStreamSummary =
             serde_json::from_value(recorded.try_get("", "summary_json")?)
                 .map_err(|_| DbError::Other("native_stream_terminal_invalid".into()))?;
         if summary != verified
             || !matches!(
                 summary.terminal_outcome,
                 Some(
-                    keycompute_types::node_stream::NativeStreamTerminalOutcome::Complete
-                        | keycompute_types::node_stream::NativeStreamTerminalOutcome::Incomplete
+                    apigateway_types::node_stream::NativeStreamTerminalOutcome::Complete
+                        | apigateway_types::node_stream::NativeStreamTerminalOutcome::Incomplete
                 )
             )
         {
@@ -2017,11 +2017,11 @@ impl NodeGatewayStore {
             return Err(DbError::Other("streaming uses event cancellation".into()));
         }
         let mut required =
-            keycompute_types::node_capability::NativeRequirements::from_request(native)
+            apigateway_types::node_capability::NativeRequirements::from_request(native)
                 .map_err(|e| DbError::Other(e.into()))?;
         required
             .features
-            .push(keycompute_types::node_capability::NativeFeature::Cancellation);
+            .push(apigateway_types::node_capability::NativeFeature::Cancellation);
         let deadline_at = Utc::now() + self.config.task_deadline();
         let request = CreateNodeTaskRequest {
             request_id: payload.request_id,
@@ -2064,7 +2064,7 @@ mod tests {
     use super::{
         ACTIVE_NODE_SESSION_FOR_UPDATE_SQL, NODE_TENANT_FOR_UPDATE_SQL, result_matches_payload,
     };
-    use keycompute_types::{ChatCompletionRequest, node::*};
+    use apigateway_types::{ChatCompletionRequest, node::*};
     use uuid::Uuid;
 
     #[test]
@@ -2088,11 +2088,11 @@ mod tests {
     #[test]
     fn successful_result_type_must_match_the_task_payload() {
         let user = uuid::Uuid::new_v4();
-        let proof = keycompute_types::DispatchIdentity {
+        let proof = apigateway_types::DispatchIdentity {
             tenant_id: uuid::Uuid::new_v4(),
             actor_user_id: user,
             resource_owner_user_id: user,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
             api_key_id: None,
             token_version: 0,
             tenant_authz_version: 1,

@@ -65,9 +65,9 @@ def settings_from_args(args):
 
 def nginx_config(source,replicas):
     bounded(replicas,1,4,'replicas')
-    if source.count('server keycompute-server:3000;')!=1 or source.count('listen       80;')!=1:
+    if source.count('server apigateway-server:3000;')!=1 or source.count('listen       80;')!=1:
         raise ValueError('review changed Nginx upstream/listen layout before using this lab')
-    source=source.replace('server keycompute-server:3000;', '\n        '.join('server gw'+str(i)+':3000;' for i in range(replicas)))
+    source=source.replace('server apigateway-server:3000;', '\n        '.join('server gw'+str(i)+':3000;' for i in range(replicas)))
     # Retain the internal port 80 health check inherited from the web image.
     # Only 443 is published and the load client always verifies and uses TLS.
     return source.replace('listen       80;', 'listen       80;\n        listen 443 ssl;\n        ssl_certificate /cert/cert.pem;\n        ssl_certificate_key /cert/key.pem;',1)
@@ -95,7 +95,7 @@ class Lab:
             'scope':'isolated production server processes + TLS/Nginx + persistent Redis + PostgreSQL; local synthetic model',
             'limitations':['single host with unrelated host activity','local model is not real inference',
                 'fixed operating point is not maximum capacity','self-signed lab CA, not production PKI'],
-            'schema':'keycompute-capacity-lab-v1','state':'initializing','resources':{}}
+            'schema':'apigateway-capacity-lab-v1','state':'initializing','resources':{}}
         self.db_password=secrets.token_urlsafe(24)
         self.secret=secrets.token_urlsafe(40)
         self.crypto=base64.b64encode(secrets.token_bytes(32)).decode()
@@ -104,13 +104,13 @@ class Lab:
     def owned(self,kind,name):
         metadata=json.loads(run(['docker',kind,'inspect',name]).stdout)[0]
         labels=metadata.get('Labels',{}) if kind=='network' else metadata.get('Config',{}).get('Labels',{})
-        if labels.get('keycompute.capacity_run')!=self.tag:raise RuntimeError('refusing action on an unowned resource')
+        if labels.get('apigateway.capacity_run')!=self.tag:raise RuntimeError('refusing action on an unowned resource')
         return metadata
     def container(self,role,image,command, *, env=None,cpu=1,memory='256m',mounts=(),ports=()):
         name=self.name(role)
         if run(['docker','container','inspect',name],check=False).returncode==0:raise RuntimeError('container name collision')
         args=['docker','create','--name',name,'--network',self.network,'--network-alias',role,
-              '--label','keycompute.capacity_run='+self.tag,'--cpus',str(cpu),'--memory',memory,
+              '--label','apigateway.capacity_run='+self.tag,'--cpus',str(cpu),'--memory',memory,
               '--pids-limit','1024','--log-opt','max-size=20m','--log-opt','max-file=2']
         if env:
             env_path=self.private/(role+'.env')
@@ -159,7 +159,7 @@ class Lab:
             shutil.copyfile(source,self.private/role);(self.private/role).chmod(0o500)
         # Only the user explicitly supplied binaries are executed; no old server
         # executable from the runtime image is used.
-        run(['docker','network','create','--internal','--label','keycompute.capacity_run='+self.tag,self.network]);self.network_created=True
+        run(['docker','network','create','--internal','--label','apigateway.capacity_run='+self.tag,self.network]);self.network_created=True
         self.container('postgres',self.images['postgres'],['postgres','-c','shared_preload_libraries=pg_stat_statements',
             '-c','pg_stat_statements.track=all','-c','track_io_timing=on','-c','track_wal_io_timing=on'],
             env={'POSTGRES_PASSWORD':self.db_password,'POSTGRES_DB':self.database},cpu=1,memory='512m')
@@ -171,7 +171,7 @@ class Lab:
             if self.exec('postgres',['pg_isready','-U','postgres','-d',self.database],check=False).returncode==0:break
             time.sleep(.1)
         else:raise TimeoutError('PostgreSQL did not start')
-        self.exec('redis',['redis-cli','SET','keycompute:capacity:run',str(self.id)])
+        self.exec('redis',['redis-cli','SET','apigateway:capacity:run',str(self.id)])
         self.container('model',self.images['python'],['python','/tool/workload.py','model'],
             env={'KC_LAB_STREAM_MS':str(self.args.stream_ms),'KC_LAB_RESPONSE_BYTES':str(self.args.response_bytes)},cpu=1,memory='256m',mounts=[(HERE,'/tool',True)])
         self.common={'DATABASE_URL':f'postgres://postgres:{self.db_password}@postgres:5432/{self.database}',
@@ -227,10 +227,10 @@ class Lab:
         # A real CA/leaf chain is required by strict Rustls clients; the server
         # certificate must not also be used as a CA. All material is lab-local.
         request_config=self.private/'request.cnf'
-        request_config.write_text('[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=KeyCompute lab\n')
+        request_config.write_text('[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=ApiGateway lab\n')
         run(['openssl','req','-config',str(request_config),'-x509','-newkey','rsa:2048','-nodes','-days','1',
             '-keyout',str(self.private/'ca-key.pem'),'-out',str(self.private/'ca.pem'),
-            '-subj','/CN=KeyCompute disposable lab CA',
+            '-subj','/CN=ApiGateway disposable lab CA',
             '-addext','basicConstraints=critical,CA:TRUE',
             '-addext','keyUsage=critical,keyCertSign,cRLSign'])
         run(['openssl','req','-config',str(request_config),'-new','-newkey','rsa:2048','-nodes',
@@ -357,7 +357,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ack-isolated',action='store_true',required=True)
     parser.add_argument('--server-bin',required=True);parser.add_argument('--fixture-bin',required=True);parser.add_argument('--output',required=True)
-    parser.add_argument('--runtime-image',default='keycompute-server:latest');parser.add_argument('--web-image',default='keycompute-web:latest');parser.add_argument('--python-image',default='python:3.12-alpine')
+    parser.add_argument('--runtime-image',default='apigateway-server:latest');parser.add_argument('--web-image',default='apigateway-web:latest');parser.add_argument('--python-image',default='python:3.12-alpine')
     parser.add_argument('--console-rate',type=int,default=0,help='Optional bounded synthetic console reads/second')
     parser.add_argument('--mode',choices=['json','sse'],default='json')
     parser.add_argument('--protocol',choices=PROTOCOLS,default='chat')

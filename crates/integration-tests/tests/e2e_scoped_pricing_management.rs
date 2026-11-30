@@ -8,11 +8,11 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::models::pricing_model::{
+use apigateway_db::models::pricing_model::{
     BillingDimension, PlatformPricingScope, PricingScopeType, PricingTarget, TenantPricingScope,
 };
-use keycompute_db::{AuditContext, CreatePricingRequest, PricingModel, UpdatePricingRequest, User};
-use keycompute_types::{CredentialKind, PlatformRole, TenantRole};
+use apigateway_db::{AuditContext, CreatePricingRequest, PricingModel, UpdatePricingRequest, User};
+use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use std::time::Duration;
 use uuid::Uuid;
@@ -49,7 +49,7 @@ impl Fixture {
             .unwrap();
         let second_root = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("pricing-root-{}@example.com", run_id),
                 name: Some("Pricing second root".into()),
             },
@@ -483,7 +483,7 @@ async fn platform_root_and_operator_manage_pricing_without_tenant_membership() {
 
     let operator = User::create(
         &fixture.db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("pricing-operator-{}@example.com", fixture.run_id),
             name: Some("Pricing operator".into()),
         },
@@ -1049,12 +1049,12 @@ async fn platform_price_reads_use_real_global_authority_without_tenant_role_inhe
         http::{Request, StatusCode},
         routing::get,
     };
-    use keycompute_server::{
+    use apigateway_server::{
         AppState, extractors::RequestId, handlers::admin_pricing::list_pricing,
     };
     use tower::ServiceExt;
     let mut fixture = Fixture::new().await;
-    let state = AppState::with_pool(keycompute_db::DbRouter::single(fixture.db.clone()));
+    let state = AppState::with_pool(apigateway_db::DbRouter::single(fixture.db.clone()));
     let bare = Router::new()
         .route("/pricing", get(list_pricing))
         .layer(Extension(RequestId::new()))

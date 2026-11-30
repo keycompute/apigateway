@@ -1,6 +1,6 @@
 //! Client API
 //!
-//! Dioxus 前端与 keycompute-server 之间的 HTTP 客户端封装层
+//! Dioxus 前端与 apigateway-server 之间的 HTTP 客户端封装层
 //!
 //! ## 使用示例
 //!
@@ -51,7 +51,7 @@ pub use api::user::UserApi;
 pub use client::{ApiClient, OpenAiClient};
 pub use config::ClientConfig;
 pub use error::{ClientError, Result};
-pub use keycompute_types::{MembershipStatus, PlatformRole, TenantRole, UserStatus};
+pub use apigateway_types::{MembershipStatus, PlatformRole, TenantRole, UserStatus};
 
 mod query_cache;
 mod retry;

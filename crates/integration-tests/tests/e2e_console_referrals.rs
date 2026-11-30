@@ -7,10 +7,10 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     CreateUserRequest, DbRouter, User, models::referral_display::find_referral_display_page,
 };
-use keycompute_server::{AppState, create_router};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, DbErr, ExecResult, QueryResult, Statement,
 };
@@ -47,8 +47,8 @@ impl ConnectionTrait for Counted<'_> {
         self.db.query_all(s).await
     }
 }
-fn display_scope(tenant: Uuid, user: Uuid) -> keycompute_types::TenantScope {
-    keycompute_types::TenantScope::checked(tenant, user, keycompute_types::TenantRole::Member)
+fn display_scope(tenant: Uuid, user: Uuid) -> apigateway_types::TenantScope {
+    apigateway_types::TenantScope::checked(tenant, user, apigateway_types::TenantRole::Member)
         .unwrap()
 }
 struct Fixture {

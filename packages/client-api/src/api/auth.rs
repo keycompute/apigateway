@@ -4,7 +4,7 @@
 
 use crate::client::ApiClient;
 use crate::error::Result;
-use keycompute_types::{PlatformRole, TenantRole};
+use apigateway_types::{PlatformRole, TenantRole};
 use serde::{Deserialize, Serialize};
 
 pub use super::common::MessageResponse;
@@ -198,7 +198,7 @@ impl SelectTenantRequest {
 pub struct AuthResponse {
     pub user_id: String,
     pub name: Option<String>,
-    pub status: Option<keycompute_types::UserStatus>,
+    pub status: Option<apigateway_types::UserStatus>,
     pub email: String,
     /// The server may omit this for a global session or before membership
     /// lookup. The client never invents a role when it is absent.

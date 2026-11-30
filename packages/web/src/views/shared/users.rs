@@ -42,12 +42,12 @@ const JAVASCRIPT_MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 // logical balance mutation or replace another generation.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = r#"
-const KEYCOMPUTE_BALANCE_BINDING_VERSION = 3;
-const KEYCOMPUTE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KEYCOMPUTE_BINDING_PENDING = "pending";
-const KEYCOMPUTE_BINDING_TERMINAL = "terminal";
+const APIGATEWAY_BALANCE_BINDING_VERSION = 3;
+const APIGATEWAY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const APIGATEWAY_BINDING_PENDING = "pending";
+const APIGATEWAY_BINDING_TERMINAL = "terminal";
 
-function keycomputeLockManager() {
+function apigatewayLockManager() {
     const manager = globalThis.navigator && globalThis.navigator.locks;
     if (!manager || typeof manager.request !== "function") {
         throw new Error("web_locks_unavailable");
@@ -55,7 +55,7 @@ function keycomputeLockManager() {
     return manager;
 }
 
-function keycomputeStorage() {
+function apigatewayStorage() {
     const storage = globalThis.localStorage;
     if (!storage) {
         throw new Error("local_storage_unavailable");
@@ -63,7 +63,7 @@ function keycomputeStorage() {
     return storage;
 }
 
-function keycomputeParseBalanceBinding(raw) {
+function apigatewayParseBalanceBinding(raw) {
     if (raw === null) {
         return null;
     }
@@ -73,40 +73,40 @@ function keycomputeParseBalanceBinding(raw) {
     } catch (_) {
         throw new Error("balance_binding_corrupted");
     }
-    if (!parsed || parsed.version !== KEYCOMPUTE_BALANCE_BINDING_VERSION ||
+    if (!parsed || parsed.version !== APIGATEWAY_BALANCE_BINDING_VERSION ||
         typeof parsed.idempotency_key !== "string" ||
-        !KEYCOMPUTE_UUID.test(parsed.idempotency_key) ||
+        !APIGATEWAY_UUID.test(parsed.idempotency_key) ||
         !Number.isSafeInteger(parsed.revision) || parsed.revision < 1 ||
-        (parsed.state !== KEYCOMPUTE_BINDING_PENDING &&
-         parsed.state !== KEYCOMPUTE_BINDING_TERMINAL)) {
+        (parsed.state !== APIGATEWAY_BINDING_PENDING &&
+         parsed.state !== APIGATEWAY_BINDING_TERMINAL)) {
         throw new Error("balance_binding_corrupted");
     }
     return parsed;
 }
 
-export function keycomputePersistBalanceBinding(lockName, storageKey, proposedKey) {
-    if (!KEYCOMPUTE_UUID.test(proposedKey)) {
+export function apigatewayPersistBalanceBinding(lockName, storageKey, proposedKey) {
+    if (!APIGATEWAY_UUID.test(proposedKey)) {
         return Promise.reject(new Error("balance_binding_corrupted"));
     }
     let manager;
     try {
-        manager = keycomputeLockManager();
+        manager = apigatewayLockManager();
     } catch (error) {
         return Promise.reject(error);
     }
     return manager.request(lockName, { mode: "exclusive" }, () => {
-        const storage = keycomputeStorage();
-        const existing = keycomputeParseBalanceBinding(storage.getItem(storageKey));
+        const storage = apigatewayStorage();
+        const existing = apigatewayParseBalanceBinding(storage.getItem(storageKey));
         const binding = existing === null ? {
-            version: KEYCOMPUTE_BALANCE_BINDING_VERSION,
+            version: APIGATEWAY_BALANCE_BINDING_VERSION,
             idempotency_key: proposedKey,
             revision: 1,
-            state: KEYCOMPUTE_BINDING_PENDING,
+            state: APIGATEWAY_BINDING_PENDING,
         } : existing;
         if (existing === null) {
             storage.setItem(storageKey, JSON.stringify(binding));
         }
-        const verified = keycomputeParseBalanceBinding(storage.getItem(storageKey));
+        const verified = apigatewayParseBalanceBinding(storage.getItem(storageKey));
         if (verified === null || verified.idempotency_key !== binding.idempotency_key ||
             verified.revision !== binding.revision || verified.state !== binding.state) {
             throw new Error("balance_binding_verification_failed");
@@ -115,32 +115,32 @@ export function keycomputePersistBalanceBinding(lockName, storageKey, proposedKe
     });
 }
 
-export function keycomputeFinalizeBalanceBinding(lockName, storageKey, expectedKey, expectedRevision) {
+export function apigatewayFinalizeBalanceBinding(lockName, storageKey, expectedKey, expectedRevision) {
     let manager;
     try {
-        manager = keycomputeLockManager();
+        manager = apigatewayLockManager();
     } catch (error) {
         return Promise.reject(error);
     }
     return manager.request(lockName, { mode: "exclusive" }, () => {
-        const storage = keycomputeStorage();
-        let existing = keycomputeParseBalanceBinding(storage.getItem(storageKey));
+        const storage = apigatewayStorage();
+        let existing = apigatewayParseBalanceBinding(storage.getItem(storageKey));
         if (existing !== null && existing.idempotency_key !== expectedKey) {
             throw new Error("balance_binding_changed");
         }
         if (existing === null) {
             const revision = Number(expectedRevision);
             if (!Number.isSafeInteger(revision) || revision < 1 ||
-                revision === Number.MAX_SAFE_INTEGER || !KEYCOMPUTE_UUID.test(expectedKey)) {
+                revision === Number.MAX_SAFE_INTEGER || !APIGATEWAY_UUID.test(expectedKey)) {
                 throw new Error("balance_binding_corrupted");
             }
             existing = {
-                version: KEYCOMPUTE_BALANCE_BINDING_VERSION,
+                version: APIGATEWAY_BALANCE_BINDING_VERSION,
                 idempotency_key: expectedKey,
                 revision: revision + 1,
-                state: KEYCOMPUTE_BINDING_TERMINAL,
+                state: APIGATEWAY_BINDING_TERMINAL,
             };
-        } else if (existing.state === KEYCOMPUTE_BINDING_PENDING) {
+        } else if (existing.state === APIGATEWAY_BINDING_PENDING) {
             if (String(existing.revision) !== expectedRevision) {
                 throw new Error("balance_binding_changed");
             }
@@ -150,49 +150,49 @@ export function keycomputeFinalizeBalanceBinding(lockName, storageKey, expectedK
             existing = {
                 ...existing,
                 revision: existing.revision + 1,
-                state: KEYCOMPUTE_BINDING_TERMINAL,
+                state: APIGATEWAY_BINDING_TERMINAL,
             };
         }
         storage.setItem(storageKey, JSON.stringify(existing));
-        const verified = keycomputeParseBalanceBinding(storage.getItem(storageKey));
+        const verified = apigatewayParseBalanceBinding(storage.getItem(storageKey));
         if (verified === null || verified.idempotency_key !== expectedKey ||
-            verified.state !== KEYCOMPUTE_BINDING_TERMINAL) {
+            verified.state !== APIGATEWAY_BINDING_TERMINAL) {
             throw new Error("balance_binding_verification_failed");
         }
     });
 }
 
-export function keycomputeRotateBalanceBinding(
+export function apigatewayRotateBalanceBinding(
     lockName, storageKey, expectedKey, expectedRevision, proposedKey
 ) {
-    if (!KEYCOMPUTE_UUID.test(proposedKey) || proposedKey === expectedKey) {
+    if (!APIGATEWAY_UUID.test(proposedKey) || proposedKey === expectedKey) {
         return Promise.reject(new Error("balance_binding_corrupted"));
     }
     let manager;
     try {
-        manager = keycomputeLockManager();
+        manager = apigatewayLockManager();
     } catch (error) {
         return Promise.reject(error);
     }
     return manager.request(lockName, { mode: "exclusive" }, () => {
-        const storage = keycomputeStorage();
-        const existing = keycomputeParseBalanceBinding(storage.getItem(storageKey));
+        const storage = apigatewayStorage();
+        const existing = apigatewayParseBalanceBinding(storage.getItem(storageKey));
         if (existing === null || existing.idempotency_key !== expectedKey ||
             String(existing.revision) !== expectedRevision ||
-            existing.state !== KEYCOMPUTE_BINDING_TERMINAL) {
+            existing.state !== APIGATEWAY_BINDING_TERMINAL) {
             throw new Error("balance_binding_changed");
         }
         if (existing.revision === Number.MAX_SAFE_INTEGER) {
             throw new Error("balance_binding_revision_exhausted");
         }
         const binding = {
-            version: KEYCOMPUTE_BALANCE_BINDING_VERSION,
+            version: APIGATEWAY_BALANCE_BINDING_VERSION,
             idempotency_key: proposedKey,
             revision: existing.revision + 1,
-            state: KEYCOMPUTE_BINDING_PENDING,
+            state: APIGATEWAY_BINDING_PENDING,
         };
         storage.setItem(storageKey, JSON.stringify(binding));
-        const verified = keycomputeParseBalanceBinding(storage.getItem(storageKey));
+        const verified = apigatewayParseBalanceBinding(storage.getItem(storageKey));
         if (verified === null || verified.idempotency_key !== binding.idempotency_key ||
             verified.revision !== binding.revision || verified.state !== binding.state) {
             throw new Error("balance_binding_verification_failed");
@@ -202,14 +202,14 @@ export function keycomputeRotateBalanceBinding(
 }
 "#)]
 extern "C" {
-    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = keycomputePersistBalanceBinding)]
+    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = apigatewayPersistBalanceBinding)]
     fn persist_balance_binding_with_lock(
         lock_name: &str,
         storage_key: &str,
         proposed_key: &str,
     ) -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
 
-    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = keycomputeFinalizeBalanceBinding)]
+    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = apigatewayFinalizeBalanceBinding)]
     fn finalize_balance_binding_with_lock(
         lock_name: &str,
         storage_key: &str,
@@ -217,7 +217,7 @@ extern "C" {
         expected_revision: &str,
     ) -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
 
-    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = keycomputeRotateBalanceBinding)]
+    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = apigatewayRotateBalanceBinding)]
     fn rotate_balance_binding_with_lock(
         lock_name: &str,
         storage_key: &str,

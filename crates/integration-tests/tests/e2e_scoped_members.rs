@@ -7,12 +7,12 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantFixture, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::models::user::TenantMemberRecord;
-use keycompute_db::{
+use apigateway_db::models::user::TenantMemberRecord;
+use apigateway_db::{
     AuditContext, CreateTenantMembershipFixture, DbRouter, TenantMembership, User,
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{
     CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
     UserStatus,
 };
@@ -52,7 +52,7 @@ async fn add(
     t: &TenantFixture,
     user: Uuid,
     role: TenantRole,
-) -> Result<(), keycompute_db::DbError> {
+) -> Result<(), apigateway_db::DbError> {
     let tx = db.begin().await.unwrap();
     let result = TenantMembership::create_fixture(
         &tx,
@@ -95,7 +95,7 @@ async fn tenant_member_projection_enforces_one_tenant_and_excludes_global_identi
     assert!(add(&db, &b, user.id, TenantRole::Admin).await.is_err());
     let operator = User::create(
         &db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("test-member-operator-{run}@example.com"),
             name: Some("Standalone platform operator".into()),
         },
@@ -172,7 +172,7 @@ async fn platform_user_http_queries_require_global_identity_without_tenant_selec
         .unwrap();
     let operator = User::create(
         &db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("test-platform-operator-{run}@example.com"),
             name: Some("Platform operator".into()),
         },

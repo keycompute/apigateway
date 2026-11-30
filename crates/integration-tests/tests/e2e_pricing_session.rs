@@ -5,8 +5,8 @@ use axum::{
     http::{Request, StatusCode},
 };
 use integration_tests::db::{create_test_pool, create_test_tenant};
-use keycompute_db::{DbRouter, Tenant, TenantMembership, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_db::{DbRouter, Tenant, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
 };
@@ -41,7 +41,7 @@ impl Scope {
 }
 impl Fixture {
     async fn new(db: DatabaseConnection, database_url: String) -> Self {
-        keycompute_db::initialize_schema(&db).await.unwrap();
+        apigateway_db::initialize_schema(&db).await.unwrap();
         let boot = db.begin().await.unwrap();
         let root = User::bootstrap_root(&boot, "pricing-proof-bootstrap@fixture.invalid", None)
             .await

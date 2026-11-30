@@ -71,7 +71,7 @@ pub fn AppShell(
     #[props(default)] expand_label: String,
     #[props(default)] collapse_label: String,
     #[props(default = "Skip to main content".to_string())] skip_to_content_label: String,
-    #[props(default = "KeyCompute".to_string())] site_name: String,
+    #[props(default = "ApiGateway".to_string())] site_name: String,
     #[props(default)] site_logo_src: String,
     /// Optional product-specific context control rendered in the header.
     /// The UI crate deliberately does not interpret its contents.

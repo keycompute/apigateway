@@ -5,11 +5,11 @@ use integration_tests::{
     common::generate_test_id,
     db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateTenantInvitationRequest, CreateUserRequest, TenantInvitation,
     TenantMembership, User,
 };
-use keycompute_types::{CredentialKind, PlatformRole, TenantRole};
+use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 
 fn tenant_audit(actor: uuid::Uuid, role: Option<TenantRole>) -> AuditContext {
@@ -35,7 +35,7 @@ async fn global_identity_has_explicit_memberships_and_single_use_invitations() {
     assert!(
         TenantMembership::create_fixture(
             &tx,
-            &keycompute_db::CreateTenantMembershipFixture {
+            &apigateway_db::CreateTenantMembershipFixture {
                 tenant_id: second_tenant.id,
                 user_id: member.id,
                 tenant_role: TenantRole::Admin,
@@ -63,13 +63,13 @@ async fn global_identity_has_explicit_memberships_and_single_use_invitations() {
         .unwrap();
     assert_eq!(
         removed.membership_status().unwrap(),
-        keycompute_types::MembershipStatus::Removed
+        apigateway_types::MembershipStatus::Removed
     );
 
     let tx = db.begin().await.unwrap();
     let second_membership = TenantMembership::create_fixture(
         &tx,
-        &keycompute_db::CreateTenantMembershipFixture {
+        &apigateway_db::CreateTenantMembershipFixture {
             tenant_id: second_tenant.id,
             user_id: member.id,
             tenant_role: TenantRole::Admin,

@@ -6,14 +6,14 @@ use integration_tests::common::generate_test_id;
 use integration_tests::db::{
     cleanup_test_data, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_billing::BillingService;
-use keycompute_billing::balance::{
+use apigateway_billing::BillingService;
+use apigateway_billing::balance::{
     BalanceService, ManualBalanceOperationDecision, ManualBalanceOperationKind,
     ManualBalanceOperationOutcome,
 };
-use keycompute_db::{BalanceReservationEvent, CreateUsageLogRequest, DbRouter, UsageLog};
-use keycompute_routing::AccountStateStore;
-use keycompute_types::{ExecutionPlan, ExecutionTarget, Message, PricingSnapshot, RequestContext};
+use apigateway_db::{BalanceReservationEvent, CreateUsageLogRequest, DbRouter, UsageLog};
+use apigateway_routing::AccountStateStore;
+use apigateway_types::{ExecutionPlan, ExecutionTarget, Message, PricingSnapshot, RequestContext};
 use llm_gateway::{GatewayConfig, GatewayExecutor};
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamFailure, UpstreamFailureKind,
@@ -34,10 +34,10 @@ mod tests {
         pool: &DatabaseConnection,
         actor: uuid::Uuid,
         tenant: uuid::Uuid,
-    ) -> keycompute_db::models::financial_scope::FinancialScope {
-        use keycompute_db::models::financial_scope::{FinancialScope, FinancialSession};
-        use keycompute_types::{CredentialKind, PlatformRole, PlatformScope};
-        let current = keycompute_db::User::find_by_id(pool, actor)
+    ) -> apigateway_db::models::financial_scope::FinancialScope {
+        use apigateway_db::models::financial_scope::{FinancialScope, FinancialSession};
+        use apigateway_types::{CredentialKind, PlatformRole, PlatformScope};
+        let current = apigateway_db::User::find_by_id(pool, actor)
             .await
             .unwrap()
             .unwrap();
@@ -59,11 +59,11 @@ mod tests {
         )
         .unwrap()
     }
-    fn command_audit(actor: uuid::Uuid) -> keycompute_db::AuditContext {
-        keycompute_db::AuditContext {
+    fn command_audit(actor: uuid::Uuid) -> apigateway_db::AuditContext {
+        apigateway_db::AuditContext {
             actor_user_id: actor,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
-            actor_platform_role: keycompute_types::PlatformRole::Operator,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
+            actor_platform_role: apigateway_types::PlatformRole::Operator,
             actor_tenant_role: None,
             request_id: Some(uuid::Uuid::new_v4()),
         }
@@ -104,7 +104,7 @@ mod tests {
             &self,
             _transport: &dyn HttpTransport,
             _request: UpstreamRequest,
-        ) -> keycompute_types::Result<StreamBox> {
+        ) -> apigateway_types::Result<StreamBox> {
             unreachable!("GatewayExecutor uses the metadata-preserving entry point")
         }
 
@@ -118,7 +118,7 @@ mod tests {
                 status: Some(429),
                 headers_received_at: Some(Utc::now()),
                 upstream_request_id: Some("upstream-rate-limit-test".to_string()),
-                client_response: Some(Box::new(keycompute_types::ClientUpstreamResponse {
+                client_response: Some(Box::new(apigateway_types::ClientUpstreamResponse {
                     status: 429,
                     headers: vec![("retry-after".to_string(), "1".to_string())],
                     body: r#"{"error":{"type":"rate_limit_error","code":"rate_limit_exceeded"}}"#
@@ -168,7 +168,7 @@ mod tests {
                     .apply_admin_manual_operation(
                         command_scope,
                         &command_audit(actor_user_id),
-                        &keycompute_billing::balance::ManualBalanceCommand {
+                        &apigateway_billing::balance::ManualBalanceCommand {
                             kind,
                             user_id,
                             amount,
@@ -283,7 +283,7 @@ mod tests {
         user_id: uuid::Uuid,
         expected_available: Decimal,
     ) {
-        let balance = keycompute_db::UserBalance::find_by_user(pool, tenant_id, user_id)
+        let balance = apigateway_db::UserBalance::find_by_user(pool, tenant_id, user_id)
             .await
             .expect("balance query after local TPM rejection should succeed")
             .expect("balance should exist");
@@ -511,29 +511,29 @@ mod tests {
                 "unexpected unfreeze error: {unfreeze_error}"
             );
 
-            keycompute_db::UserBalance::recharge(&pool, tenant.id, user.id, amount, None, None)
+            apigateway_db::UserBalance::recharge(&pool, tenant.id, user.id, amount, None, None)
                 .await
                 .expect_err("DB recharge guard must reject non-positive amounts");
             let tx = pool
                 .begin()
                 .await
                 .expect("validation transaction should begin");
-            keycompute_db::UserBalance::recharge_in_tx(&tx, tenant.id, user.id, amount, None, None)
+            apigateway_db::UserBalance::recharge_in_tx(&tx, tenant.id, user.id, amount, None, None)
                 .await
                 .expect_err("DB in-transaction recharge guard must reject non-positive amounts");
-            keycompute_db::UserBalance::credit_tips(&tx, tenant.id, user.id, amount, None)
+            apigateway_db::UserBalance::credit_tips(&tx, tenant.id, user.id, amount, None)
                 .await
                 .expect_err("DB tip-credit guard must reject non-positive amounts");
             tx.rollback()
                 .await
                 .expect("validation transaction should roll back");
-            keycompute_db::UserBalance::consume(&pool, tenant.id, user.id, amount, None, None)
+            apigateway_db::UserBalance::consume(&pool, tenant.id, user.id, amount, None, None)
                 .await
                 .expect_err("DB consumption guard must reject non-positive manual amounts");
-            keycompute_db::UserBalance::freeze(&pool, tenant.id, user.id, amount, None)
+            apigateway_db::UserBalance::freeze(&pool, tenant.id, user.id, amount, None)
                 .await
                 .expect_err("DB freeze guard must reject non-positive amounts");
-            keycompute_db::UserBalance::unfreeze(&pool, tenant.id, user.id, amount, None)
+            apigateway_db::UserBalance::unfreeze(&pool, tenant.id, user.id, amount, None)
                 .await
                 .expect_err("DB unfreeze guard must reject non-positive amounts");
         }
@@ -543,7 +543,7 @@ mod tests {
             .await
             .expect("valid recharge should succeed");
 
-        let after = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let after = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -752,7 +752,7 @@ mod tests {
             assert_eq!(transaction.balance_before, expected_before);
             assert_eq!(transaction.balance_after, expected_before + Decimal::ONE);
         }
-        let final_balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let final_balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("final balance query should succeed")
             .expect("final balance should exist");
@@ -817,7 +817,7 @@ mod tests {
         assert_eq!(failures, 1);
         assert_eq!(successes[0].amount, Decimal::ONE);
 
-        let balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -883,7 +883,7 @@ mod tests {
                 .await
                 .expect("stale release should be a successful no-op")
         );
-        let still_reserved = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let still_reserved = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -901,7 +901,7 @@ mod tests {
                 .await
                 .expect("current owner should release the reservation")
         );
-        let released = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let released = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -962,7 +962,7 @@ mod tests {
             .expect_err("growth beyond this request's reservable capacity should fail");
         assert!(failed_growth.to_string().contains("Insufficient balance"));
         let after_failed_growth =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
                 .await
                 .expect("balance query should succeed")
                 .expect("balance should exist");
@@ -1013,7 +1013,7 @@ mod tests {
             .expect("reservation growth should succeed");
         assert_eq!(grown.amount, Decimal::from(6));
         assert_ne!(first.owner_token, grown.owner_token);
-        let after_growth = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let after_growth = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -1042,7 +1042,7 @@ mod tests {
             .await
             .expect("reservation shrink should succeed");
         assert_eq!(shrunk.amount, Decimal::from(2));
-        let after_shrink = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let after_shrink = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -1060,7 +1060,7 @@ mod tests {
             .await
             .expect("explicit full-balance replacement should own all reservable funds");
         assert_eq!(full_balance.amount, Decimal::from(10));
-        let fully_reserved = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let fully_reserved = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -1078,7 +1078,7 @@ mod tests {
                 .await
                 .expect("latest owner should release the resized reservation")
         );
-        let released = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let released = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -1130,7 +1130,7 @@ mod tests {
             .expect("expired funds should be reclaimed before admission");
         assert_eq!(replacement.amount, Decimal::ONE);
 
-        let balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -1300,7 +1300,7 @@ mod tests {
 
         // Use the raw read so this assertion cannot itself trigger lazy
         // reclamation and hide a transaction rollback regression.
-        let balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("raw balance query should succeed")
             .expect("balance should exist");
@@ -1365,7 +1365,7 @@ mod tests {
                 .expect("repeated reclamation should succeed"),
             0
         );
-        let balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+        let balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
             .await
             .expect("raw balance query should succeed")
             .expect("balance should exist");
@@ -1485,7 +1485,7 @@ mod tests {
         );
 
         let healthy_balance =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, healthy_user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, healthy_user.id)
                 .await
                 .expect("healthy balance query should succeed")
                 .expect("healthy balance should exist");
@@ -1493,7 +1493,7 @@ mod tests {
         assert_eq!(healthy_balance.frozen_balance, Decimal::ZERO);
 
         let inconsistent_balance =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, inconsistent_user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, inconsistent_user.id)
                 .await
                 .expect("inconsistent balance query should succeed")
                 .expect("inconsistent balance should exist");
@@ -1591,7 +1591,7 @@ mod tests {
                     .admin_release_request_reservation(
                         release_scope,
                         &command_audit(administrator_id),
-                        &keycompute_billing::balance::ReleaseReservationCommand {
+                        &apigateway_billing::balance::ReleaseReservationCommand {
                             user_id,
                             request_id,
                             expected_owner_token: owner_token,
@@ -1627,7 +1627,7 @@ mod tests {
             .admin_release_request_reservation(
                 root_scope(&pool, administrator.id, tenant.id).await,
                 &command_audit(administrator.id),
-                &keycompute_billing::balance::ReleaseReservationCommand {
+                &apigateway_billing::balance::ReleaseReservationCommand {
                     user_id: user.id,
                     request_id,
                     expected_owner_token: reservation.owner_token,
@@ -1678,7 +1678,7 @@ mod tests {
                     .admin_release_request_reservation(
                         root_scope(&pool, conflict_actor, tenant.id).await,
                         &command_audit(conflict_actor),
-                        &keycompute_billing::balance::ReleaseReservationCommand {
+                        &apigateway_billing::balance::ReleaseReservationCommand {
                             user_id: conflict_user,
                             request_id,
                             expected_owner_token: conflict_owner,
@@ -1969,7 +1969,7 @@ mod tests {
                 .admin_release_request_reservation(
                     root_scope(&pool, administrator.id, tenant.id).await,
                     &command_audit(administrator.id),
-                    &keycompute_billing::balance::ReleaseReservationCommand {
+                    &apigateway_billing::balance::ReleaseReservationCommand {
                         user_id: other_user.id,
                         request_id,
                         expected_owner_token: reservation.owner_token,
@@ -1981,12 +1981,12 @@ mod tests {
                 .is_none()
         );
         let oversized_reason = "界"
-            .repeat(keycompute_billing::balance::MAX_BALANCE_RESERVATION_RELEASE_REASON_CHARS + 1);
+            .repeat(apigateway_billing::balance::MAX_BALANCE_RESERVATION_RELEASE_REASON_CHARS + 1);
         let oversized_error = service
             .admin_release_request_reservation(
                 root_scope(&pool, administrator.id, tenant.id).await,
                 &command_audit(administrator.id),
-                &keycompute_billing::balance::ReleaseReservationCommand {
+                &apigateway_billing::balance::ReleaseReservationCommand {
                     user_id: user.id,
                     request_id,
                     expected_owner_token: reservation.owner_token,
@@ -2001,7 +2001,7 @@ mod tests {
                 .admin_release_request_reservation(
                     root_scope(&pool, administrator.id, tenant.id).await,
                     &command_audit(administrator.id),
-                    &keycompute_billing::balance::ReleaseReservationCommand {
+                    &apigateway_billing::balance::ReleaseReservationCommand {
                         user_id: user.id,
                         request_id,
                         expected_owner_token: first_owner.owner_token,
@@ -2014,7 +2014,7 @@ mod tests {
             "an administrator must not release a newer owner's reservation"
         );
         let after_stale_release =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
                 .await
                 .expect("balance query after stale release should succeed")
                 .expect("balance should exist");
@@ -2024,7 +2024,7 @@ mod tests {
             .admin_release_request_reservation(
                 root_scope(&pool, administrator.id, tenant.id).await,
                 &command_audit(administrator.id),
-                &keycompute_billing::balance::ReleaseReservationCommand {
+                &apigateway_billing::balance::ReleaseReservationCommand {
                     user_id: user.id,
                     request_id,
                     expected_owner_token: reservation.owner_token,
@@ -2057,7 +2057,7 @@ mod tests {
             .admin_release_request_reservation(
                 root_scope(&pool, administrator.id, tenant.id).await,
                 &command_audit(administrator.id),
-                &keycompute_billing::balance::ReleaseReservationCommand {
+                &apigateway_billing::balance::ReleaseReservationCommand {
                     user_id: user.id,
                     request_id,
                     expected_owner_token: reservation.owner_token,
@@ -2131,7 +2131,7 @@ mod tests {
                 .admin_release_request_reservation(
                     root_scope(&pool, administrator.id, tenant.id).await,
                     &command_audit(administrator.id),
-                    &keycompute_billing::balance::ReleaseReservationCommand {
+                    &apigateway_billing::balance::ReleaseReservationCommand {
                         user_id: user.id,
                         request_id,
                         expected_owner_token: reservation.owner_token,
@@ -2159,7 +2159,7 @@ mod tests {
             "unexpected reactivation error: {reactivation_error}"
         );
         let after_fenced_reactivation =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
                 .await
                 .expect("balance query after fenced reactivation should succeed")
                 .expect("balance should exist");
@@ -2423,7 +2423,7 @@ mod tests {
             "O1 must not consume funds after O2 takes ownership"
         );
         let after_stale_settlement =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
                 .await
                 .expect("balance query after stale settlement should succeed")
                 .expect("balance should exist");
@@ -2528,7 +2528,7 @@ mod tests {
                 .contains("already bound to a different balance consumption")
         );
         let balance_after_mismatched_replay =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user.id)
                 .await
                 .expect("balance query after mismatched replay should succeed")
                 .expect("balance should exist");
@@ -2548,8 +2548,8 @@ mod tests {
 
     #[tokio::test]
     async fn local_tpm_rejections_never_freeze_balance_across_generation_protocols() {
-        use keycompute_ratelimit::{RateLimitConfig, RateLimitKey};
-        use keycompute_server::{create_router, state::AppState};
+        use apigateway_ratelimit::{RateLimitConfig, RateLimitKey};
+        use apigateway_server::{create_router, state::AppState};
 
         let pool = create_test_pool().await;
         let test_id = generate_test_id();
@@ -2583,12 +2583,12 @@ mod tests {
             ),
         ] {
             let upstream_api_key_encrypted =
-                keycompute_runtime::encrypt_api_key(&format!("local-tpm-{provider}-test-key"))
+                apigateway_runtime::encrypt_api_key(&format!("local-tpm-{provider}-test-key"))
                     .expect("protocol account key should be encrypted")
                     .into_inner();
-            keycompute_db::Account::create(
+            apigateway_db::Account::create(
                 &pool,
-                &keycompute_db::CreateAccountRequest {
+                &apigateway_db::CreateAccountRequest {
                     tenant_id: Some(tenant.id),
                     provider: provider.to_string(),
                     name,
@@ -2628,7 +2628,7 @@ mod tests {
                 Some(tenant.id),
                 user.token_version,
                 Some(
-                    keycompute_db::Tenant::find_by_id(&pool, tenant.id)
+                    apigateway_db::Tenant::find_by_id(&pool, tenant.id)
                         .await
                         .unwrap()
                         .unwrap()
@@ -2968,7 +2968,7 @@ mod tests {
             assert_eq!(outcome.balance_after, expected_available);
             assert_eq!(outcome.frozen_balance_after, expected_frozen);
 
-            let balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, user_id)
+            let balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, user_id)
                 .await
                 .expect("balance query should succeed")
                 .expect("balance should exist");
@@ -3030,7 +3030,7 @@ mod tests {
             .apply_admin_manual_operation(
                 root_scope(&pool, actor.id, tenant.id).await,
                 &command_audit(actor.id),
-                &keycompute_billing::balance::ManualBalanceCommand {
+                &apigateway_billing::balance::ManualBalanceCommand {
                     kind: ManualBalanceOperationKind::Recharge,
                     user_id: target.id,
                     amount: Decimal::from(2),
@@ -3048,7 +3048,7 @@ mod tests {
             .apply_admin_manual_operation(
                 root_scope(&pool, actor.id, tenant.id).await,
                 &command_audit(actor.id),
-                &keycompute_billing::balance::ManualBalanceCommand {
+                &apigateway_billing::balance::ManualBalanceCommand {
                     kind: ManualBalanceOperationKind::Recharge,
                     user_id: target.id,
                     amount: Decimal::new(200, 2),
@@ -3119,7 +3119,7 @@ mod tests {
                     .apply_admin_manual_operation(
                         root_scope(&pool, actor_user_id, tenant_id).await,
                         &command_audit(actor_user_id),
-                        &keycompute_billing::balance::ManualBalanceCommand {
+                        &apigateway_billing::balance::ManualBalanceCommand {
                             kind,
                             user_id,
                             amount,
@@ -3133,14 +3133,14 @@ mod tests {
             );
         }
 
-        let target_balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, target.id)
+        let target_balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, target.id)
             .await
             .expect("target balance query should succeed")
             .expect("target balance should exist");
         assert_eq!(target_balance.available_balance, Decimal::from(2));
         assert_eq!(target_balance.frozen_balance, Decimal::ZERO);
         let other_balance =
-            keycompute_db::UserBalance::find_by_user(&pool, tenant.id, other_target.id)
+            apigateway_db::UserBalance::find_by_user(&pool, tenant.id, other_target.id)
                 .await
                 .expect("other target balance query should succeed")
                 .expect("other target balance should exist");
@@ -3169,7 +3169,7 @@ mod tests {
     #[tokio::test]
     async fn admin_balance_http_api_requires_keys_replays_results_and_returns_conflict() {
         use axum::http::StatusCode;
-        use keycompute_server::{create_router, state::AppState};
+        use apigateway_server::{create_router, state::AppState};
 
         let pool = create_test_pool().await;
         let test_id = generate_test_id();
@@ -3177,9 +3177,9 @@ mod tests {
             .await
             .expect("administrator balance API cleanup should succeed");
         let tenant = create_test_tenant(&pool, "admin-balance-api", &test_id).await;
-        let admin = keycompute_db::User::create(
+        let admin = apigateway_db::User::create(
             &pool,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("test-admin-balance-api-{test_id}@example.com"),
                 name: Some("Balance API administrator".to_string()),
             },
@@ -3187,7 +3187,7 @@ mod tests {
         .await
         .expect("administrator should be created");
         make_fixture_operator(&pool, admin.id).await;
-        let admin = keycompute_db::User::find_by_id(&pool, admin.id)
+        let admin = apigateway_db::User::find_by_id(&pool, admin.id)
             .await
             .expect("administrator refresh should succeed")
             .expect("administrator should still exist");
@@ -3334,7 +3334,7 @@ mod tests {
             "{signed_conflict_body}"
         );
 
-        let final_balance = keycompute_db::UserBalance::find_by_user(&pool, tenant.id, target.id)
+        let final_balance = apigateway_db::UserBalance::find_by_user(&pool, tenant.id, target.id)
             .await
             .expect("final balance query should succeed")
             .expect("final balance should exist");
@@ -3370,7 +3370,7 @@ mod tests {
             .apply_admin_manual_operation(
                 root_scope(&pool, actor.id, tenant.id).await,
                 &command_audit(actor.id),
-                &keycompute_billing::balance::ManualBalanceCommand {
+                &apigateway_billing::balance::ManualBalanceCommand {
                     kind: ManualBalanceOperationKind::Freeze,
                     user_id: freeze_user.id,
                     amount: Decimal::from(2),
@@ -3386,7 +3386,7 @@ mod tests {
             .apply_admin_manual_operation(
                 root_scope(&pool, actor.id, tenant.id).await,
                 &command_audit(actor.id),
-                &keycompute_billing::balance::ManualBalanceCommand {
+                &apigateway_billing::balance::ManualBalanceCommand {
                     kind: ManualBalanceOperationKind::Consume,
                     user_id: consume_user.id,
                     amount: Decimal::from(2),
@@ -3402,7 +3402,7 @@ mod tests {
             .apply_admin_manual_operation(
                 root_scope(&pool, actor.id, tenant.id).await,
                 &command_audit(actor.id),
-                &keycompute_billing::balance::ManualBalanceCommand {
+                &apigateway_billing::balance::ManualBalanceCommand {
                     kind: ManualBalanceOperationKind::Unfreeze,
                     user_id: unfreeze_user.id,
                     amount: Decimal::from(2),
@@ -3466,7 +3466,7 @@ mod tests {
                     .apply_admin_manual_operation(
                         root_scope(&pool, actor.id, tenant.id).await,
                         &command_audit(actor.id),
-                        &keycompute_billing::balance::ManualBalanceCommand {
+                        &apigateway_billing::balance::ManualBalanceCommand {
                             kind,
                             user_id,
                             amount: Decimal::from(2),

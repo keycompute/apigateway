@@ -9,15 +9,15 @@ use integration_tests::{
     common::generate_test_id,
     db::{TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_auth::{Permission, ProduceAiKeyValidator};
-use keycompute_db::{
+use apigateway_auth::{Permission, ProduceAiKeyValidator};
+use apigateway_db::{
     DbRouter, User,
     models::{
         api_key::{CreateProduceAiKeyRequest, ProduceAiKey},
         usage_log::{CreateUsageLogRequest, UsageLog},
     },
 };
-use keycompute_server::{AppState, create_router};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -94,7 +94,7 @@ async fn inference_credentials_cannot_access_console_or_mutate_keys() {
         assert_eq!(identity.permissions, vec![Permission::UseApi]);
         assert_eq!(
             identity.tenant_role,
-            Some(keycompute_types::TenantRole::Member)
+            Some(apigateway_types::TenantRole::Member)
         );
         let before = ProduceAiKey::list_owned(&db, user.scope(), true, 1000, 0)
             .await
@@ -328,8 +328,8 @@ async fn personal_billing_scopes_records_counts_totals_and_models_identically() 
     assert_eq!(filtered["total"], 1);
     assert_eq!(filtered["records"].as_array().unwrap().len(), 1);
     for tenant_role in [
-        keycompute_types::TenantRole::Member,
-        keycompute_types::TenantRole::Admin,
+        apigateway_types::TenantRole::Member,
+        apigateway_types::TenantRole::Admin,
     ] {
         // Personal billing stays scoped to the selected membership. Role
         // mutation is a membership operation, never a global user mutation.

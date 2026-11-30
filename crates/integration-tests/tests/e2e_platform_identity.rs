@@ -10,7 +10,7 @@ use integration_tests::{
     common::resolve_database_url,
     db::{create_test_api_key, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, CreateTenantRequest, CreateUserRequest, DbRouter,
     UpdateTenantRequest, User,
     models::{
@@ -18,8 +18,8 @@ use keycompute_db::{
         platform_identity::{PlatformIdentity, PlatformUserFilter, PlatformUserPatch},
     },
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope, UserStatus};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, UserStatus};
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
     TransactionTrait,
@@ -40,7 +40,7 @@ struct Fixture {
 }
 impl Fixture {
     async fn new(db: DatabaseConnection) -> Self {
-        keycompute_db::initialize_schema(&db).await.unwrap();
+        apigateway_db::initialize_schema(&db).await.unwrap();
         let tx = db.begin().await.unwrap();
         let root = User::bootstrap_root(&tx, "settings-root@fixture.invalid", None)
             .await
@@ -78,14 +78,14 @@ impl Fixture {
         ))
         .await
         .unwrap();
-        let key = keycompute_auth::ProduceAiKeyValidator::generate_key();
+        let key = apigateway_auth::ProduceAiKeyValidator::generate_key();
         create_test_api_key(
             &db,
             &CreateProduceAiKeyRequest {
                 tenant_id: tenant,
                 user_id: user,
                 name: "settings inference fixture".into(),
-                produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&key),
+                produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&key),
                 produce_ai_key_preview: "fixture***".into(),
                 expires_at: None,
             },
@@ -127,11 +127,11 @@ impl Fixture {
     async fn token(&self, state: &AppState, id: Uuid, selected: bool, seconds: i64) -> String {
         let user = User::find_by_id(&self.db, id).await.unwrap().unwrap();
         let (tenant, tv, mv) = if selected {
-            let tenant = keycompute_db::Tenant::find_by_id(&self.db, self.tenant)
+            let tenant = apigateway_db::Tenant::find_by_id(&self.db, self.tenant)
                 .await
                 .unwrap()
                 .unwrap();
-            let member = keycompute_db::TenantMembership::find(&self.db, tenant.id, id)
+            let member = apigateway_db::TenantMembership::find(&self.db, tenant.id, id)
                 .await
                 .unwrap()
                 .unwrap();
@@ -247,7 +247,7 @@ async fn canonical_root_identity_reads_are_current_scoped_and_never_load_credent
             assert_eq!(call(app.clone(),"GET",&path,&op,Value::Null).await.0,StatusCode::OK);
             for token in [&admin,&member,&f.key] {assert!(matches!(call(app.clone(),"GET",&path,token,Value::Null).await.0,StatusCode::FORBIDDEN|StatusCode::UNAUTHORIZED));}
         }
-        let bare=Router::new().route("/users",get(keycompute_server::handlers::admin_user::list_all_users)).with_state(state);
+        let bare=Router::new().route("/users",get(apigateway_server::handlers::admin_user::list_all_users)).with_state(state);
         assert_eq!(call(bare,"GET","/users",&admin,Value::Null).await.0,StatusCode::FORBIDDEN);
         let detail=ok(call(app,"GET",&format!("/api/v1/platform/users/{}",f.user),&root,Value::Null).await);assert!(detail["last_login_at"].is_string());
     }).await;
@@ -399,7 +399,7 @@ async fn root_mutations_are_audited_and_do_not_create_tenant_memberships() {
         assert_eq!(changed["platform_role"], "operator");
         assert_eq!(changed["name"], "Changed");
         assert!(
-            keycompute_db::TenantMembership::list_active_for_user(&f.db, unowned.id)
+            apigateway_db::TenantMembership::list_active_for_user(&f.db, unowned.id)
                 .await
                 .unwrap()
                 .is_empty()
@@ -468,7 +468,7 @@ async fn root_mutations_are_audited_and_do_not_create_tenant_memberships() {
         assert_eq!(rows[0].try_get::<Uuid>("", "tenant_id").unwrap(), tenant);
         assert_eq!(rows[0].try_get::<String>("", "action").unwrap(), "tenant.create");
         assert_eq!(
-            keycompute_db::Tenant::count_users(&f.db, tenant)
+            apigateway_db::Tenant::count_users(&f.db, tenant)
                 .await
                 .unwrap(),
             0
@@ -531,11 +531,11 @@ async fn lifecycle_audit_failure_keeps_tenant_memberships_and_configuration_atom
         tx.execute_unprepared("CREATE FUNCTION lifecycle_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='tenant.create' OR (NEW.scope_type='platform' AND NEW.action IN ('tenant.update','tenant.delete')) THEN RAISE EXCEPTION 'isolated lifecycle audit failure'; END IF; RETURN NEW; END; $$; CREATE TRIGGER lifecycle_fault BEFORE INSERT ON tenant_audit_events FOR EACH ROW EXECUTE FUNCTION lifecycle_fault();").await.unwrap();
         let request=CreateTenantRequest {name:"must roll back".into(),slug:"must-rollback".into(),description:None,default_rpm_limit:None,default_tpm_limit:None};
         assert!(PlatformIdentity::create_tenant(&tx,scope,&audit(f.root),&request).await.is_err());
-        assert!(keycompute_db::Tenant::find_by_slug(&tx,"must-rollback").await.unwrap().is_none());
-        let old=keycompute_db::Tenant::find_by_id(&tx,f.tenant).await.unwrap().unwrap();
-        let change=UpdateTenantRequest {name:Some("not applied".into()),description:None,status:Some(keycompute_types::TenantStatus::Inactive),default_rpm_limit:None,default_tpm_limit:None};
+        assert!(apigateway_db::Tenant::find_by_slug(&tx,"must-rollback").await.unwrap().is_none());
+        let old=apigateway_db::Tenant::find_by_id(&tx,f.tenant).await.unwrap().unwrap();
+        let change=UpdateTenantRequest {name:Some("not applied".into()),description:None,status:Some(apigateway_types::TenantStatus::Inactive),default_rpm_limit:None,default_tpm_limit:None};
         assert!(PlatformIdentity::update_tenant(&tx,scope,&audit(f.root),f.tenant,&change).await.is_err());
-        let current=keycompute_db::Tenant::find_by_id(&tx,f.tenant).await.unwrap().unwrap();assert_eq!(old.name,current.name);assert_eq!(old.status,current.status);assert_eq!(old.authz_version,current.authz_version);
+        let current=apigateway_db::Tenant::find_by_id(&tx,f.tenant).await.unwrap().unwrap();assert_eq!(old.name,current.name);assert_eq!(old.status,current.status);assert_eq!(old.authz_version,current.authz_version);
         tx.execute_unprepared("DROP TRIGGER lifecycle_fault ON tenant_audit_events; DROP FUNCTION lifecycle_fault();").await.unwrap();tx.commit().await.unwrap();
     }).await;
 }
@@ -664,7 +664,7 @@ async fn operator_can_manage_tenants_without_acquiring_tenant_membership() {
         let tenant_id = created["id"].as_str().unwrap();
         let tenant_id = Uuid::parse_str(tenant_id).unwrap();
         assert_eq!(
-            keycompute_db::Tenant::count_users(&f.db, tenant_id)
+            apigateway_db::Tenant::count_users(&f.db, tenant_id)
                 .await
                 .unwrap(),
             0
@@ -834,7 +834,7 @@ async fn operator_can_manage_tenants_without_acquiring_tenant_membership() {
             "{}",
             blocked_delete.1
         );
-        let membership = keycompute_db::TenantMembership::find(&f.db, tenant_id, granted_admin.id)
+        let membership = apigateway_db::TenantMembership::find(&f.db, tenant_id, granted_admin.id)
             .await
             .unwrap()
             .unwrap();
@@ -888,7 +888,7 @@ async fn operator_can_manage_tenants_without_acquiring_tenant_membership() {
         .await;
         assert_eq!(deleted.0, StatusCode::OK, "{}", deleted.1);
         assert!(
-            keycompute_db::TenantMembership::list_active_for_user(&f.db, f.operator)
+            apigateway_db::TenantMembership::list_active_for_user(&f.db, f.operator)
                 .await
                 .unwrap()
                 .is_empty()
@@ -941,7 +941,7 @@ async fn promoted_removed_member_keeps_implicit_platform_key_authority() {
         let state = f.state();
         let app = create_router(state.clone());
         let root = f.token(&state, f.root, false, 3600).await;
-        let membership = keycompute_db::TenantMembership::find(&f.db, f.tenant, f.user)
+        let membership = apigateway_db::TenantMembership::find(&f.db, f.tenant, f.user)
             .await
             .unwrap()
             .unwrap();
@@ -971,7 +971,7 @@ async fn promoted_removed_member_keeps_implicit_platform_key_authority() {
         )
         .await);
         assert_eq!(promoted["platform_role"], "operator");
-        let retained = keycompute_db::TenantMembership::find_any(&f.db, f.tenant, f.user)
+        let retained = apigateway_db::TenantMembership::find_any(&f.db, f.tenant, f.user)
             .await
             .unwrap()
             .unwrap();
@@ -1031,13 +1031,13 @@ async fn root_and_operator_create_empty_tenants_and_directly_grant_administrator
             .await);
             let tenant_id = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
             assert_eq!(
-                keycompute_db::Tenant::count_users(&f.db, tenant_id)
+                apigateway_db::Tenant::count_users(&f.db, tenant_id)
                     .await
                     .unwrap(),
                 0
             );
             assert!(
-                keycompute_db::TenantMembership::list_active_for_user(&f.db, actor)
+                apigateway_db::TenantMembership::list_active_for_user(&f.db, actor)
                     .await
                     .unwrap()
                     .is_empty()
@@ -1064,7 +1064,7 @@ async fn root_and_operator_create_empty_tenants_and_directly_grant_administrator
             assert_eq!(granted.0, StatusCode::CREATED, "{}", granted.1);
             assert_eq!(granted.1["user_id"], target.id.to_string());
             assert_eq!(granted.1["tenant_role"], "admin");
-            let membership = keycompute_db::TenantMembership::find(&f.db, tenant_id, target.id)
+            let membership = apigateway_db::TenantMembership::find(&f.db, tenant_id, target.id)
                 .await
                 .unwrap()
                 .unwrap();
@@ -1158,7 +1158,7 @@ async fn no_stale_or_forged_root_scope_can_create_update_or_delete_tenants() {
             .is_err()
         );
         assert!(
-            keycompute_db::Tenant::find_by_slug(&f.db, "unauthorized")
+            apigateway_db::Tenant::find_by_slug(&f.db, "unauthorized")
                 .await
                 .unwrap()
                 .is_none()
@@ -1241,7 +1241,7 @@ async fn queued_tenant_update_rechecks_platform_token_after_identity_fence_wait(
         let response = request.await.unwrap();
         assert_eq!(response.0, StatusCode::FORBIDDEN, "{}", response.1);
         assert_ne!(
-            keycompute_db::Tenant::find_by_id(&f.db, f.tenant)
+            apigateway_db::Tenant::find_by_id(&f.db, f.tenant)
                 .await
                 .unwrap()
                 .unwrap()
@@ -1334,8 +1334,8 @@ async fn identity_and_empty_tenant_deletion_roll_back_if_their_final_audit_fails
         assert!(PlatformIdentity::delete_user(&tx,scope,&audit(f.root),target.id).await.is_err());
         assert_eq!(User::find_by_id(&tx,target.id).await.unwrap().unwrap().status,"active");
         assert!(PlatformIdentity::delete_tenant(&tx,scope,&audit(f.root),created.id).await.is_err());
-        assert!(keycompute_db::Tenant::find_by_id(&tx,created.id).await.unwrap().is_some());
-        assert!(keycompute_db::TenantMembership::find(&tx,created.id,f.user).await.unwrap().is_none());
+        assert!(apigateway_db::Tenant::find_by_id(&tx,created.id).await.unwrap().is_some());
+        assert!(apigateway_db::TenantMembership::find(&tx,created.id,f.user).await.unwrap().is_none());
         tx.execute_unprepared("DROP TRIGGER delete_fault ON tenant_audit_events; DROP FUNCTION delete_fault();").await.unwrap();tx.commit().await.unwrap();
     }).await;
 }

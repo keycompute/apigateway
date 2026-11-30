@@ -12,8 +12,8 @@ use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UpdateAccountRequest, User,
     UserBalance,
     models::passthrough_binding::{
@@ -21,8 +21,8 @@ use keycompute_db::{
         PassthroughBinding,
     },
 };
-use keycompute_ratelimit::RateLimitKey;
-use keycompute_server::{AppState, create_router, state::AppStateConfig};
+use apigateway_ratelimit::RateLimitKey;
+use apigateway_server::{AppState, create_router, state::AppStateConfig};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
@@ -275,7 +275,7 @@ impl Fixture {
         )
         .await
         .unwrap();
-        keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+        apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
             .unwrap();
         let models = [format!("mb-m-{run}"), format!("mb-n-{run}")];
         let mock = Arc::new(MockState {
@@ -303,7 +303,7 @@ impl Fixture {
                         provider: "openai".into(),
                         name: format!("binding-{channel}-{run}"),
                         endpoint: format!("http://{address}/{channel}/v1"),
-                        upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(&format!(
+                        upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(&format!(
                             "sk-binding-{channel}"
                         ))
                         .unwrap()
@@ -1261,7 +1261,7 @@ async fn passthrough_grant_does_not_revoke_account_owned_response_resources() {
         StatusCode::OK,
     );
     let response_id = format!("resp_{}", Uuid::new_v4().simple());
-    keycompute_db::ResponseAffinity::upsert_route_in_tx_for_user(
+    apigateway_db::ResponseAffinity::upsert_route_in_tx_for_user(
         &f.db,
         f.user.tenant_id,
         f.user.id,
@@ -1523,7 +1523,7 @@ async fn passthrough_grant_preserves_account_owned_and_root_local_warmups() {
     let owned = format!("resp_local_owned_{}", Uuid::new_v4().simple());
     let root = format!("resp_local_root_{}", Uuid::new_v4().simple());
     for (id, account_id) in [(&owned, Some(f.accounts[0].id)), (&root, None)] {
-        keycompute_db::ResponseAffinity::upsert_local_for_user(&f.db,f.user.tenant_id,f.user.id,id,"openai",account_id,
+        apigateway_db::ResponseAffinity::upsert_local_for_user(&f.db,f.user.tenant_id,f.user.id,id,"openai",account_id,
             json!({"id":id,"object":"response","model":f.models[0],"status":"completed","output":[],"usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}),
             json!({"upstream_previous_response_id":account_id.map(|_|"resp_parent"),"items":[{"id":"msg_root","type":"message","role":"user","content":[{"type":"input_text","text":"warmup"}]}]}),
             512,Utc::now()+ChronoDuration::hours(1)).await.unwrap();
@@ -1553,7 +1553,7 @@ async fn passthrough_grant_preserves_account_owned_and_root_local_warmups() {
         );
     }
     assert!(
-        keycompute_db::ResponseAffinity::find_active_local_owned_response_for_user(
+        apigateway_db::ResponseAffinity::find_active_local_owned_response_for_user(
             &f.db,
             f.user.tenant_id,
             f.user.id,

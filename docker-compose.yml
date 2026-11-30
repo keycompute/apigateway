@@ -1,17 +1,17 @@
 # =============================================================================
-# docker-compose.yml — KeyCompute 线上部署编排
+# docker-compose.yml — ApiGateway 线上部署编排
 #
 # 服务拓扑：
-#   postgres          — PostgreSQL 数据库（keycompute-db 依赖）
+#   postgres          — PostgreSQL 数据库（apigateway-db 依赖）
 #   redis             — Redis 缓存（限流、会话存储）
-#   keycompute-server — Axum 后端 API 服务
-#   keycompute-web    — Nginx + Dioxus WASM 前端
+#   apigateway-server — Axum 后端 API 服务
+#   apigateway-web    — Nginx + Dioxus WASM 前端
 #   ollama            — Ollama 本地模型服务
 #   ollama-model-init — 启动后自动拉取并预热指定模型
 #
 # 网络拓扑：
-#   keycompute-internal — 内部网络（后端 ↔ 数据库/Redis，外部不可访问）
-#   keycompute-public   — 公共网络（仅 Web 与 Server 对外暴露端口）
+#   apigateway-internal — 内部网络（后端 ↔ 数据库/Redis，外部不可访问）
+#   apigateway-public   — 公共网络（仅 Web 与 Server 对外暴露端口）
 #
 # 使用方法：
 #   cp .env.example .env   # 编辑填入生产密钥
@@ -31,20 +31,20 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: keycompute-postgres
+    container_name: apigateway-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-keycompute}
-      POSTGRES_USER: ${POSTGRES_USER:-keycompute}
+      POSTGRES_DB: ${POSTGRES_DB:-apigateway}
+      POSTGRES_USER: ${POSTGRES_USER:-apigateway}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-strong-password}
       # 性能调优（根据服务器内存酌情调整）
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - keycompute-internal
+      - apigateway-internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-keycompute} -d ${POSTGRES_DB:-keycompute}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-apigateway} -d ${POSTGRES_DB:-apigateway}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -60,7 +60,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: keycompute-redis
+    container_name: apigateway-redis
     restart: unless-stopped
     command: >
       redis-server
@@ -73,7 +73,7 @@ services:
     volumes:
       - redis_data:/data
     networks:
-      - keycompute-internal
+      - apigateway-internal
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-change-me-redis-password}", "ping"]
       interval: 10s
@@ -87,7 +87,7 @@ services:
           cpus: "0.5"
 
   # ─────────────────────────────────────────────────────────────────────────
-  # keycompute-server — Axum 后端 API 服务
+  # apigateway-server — Axum 后端 API 服务
   # ─────────────────────────────────────────────────────────────────────────
   # Disposable cache: no persistent state, finite evictable budget, own process.
   # It is deliberately not a mandatory backend startup dependency.
@@ -107,7 +107,7 @@ services:
       - --appendonly
       - "no"
     networks:
-      - keycompute-internal
+      - apigateway-internal
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${CACHE_REDIS_PASSWORD:-change-me-cache-redis-password}", "ping"]
       interval: 10s
@@ -120,13 +120,13 @@ services:
           memory: 256m
           cpus: "0.5"
 
-  keycompute-server:
+  apigateway-server:
     build:
       context: .
       dockerfile: Dockerfile.server
     pull_policy: build
-    image: keycompute-server:latest
-    container_name: keycompute-server
+    image: apigateway-server:latest
+    container_name: apigateway-server
     restart: unless-stopped
     # Must exceed the application drain timeout plus final IO cleanup.
     stop_grace_period: ${KC_SERVER_STOP_GRACE_PERIOD:-130s}
@@ -140,7 +140,7 @@ services:
     environment:
       # release 镜像固定为生产模式，不使用运行模式变量
       # 数据库配置（使用 Docker 网络内服务名解析）
-      KC__DATABASE__URL: "postgres://${POSTGRES_USER:-keycompute}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres:5432/${POSTGRES_DB:-keycompute}"
+      KC__DATABASE__URL: "postgres://${POSTGRES_USER:-apigateway}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres:5432/${POSTGRES_DB:-apigateway}"
       KC__DATABASE__MAX_CONNECTIONS: ${KC__DATABASE__MAX_CONNECTIONS:-${DB_MAX_CONNECTIONS:-10}}
       KC__DATABASE__MIN_CONNECTIONS: ${KC__DATABASE__MIN_CONNECTIONS:-${DB_MIN_CONNECTIONS:-2}}
       KC__DATABASE__CONNECT_TIMEOUT_SECS: ${KC__DATABASE__CONNECT_TIMEOUT_SECS:-30}
@@ -175,7 +175,7 @@ services:
 
       # 认证配置（生产环境必须修改）
       KC__AUTH__JWT_SECRET: ${KC__AUTH__JWT_SECRET:-change-me-in-production}
-      KC__AUTH__JWT_ISSUER: ${KC__AUTH__JWT_ISSUER:-keycompute}
+      KC__AUTH__JWT_ISSUER: ${KC__AUTH__JWT_ISSUER:-apigateway}
       KC__AUTH__JWT_EXPIRY_SECS: ${KC__AUTH__JWT_EXPIRY_SECS:-3600}
 
       # 加密配置（生产环境必须配置；未配置时服务拒绝启动）
@@ -187,7 +187,7 @@ services:
       KC__EMAIL__SMTP_USERNAME: ${KC__EMAIL__SMTP_USERNAME:-}
       KC__EMAIL__SMTP_PASSWORD: ${KC__EMAIL__SMTP_PASSWORD:-}
       KC__EMAIL__FROM_ADDRESS: ${KC__EMAIL__FROM_ADDRESS:-}
-      KC__EMAIL__FROM_NAME: ${KC__EMAIL__FROM_NAME:-KeyCompute}
+      KC__EMAIL__FROM_NAME: ${KC__EMAIL__FROM_NAME:-ApiGateway}
       KC__EMAIL__TIMEOUT_SECS: ${KC__EMAIL__TIMEOUT_SECS:-30}
       KC__EMAIL__USE_TLS: ${KC__EMAIL__USE_TLS:-true}
       KC__EMAIL__REQUIREMENT_RECIPIENT: ${KC__EMAIL__REQUIREMENT_RECIPIENT:-}
@@ -230,7 +230,7 @@ services:
       KC__SERVER__SHUTDOWN_TIMEOUT_SECS: ${KC__SERVER__SHUTDOWN_TIMEOUT_SECS:-120}
 
       # 平台 root 身份配置（仅首次初始化时使用；创建后可删除密码变量）
-      KC__DEFAULT_ADMIN_EMAIL: ${KC__DEFAULT_ADMIN_EMAIL:-admin@keycompute.local}
+      KC__DEFAULT_ADMIN_EMAIL: ${KC__DEFAULT_ADMIN_EMAIL:-admin@apigateway.local}
       KC__DEFAULT_ADMIN_PASSWORD: ${KC__DEFAULT_ADMIN_PASSWORD:-}
 
       # 节点网关配置（Node Gateway）
@@ -246,10 +246,10 @@ services:
       KC__NODE_GATEWAY__SWEEPER_HEARTBEAT_TTL_SECS: ${KC__NODE_GATEWAY__SWEEPER_HEARTBEAT_TTL_SECS:-600}
       KC__NODE_GATEWAY__SWEEPER_REPUSH_INTERVAL_SECS: ${KC__NODE_GATEWAY__SWEEPER_REPUSH_INTERVAL_SECS:-10}
     networks:
-      # keycompute-public 必须在 keycompute-internal 之前，确保默认路由
+      # apigateway-public 必须在 apigateway-internal 之前，确保默认路由
       # 走 public 网络（有外网访问），否则后端无法下载外部图片 URL
-      - keycompute-public
-      - keycompute-internal
+      - apigateway-public
+      - apigateway-internal
     # 后端端口不对外直接暴露，通过 Nginx 代理访问
     # 如需直接调试 API，可取消下行注释：
     # ports:
@@ -267,26 +267,26 @@ services:
           cpus: "2.0"
 
   # ─────────────────────────────────────────────────────────────────────────
-  # keycompute-web — Nginx + Dioxus WASM 前端
+  # apigateway-web — Nginx + Dioxus WASM 前端
   # ─────────────────────────────────────────────────────────────────────────
-  keycompute-web:
+  apigateway-web:
     build:
       context: .
       dockerfile: Dockerfile.web
       args:
         API_BASE_URL: ${API_BASE_URL:-}
     pull_policy: build
-    image: keycompute-web:latest
-    container_name: keycompute-web
+    image: apigateway-web:latest
+    container_name: apigateway-web
     restart: unless-stopped
     depends_on:
-      keycompute-server:
+      apigateway-server:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-80}:80"
     networks:
-      - keycompute-public
-      - keycompute-internal  # Nginx 需要访问 keycompute-server，必须加入内部网络
+      - apigateway-public
+      - apigateway-internal  # Nginx 需要访问 apigateway-server，必须加入内部网络
     healthcheck:
       # Local liveness must not depend on runtime HTTP(S)_PROXY/NO_PROXY.
       # Keep this probe aligned with Dockerfile.web and the other Compose layout.
@@ -306,20 +306,20 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   ollama:
     image: ollama/ollama:latest
-    container_name: keycompute-ollama
+    container_name: apigateway-ollama
     restart: unless-stopped
     environment:
       OLLAMA_HOST: "0.0.0.0:11434"
       # 控制模型在内存中的保活时间；如需常驻可在 .env 中设为 -1
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
-    # 端口不暴露到宿主机，keycompute-server 通过 Docker 内部 DNS (ollama:11434) 访问
+    # 端口不暴露到宿主机，apigateway-server 通过 Docker 内部 DNS (ollama:11434) 访问
     # 如需从宿主机直接调试，可取消下行注释：
     # ports:
     #   - "${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama_data:/root/.ollama
     networks:
-      - keycompute-public
+      - apigateway-public
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 15s
@@ -332,7 +332,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   ollama-model-init:
     image: ollama/ollama:latest
-    container_name: keycompute-ollama-model-init
+    container_name: apigateway-ollama-model-init
     restart: on-failure
     depends_on:
       ollama:
@@ -346,7 +346,7 @@ services:
       - -c
       - ollama pull "$$OLLAMA_MODEL" && ollama run "$$OLLAMA_MODEL" "$$OLLAMA_WARMUP_PROMPT" >/dev/null
     networks:
-      - keycompute-public
+      - apigateway-public
 
 # =============================================================================
 # 持久化卷
@@ -365,12 +365,12 @@ volumes:
 networks:
   # 内部网络：Postgres/Redis/Server 之间通信，外部不可访问
   # internal: true 是安全设计——防止该网络上的容器意外访问外网
-  # 需要外网访问的服务（如 keycompute-server 下载外部图片）
-  # 必须同时接入 keycompute-public 且将其排在 networks 列表第一位
-  keycompute-internal:
+  # 需要外网访问的服务（如 apigateway-server 下载外部图片）
+  # 必须同时接入 apigateway-public 且将其排在 networks 列表第一位
+  apigateway-internal:
     driver: bridge
     internal: true
 
   # 公共网络：Web/Server/Ollama 对外暴露，Nginx 通过此网络代理后端
-  keycompute-public:
+  apigateway-public:
     driver: bridge

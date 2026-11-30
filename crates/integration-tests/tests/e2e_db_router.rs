@@ -12,22 +12,22 @@
 //! 单库模式测试始终运行（通过 DbRouter::single 包装标准连接）。
 //!
 //! 读写分离测试需要设置以下环境变量：
-//! - `DATABASE_URL` — 写库连接 URL（默认: postgres://keycompute:change-me-strong-password@localhost:5432/keycompute）
+//! - `DATABASE_URL` — 写库连接 URL（默认: postgres://apigateway:change-me-strong-password@localhost:5432/apigateway）
 //! - `DATABASE_READ_URLS` — 从库连接 URL 列表（逗号分隔，可选）
 //!
 //! 在 docker-compose.replicas.yml 环境中：
-//!   DATABASE_URL=postgres://keycompute:change-me-strong-password@localhost:5432/keycompute
-//!   DATABASE_READ_URLS=postgres://keycompute:change-me-strong-password@localhost:5433/keycompute,postgres://keycompute:change-me-strong-password@localhost:5434/keycompute
+//!   DATABASE_URL=postgres://apigateway:change-me-strong-password@localhost:5432/apigateway
+//!   DATABASE_READ_URLS=postgres://apigateway:change-me-strong-password@localhost:5433/apigateway,postgres://apigateway:change-me-strong-password@localhost:5434/apigateway
 
 use integration_tests::common::{VerificationChain, generate_test_id};
 use integration_tests::db::{cleanup_test_data, create_test_pool, initialize_test_schema};
-use keycompute_db::DbError;
-use keycompute_db::db_router::{
+use apigateway_db::DbError;
+use apigateway_db::db_router::{
     DatabaseConfig as RouterDbConfig, DatabaseReadConfig as RouterReadConfig,
     DatabaseRoutingConfig as RouterRoutingConfig,
 };
-use keycompute_db::{AuditContext, CreateTenantRequest, CreateUserRequest, DbRouter, Tenant, User};
-use keycompute_types::{CredentialKind, PlatformRole};
+use apigateway_db::{AuditContext, CreateTenantRequest, CreateUserRequest, DbRouter, Tenant, User};
+use apigateway_types::{CredentialKind, PlatformRole};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,7 +49,7 @@ fn has_read_replicas() -> bool {
 /// 获取写库 URL
 fn get_write_url() -> String {
     std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+        "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
     })
 }
 
@@ -108,7 +108,7 @@ async fn test_single_db_mode() {
         .await
         .expect("Tenant creation via DbRouter::single should succeed");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "single_create_tenant",
         "INSERT routed through single-db DbRouter",
         true,
@@ -120,7 +120,7 @@ async fn test_single_db_mode() {
         .expect("Tenant lookup should succeed")
         .expect("Tenant should exist");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "single_find_tenant",
         "SELECT routed through single-db DbRouter",
         found.id == tenant.id,
@@ -137,7 +137,7 @@ async fn test_single_db_mode() {
         .await
         .expect("FOR UPDATE query should succeed through single-db DbRouter");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "single_locking_select",
         "FOR UPDATE routed through single-db DbRouter",
         locked.is_some(),
@@ -154,7 +154,7 @@ async fn test_single_db_mode() {
         .await
         .expect("FOR SHARE query should succeed through single-db DbRouter");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "single_for_share",
         "FOR SHARE routed through single-db DbRouter",
         shared.is_some(),
@@ -176,7 +176,7 @@ async fn test_single_db_mode() {
         .await
         .is_ok();
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "single_transaction",
         "Transaction through single-db DbRouter",
         tx_ok,
@@ -193,7 +193,7 @@ async fn test_single_db_mode() {
         .await
         .is_ok();
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "single_execute_update",
         "UPDATE through single-db DbRouter.execute()",
         exec_ok,
@@ -252,7 +252,7 @@ async fn test_replica_read_write_routing() {
     .await
     .expect("DbRouter with replicas should be created");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_create_router",
         format!("DbRouter created: {} write, {} read(s)", 1, read_urls.len()),
         true,
@@ -263,7 +263,7 @@ async fn test_replica_read_write_routing() {
         .await
         .expect("Schema initialization on primary should succeed");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_initialize_schema",
         "Schema initialized on primary",
         true,
@@ -305,7 +305,7 @@ async fn test_replica_read_write_routing() {
         .await
         .expect("Tenant creation through DbRouter should succeed");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_write_tenant",
         "INSERT tenant → DbRouter → primary",
         true,
@@ -332,7 +332,7 @@ async fn test_replica_read_write_routing() {
         result.expect("Tenant should be found after replication")
     };
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_read_tenant",
         format!("SELECT tenant → DbRouter → replica, id={}", found.id),
         found.id == tenant.id,
@@ -354,7 +354,7 @@ async fn test_replica_read_write_routing() {
         .await
         .expect("INSERT ... RETURNING through query_one should be routed to primary");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_insert_returning",
         "INSERT ... RETURNING detected as write, routed to primary",
         insert_result.is_some(),
@@ -373,7 +373,7 @@ async fn test_replica_read_write_routing() {
         .await
         .expect("FOR UPDATE through DbRouter should succeed (routed to primary)");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_for_update",
         "FOR UPDATE detected as locking, routed to primary",
         for_update.is_some(),
@@ -392,7 +392,7 @@ async fn test_replica_read_write_routing() {
         .await
         .expect("FOR SHARE through DbRouter should succeed (routed to primary)");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_for_share",
         "FOR SHARE detected as locking, routed to primary",
         for_share.is_some(),
@@ -414,7 +414,7 @@ async fn test_replica_read_write_routing() {
         .await
         .expect("UPDATE ... RETURNING through query_one should succeed (write detection)");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_update_returning",
         "UPDATE ... RETURNING detected as write, routed to primary",
         update_result.is_some(),
@@ -541,7 +541,7 @@ async fn test_replica_transaction_routing() {
         .await;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "replica_transaction",
         "Multi-step transaction through DbRouter (write + read + verify)",
         tx_result.is_ok(),
@@ -620,7 +620,7 @@ async fn test_degenerate_single_db_mode() {
     .await
     .expect("DbRouter with empty read URLs should succeed (degenerate to single-db)");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "empty_read_urls_degenerate",
         "DbRouter with empty read URLs degenerates to single-db mode",
         true,
@@ -662,7 +662,7 @@ async fn test_degenerate_single_db_mode() {
         .expect("Tenant read should succeed through degenerate DbRouter")
         .expect("Tenant should exist");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "degenerate_read_write",
         format!(
             "Read/write through degenerate DbRouter: {}",
@@ -753,7 +753,7 @@ async fn test_concurrent_through_router() {
             .expect("concurrent user membership insert should succeed");
     }
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "concurrent_through_router",
         format!(
             "{} concurrent writes through DbRouter succeeded",
@@ -767,7 +767,7 @@ async fn test_concurrent_through_router() {
         .await
         .expect("User lookup should succeed");
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "concurrent_verify",
         format!(
             "{} concurrent users found after concurrent writes",

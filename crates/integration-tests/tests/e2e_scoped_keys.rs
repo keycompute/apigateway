@@ -10,13 +10,13 @@ use integration_tests::{
         create_test_user,
     },
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::models::api_key::KeyRemoval;
-use keycompute_db::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::api_key::KeyRemoval;
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, DbRouter, ProduceAiKey, Tenant, TenantMembership, User,
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{
     CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
@@ -84,7 +84,7 @@ impl Fixture {
         let foreign_user = create_test_user(&db, b.id, "key-foreign", &run).await;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("test-key-operator-{run}@example.com"),
                 name: Some("Key platform operator".into()),
             },
@@ -634,7 +634,7 @@ async fn failed_key_audit_rolls_back_creation_and_revocation() {
     f.guard.cleanup().await.unwrap();
 }
 
-struct PendingKeyChange(tokio::task::JoinHandle<Result<KeyRemoval, keycompute_db::DbError>>);
+struct PendingKeyChange(tokio::task::JoinHandle<Result<KeyRemoval, apigateway_db::DbError>>);
 impl Drop for PendingKeyChange {
     fn drop(&mut self) {
         self.0.abort();

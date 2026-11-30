@@ -115,11 +115,11 @@ impl HttpClient {
     }
 
     /// 执行请求并返回响应
-    pub async fn execute(&self, request: RequestBuilder) -> keycompute_types::Result<Response> {
+    pub async fn execute(&self, request: RequestBuilder) -> apigateway_types::Result<Response> {
         request
             .send()
             .await
-            .map_err(|error| Self::transport_failure(&error).into_keycompute_error())
+            .map_err(|error| Self::transport_failure(&error).into_apigateway_error())
     }
 
     /// 执行流式请求
@@ -128,17 +128,17 @@ impl HttpClient {
     pub async fn execute_stream(
         &self,
         request: RequestBuilder,
-    ) -> keycompute_types::Result<impl Stream<Item = Result<Bytes, reqwest::Error>>> {
+    ) -> apigateway_types::Result<impl Stream<Item = Result<Bytes, reqwest::Error>>> {
         let response = request
             .send()
             .await
-            .map_err(|error| Self::transport_failure(&error).into_keycompute_error())?;
+            .map_err(|error| Self::transport_failure(&error).into_apigateway_error())?;
 
         if !response.status().is_success() {
             let meta = Self::response_meta(&response);
             return Err(Self::http_failure(response, meta)
                 .await
-                .into_keycompute_error());
+                .into_apigateway_error());
         }
 
         Ok(response.bytes_stream())
@@ -175,7 +175,7 @@ impl HttpClient {
         headers: Vec<(String, String)>,
         body: Option<String>,
         streaming_response: bool,
-    ) -> keycompute_types::Result<UpstreamResponse<PassthroughBody>> {
+    ) -> apigateway_types::Result<UpstreamResponse<PassthroughBody>> {
         let mut request = match method {
             JsonRequestMethod::Get => self.client.get(url),
             JsonRequestMethod::Post => self.client.post(url),
@@ -191,7 +191,7 @@ impl HttpClient {
             .timeout(self.passthrough_timeout(streaming_response))
             .send()
             .await
-            .map_err(|error| Self::transport_failure(&error).into_keycompute_error())?;
+            .map_err(|error| Self::transport_failure(&error).into_apigateway_error())?;
         let meta = Self::response_meta(&response);
         let is_event_stream = response.status().is_success()
             && response
@@ -207,11 +207,11 @@ impl HttpClient {
         if is_event_stream {
             let status = meta.status;
             let stream = response.bytes_stream().map(move |result| {
-                result.map_err(|error| keycompute_types::KeyComputeError::UpstreamFailure {
+                result.map_err(|error| apigateway_types::ApiGatewayError::UpstreamFailure {
                     status: Some(status),
                     stable_code: "upstream_stream_read".to_string(),
                     retryable: false,
-                    summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                    summary: apigateway_types::sanitize_error_summary(&error.to_string()),
                 })
             });
             return Ok(UpstreamResponse {
@@ -225,7 +225,7 @@ impl HttpClient {
             json_passthrough_body_limit(meta.status),
         )
         .await
-        .map_err(UpstreamFailure::into_keycompute_error)?;
+        .map_err(UpstreamFailure::into_apigateway_error)?;
         Ok(UpstreamResponse {
             meta,
             body: PassthroughBody::Full(body),
@@ -287,7 +287,7 @@ impl HttpClient {
                 "upstream_transport"
             }
             .to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         }
     }
 
@@ -299,7 +299,7 @@ impl HttpClient {
             status: Some(status),
             headers_received_at: Some(meta.headers_received_at),
             upstream_request_id: meta.upstream_request_id.clone(),
-            client_response: Some(Box::new(keycompute_types::ClientUpstreamResponse {
+            client_response: Some(Box::new(apigateway_types::ClientUpstreamResponse {
                 status,
                 headers: meta.headers,
                 body,
@@ -358,11 +358,11 @@ impl HttpTransport for HttpClient {
         let meta = Self::response_meta(&response);
         let status = meta.status;
         let stream = response.bytes_stream().map(move |result| {
-            result.map_err(|error| keycompute_types::KeyComputeError::UpstreamFailure {
+            result.map_err(|error| apigateway_types::ApiGatewayError::UpstreamFailure {
                 status: Some(status),
                 stable_code: "upstream_stream_read".to_string(),
                 retryable: false,
-                summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
         });
         Ok(UpstreamResponse {
@@ -423,14 +423,14 @@ impl HttpTransport for HttpClient {
         }
         let status = meta.status;
         let stream = response.bytes_stream().map(move |result| {
-            result.map_err(|error| keycompute_types::KeyComputeError::UpstreamFailure {
+            result.map_err(|error| apigateway_types::ApiGatewayError::UpstreamFailure {
                 status: Some(status),
                 stable_code: "upstream_stream_read".to_string(),
                 // The provider has already accepted the paid POST. A read
                 // failure before the first chunk is still an ambiguous result,
                 // not permission to issue the inference again.
                 retryable: false,
-                summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
         });
         Ok(UpstreamResponse {
@@ -444,11 +444,11 @@ impl HttpTransport for HttpClient {
         url: &str,
         headers: Vec<(String, String)>,
         body: String,
-    ) -> keycompute_types::Result<String> {
+    ) -> apigateway_types::Result<String> {
         self.post_json_response(url, headers, body)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn post_stream(
@@ -456,11 +456,11 @@ impl HttpTransport for HttpClient {
         url: &str,
         headers: Vec<(String, String)>,
         body: String,
-    ) -> keycompute_types::Result<ByteStream> {
+    ) -> apigateway_types::Result<ByteStream> {
         self.post_stream_response(url, headers, body)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn post_raw(
@@ -468,7 +468,7 @@ impl HttpTransport for HttpClient {
         url: &str,
         headers: Vec<(String, String)>,
         body: Vec<u8>,
-    ) -> keycompute_types::Result<String> {
+    ) -> apigateway_types::Result<String> {
         let mut request = self.client.post(url);
         for (key, value) in headers {
             request = request.header(key, value);
@@ -479,13 +479,13 @@ impl HttpTransport for HttpClient {
             .timeout(self.config.request_timeout)
             .send()
             .await
-            .map_err(|error| Self::transport_failure(&error).into_keycompute_error())?;
+            .map_err(|error| Self::transport_failure(&error).into_apigateway_error())?;
 
         let meta = Self::response_meta(&response);
         if !response.status().is_success() {
             return Err(Self::http_failure(response, meta)
                 .await
-                .into_keycompute_error());
+                .into_apigateway_error());
         }
 
         response
@@ -499,9 +499,9 @@ impl HttpTransport for HttpClient {
                 client_response: None,
                 retryable: false,
                 stable_error_code: "upstream_body_read".to_string(),
-                sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
             })
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     fn request_timeout(&self) -> Duration {
@@ -516,11 +516,11 @@ impl HttpTransport for HttpClient {
         &self,
         url: &str,
         headers: Vec<(String, String)>,
-    ) -> keycompute_types::Result<GetBinaryResponse> {
+    ) -> apigateway_types::Result<GetBinaryResponse> {
         self.get_binary_response(url, headers)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn get_binary_response(
@@ -556,7 +556,7 @@ impl HttpTransport for HttpClient {
                         "upstream_transport"
                     }
                     .to_string(),
-                    sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+                    sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
                 }
             })?;
 
@@ -600,7 +600,7 @@ impl HttpTransport for HttpClient {
             client_response: None,
             retryable: true,
             stable_error_code: "upstream_body_read".to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         })?;
         Ok(UpstreamResponse {
             meta,

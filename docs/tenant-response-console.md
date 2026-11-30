@@ -1,7 +1,7 @@
 # Tenant Responses and Conversation console
 
 `/tenant/responses` manages two distinct resource families. Passthrough and
-`node_dispatch` resources remain KeyCompute-local and enumerable. Account-pool
+`node_dispatch` resources remain ApiGateway-local and enumerable. Account-pool
 Responses and Conversations are native upstream resources; their tenant-scoped
 indexes enumerate only rows with a proven `resource_kind`, original owner and
 owning account affinity. Detail and mutation routes still require the original
@@ -36,7 +36,7 @@ never probes other accounts or users. The encrypted credential is decrypted only
 for the locked owning account; connection/credential rotation waits until that one
 upstream operation finishes.
 
-Native resources do not have a KeyCompute-local optimistic revision. SDK and UI use
+Native resources do not have a ApiGateway-local optimistic revision. SDK and UI use
 separate native commands and never manufacture `expected_revision`. All mutations
 are single-dispatch, including uncertain transport outcomes. Deletion is refused
 while durable billing settlement remains pending; a confirmed 2xx/404 upstream

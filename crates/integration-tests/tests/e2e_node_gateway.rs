@@ -12,8 +12,8 @@
 use deadpool_redis::redis::AsyncCommands;
 use integration_tests::common::VerificationChain;
 use integration_tests::common::resolve_redis_url;
-use keycompute_db::DbRouter;
-use keycompute_db::models::{
+use apigateway_db::DbRouter;
+use apigateway_db::models::{
     AuditContext,
     node::*,
     node_session::*,
@@ -23,12 +23,12 @@ use keycompute_db::models::{
     user::{CreateUserRequest, User},
     user_node_gateway_token::*,
 };
-use keycompute_types::node::{
+use apigateway_types::node::{
     ImageData, ImageEditRequest, ImageGenerationRequest, ImageGenerationResponse, NodeCapabilities,
     NodeModelCapability, NodeRegisterRequest, NodeTaskCompleteAction, NodeTaskPayload,
     NodeTaskResult,
 };
-use keycompute_types::{
+use apigateway_types::{
     AttemptStatus, AttemptTraceFinish, BillingStatus, CredentialKind, ErrorOrigin, PlatformRole,
     RequestLifecycleRecorder, RequestStatus, RequestTraceFinish, StreamEndReason,
     TestRequestLifecycleRecorder, TraceErrorCategory, TraceErrorInfo,
@@ -50,7 +50,7 @@ use uuid::Uuid;
 #[allow(dead_code)]
 struct NodeTestEnv {
     pool: DatabaseConnection,
-    redis_store: Arc<keycompute_runtime::redis_store::RedisRuntimeStore>,
+    redis_store: Arc<apigateway_runtime::redis_store::RedisRuntimeStore>,
     redis: NodeGatewayRedis,
     service: NodeGatewayService,
     config: NodeGatewayAppConfig,
@@ -129,12 +129,12 @@ async fn create_test_hmac_token(
 
 fn chat_task_payload(
     request_id: Uuid,
-    dispatch_identity: keycompute_types::DispatchIdentity,
+    dispatch_identity: apigateway_types::DispatchIdentity,
 ) -> NodeTaskPayload {
     NodeTaskPayload {
         dispatch_identity,
         request_id,
-        chat: Some(keycompute_types::ChatCompletionRequest::new(
+        chat: Some(apigateway_types::ChatCompletionRequest::new(
             "deepseek-chat",
             Vec::new(),
         )),
@@ -146,7 +146,7 @@ fn chat_task_payload(
 
 fn image_generation_task_payload(
     request_id: Uuid,
-    dispatch_identity: keycompute_types::DispatchIdentity,
+    dispatch_identity: apigateway_types::DispatchIdentity,
 ) -> NodeTaskPayload {
     NodeTaskPayload {
         dispatch_identity,
@@ -169,7 +169,7 @@ impl NodeTestEnv {
     /// 清理策略：按 FK 依赖逆序删除，确保 CASCADE 不会意外传播。
     async fn new() -> anyhow::Result<Self> {
         let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-            "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+            "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
         });
 
         use sea_orm::ConnectOptions;
@@ -272,12 +272,12 @@ impl NodeTestEnv {
 
         let redis_url = resolve_redis_url();
         let redis_store = Arc::new(
-            keycompute_runtime::redis_store::RedisRuntimeStore::new(&redis_url)
+            apigateway_runtime::redis_store::RedisRuntimeStore::new(&redis_url)
                 .map_err(|e| anyhow::anyhow!("Redis connection failed: {}", e))?,
         );
         let redis = NodeGatewayRedis::new(
             Arc::clone(&redis_store),
-            &keycompute_config::RedisConfig {
+            &apigateway_config::RedisConfig {
                 url: redis_url.clone(),
                 ..Default::default()
             },
@@ -346,7 +346,7 @@ async fn test_sweeper_runs_with_single_db_connection() -> anyhow::Result<()> {
         .await?;
 
     let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+        "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
     });
     let mut options = sea_orm::ConnectOptions::new(database_url);
     options
@@ -877,7 +877,7 @@ async fn test_sweeper_preserves_trace_quality_after_wait_timeout() -> anyhow::Re
         .await?;
 
     let lifecycle =
-        keycompute_db::PostgresRequestLifecycleRecorder::new(DbRouter::single(env.pool.clone()));
+        apigateway_db::PostgresRequestLifecycleRecorder::new(DbRouter::single(env.pool.clone()));
     lifecycle
         .finish_attempt_and_request(AttemptTraceFinish {
             attempt_id,
@@ -997,7 +997,7 @@ async fn test_node_registration() -> anyhow::Result<()> {
     // 2. 验证 session 已创建
     let session = NodeSession::find_in_scope(
         &env.pool,
-        keycompute_db::NodeSessionScope::checked(
+        apigateway_db::NodeSessionScope::checked(
             test_tenant_id,
             register_resp.node_id,
             test_user_id,
@@ -1078,7 +1078,7 @@ async fn test_expired_session_cannot_authenticate_or_renew() -> anyhow::Result<(
 
     let session = NodeSession::find_in_scope(
         &env.pool,
-        keycompute_db::NodeSessionScope::checked(tenant_id, registration.node_id, user_id)?,
+        apigateway_db::NodeSessionScope::checked(tenant_id, registration.node_id, user_id)?,
         registration.session_id,
     )
     .await?
@@ -1296,10 +1296,10 @@ async fn test_task_creation_and_enqueue() -> anyhow::Result<()> {
         )
         .await,
         request_id: Uuid::new_v4(),
-        chat: Some(keycompute_types::ChatCompletionRequest {
+        chat: Some(apigateway_types::ChatCompletionRequest {
             model: "deepseek-chat".to_string(),
-            messages: vec![keycompute_types::Message {
-                role: keycompute_types::MessageRole::User,
+            messages: vec![apigateway_types::Message {
+                role: apigateway_types::MessageRole::User,
                 content: "Hello".into(),
             }],
             stream: Some(false),
@@ -1374,10 +1374,10 @@ async fn completion_committed_after_client_deadline_returns_timeout_for_handler(
         )
         .await,
         request_id,
-        chat: Some(keycompute_types::ChatCompletionRequest {
+        chat: Some(apigateway_types::ChatCompletionRequest {
             model: "deepseek-chat".to_string(),
-            messages: vec![keycompute_types::Message {
-                role: keycompute_types::MessageRole::User,
+            messages: vec![apigateway_types::Message {
+                role: apigateway_types::MessageRole::User,
                 content: "deadline race".into(),
             }],
             stream: Some(false),
@@ -1448,7 +1448,7 @@ async fn completion_committed_after_client_deadline_returns_timeout_for_handler(
     assert_eq!(error.request_failure().status, RequestStatus::TimedOut);
     assert_eq!(
         error.client_response_outcome(),
-        keycompute_types::ClientResponseOutcome::TimedOut
+        apigateway_types::ClientResponseOutcome::TimedOut
     );
     assert!(
         recorder.request_finishes().is_empty(),
@@ -1516,9 +1516,9 @@ async fn test_complete_idempotency() -> anyhow::Result<()> {
     .await?
     .unwrap();
 
-    let node_success_metric = keycompute_observability::metrics::MONITORING_NODE_TASK_TOTAL
+    let node_success_metric = apigateway_observability::metrics::MONITORING_NODE_TASK_TOTAL
         .with_label_values(&["succeeded"]);
-    let attempt_success_metric = keycompute_observability::metrics::MONITORING_ATTEMPT_TOTAL
+    let attempt_success_metric = apigateway_observability::metrics::MONITORING_ATTEMPT_TOTAL
         .with_label_values(&["node", "succeeded", "none", "none"]);
     let node_success_before = node_success_metric.get();
     let attempt_success_before = attempt_success_metric.get();
@@ -1532,13 +1532,13 @@ async fn test_complete_idempotency() -> anyhow::Result<()> {
             register_resp.node_id,
             register_resp.session_id,
             NodeTaskResult::Succeeded {
-                response: keycompute_types::ChatCompletionResponse {
+                response: apigateway_types::ChatCompletionResponse {
                     id: "test-1".to_string(),
                     object: "chat.completion".to_string(),
                     created: 0,
                     model: "deepseek-chat".to_string(),
                     choices: vec![],
-                    usage: keycompute_types::Usage {
+                    usage: apigateway_types::Usage {
                         prompt_tokens: 10,
                         completion_tokens: 20,
                         total_tokens: 30,
@@ -1566,13 +1566,13 @@ async fn test_complete_idempotency() -> anyhow::Result<()> {
             register_resp.node_id,
             register_resp.session_id,
             NodeTaskResult::Succeeded {
-                response: keycompute_types::ChatCompletionResponse {
+                response: apigateway_types::ChatCompletionResponse {
                     id: "test-1".to_string(),
                     object: "chat.completion".to_string(),
                     created: 0,
                     model: "deepseek-chat".to_string(),
                     choices: vec![],
-                    usage: keycompute_types::Usage {
+                    usage: apigateway_types::Usage {
                         prompt_tokens: 10,
                         completion_tokens: 20,
                         total_tokens: 30,
@@ -1786,13 +1786,13 @@ async fn test_concurrent_complete_safety() -> anyhow::Result<()> {
                     node_id,
                     session_id,
                     NodeTaskResult::Succeeded {
-                        response: keycompute_types::ChatCompletionResponse {
+                        response: apigateway_types::ChatCompletionResponse {
                             id: "concurrent-test".to_string(),
                             object: "chat.completion".to_string(),
                             created: 0,
                             model: "deepseek-chat".to_string(),
                             choices: vec![],
-                            usage: keycompute_types::Usage {
+                            usage: apigateway_types::Usage {
                                 prompt_tokens: 10,
                                 completion_tokens: 20,
                                 total_tokens: 30,
@@ -2669,9 +2669,9 @@ async fn test_node_task_timeout() -> anyhow::Result<()> {
         true,
     );
 
-    let node_expired_metric = keycompute_observability::metrics::MONITORING_NODE_TASK_TOTAL
+    let node_expired_metric = apigateway_observability::metrics::MONITORING_NODE_TASK_TOTAL
         .with_label_values(&["expired"]);
-    let attempt_expired_metric = keycompute_observability::metrics::MONITORING_ATTEMPT_TOTAL
+    let attempt_expired_metric = apigateway_observability::metrics::MONITORING_ATTEMPT_TOTAL
         .with_label_values(&["node", "expired", "node", "node_expired"]);
     let node_expired_before = node_expired_metric.get();
     let attempt_expired_before = attempt_expired_metric.get();

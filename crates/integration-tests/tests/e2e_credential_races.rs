@@ -4,11 +4,11 @@ use integration_tests::{
     common::generate_test_id,
     db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_auth::{
+use apigateway_auth::{
     JwtValidator, LoginRequest, LoginService, PasswordHasher, PasswordResetService,
     ResetPasswordRequest,
 };
-use keycompute_db::{
+use apigateway_db::{
     CreatePasswordResetRequest, DbRouter, PasswordReset, UpdateUserCredentialRequest, User,
     UserCredential,
 };
@@ -69,7 +69,7 @@ async fn test_login_rejects_password_hash_changed_during_verification() {
     let router = DbRouter::single(pool.clone());
     let login = LoginService::new(
         Arc::clone(&router),
-        JwtValidator::new("test-secret", "keycompute"),
+        JwtValidator::new("test-secret", "apigateway"),
     );
     let email = user.email.clone();
     let login_task = tokio::spawn(async move {
@@ -179,7 +179,7 @@ async fn test_password_reset_locks_user_before_credential() {
     let router = DbRouter::single(pool.clone());
     let login = LoginService::new(
         Arc::clone(&router),
-        JwtValidator::new("test-secret", "keycompute"),
+        JwtValidator::new("test-secret", "apigateway"),
     );
     let login_email = user.email.clone();
     let login_task = tokio::spawn(async move {
@@ -294,7 +294,7 @@ async fn test_password_reset_locks_user_before_credential() {
     );
     if let Err(error) = &login_result {
         assert!(
-            !matches!(error, keycompute_types::KeyComputeError::DatabaseError(message) if message.to_ascii_lowercase().contains("deadlock")),
+            !matches!(error, apigateway_types::ApiGatewayError::DatabaseError(message) if message.to_ascii_lowercase().contains("deadlock")),
             "login must not fail with a database deadlock: {error}"
         );
     }
@@ -315,7 +315,7 @@ async fn test_refresh_token_rejected_after_token_version_bump() {
     replace_fixture_credential_password(&pool, user.id, "dummy-argon2-hash".to_string()).await;
 
     let router = DbRouter::single(pool.clone());
-    let jwt = JwtValidator::new("test-secret", "keycompute");
+    let jwt = JwtValidator::new("test-secret", "apigateway");
     let login = LoginService::new(Arc::clone(&router), jwt.clone());
 
     // 用用户当前 token_version(=0) 签发 token
@@ -342,7 +342,7 @@ async fn test_refresh_token_rejected_after_token_version_bump() {
 
     let err = result.expect_err("stale token must be rejected on refresh after version bump");
     assert!(
-        matches!(err, keycompute_types::KeyComputeError::AuthError(_)),
+        matches!(err, apigateway_types::ApiGatewayError::AuthError(_)),
         "错误信息应表明 token 已失效，实际: {err}"
     );
 }

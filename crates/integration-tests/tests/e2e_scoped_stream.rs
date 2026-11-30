@@ -5,7 +5,7 @@
 //! that the HTTP owner forwards, without contacting a provider or a production
 //! service.
 
-use keycompute_types::{
+use apigateway_types::{
     node::NodeNativeStreamEvent,
     node_stream::{BoundedSseDecoder, NativeStreamInspector, NativeStreamProtocol},
 };
@@ -53,6 +53,6 @@ fn responses_terminal_outcomes_are_not_projected_to_success() {
     assert!(inspector.is_failed());
     assert_eq!(
         inspector.summary(200, vec![]).terminal_outcome,
-        Some(keycompute_types::node_stream::NativeStreamTerminalOutcome::Failed)
+        Some(apigateway_types::node_stream::NativeStreamTerminalOutcome::Failed)
     );
 }

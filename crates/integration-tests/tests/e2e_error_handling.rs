@@ -9,8 +9,8 @@
 use futures::StreamExt;
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::provider::MockProviderFactory;
-use keycompute_routing::{AccountStateStore, ProviderHealthStore, RoutingEngine};
-use keycompute_types::{PricingSnapshot, RequestContext};
+use apigateway_routing::{AccountStateStore, ProviderHealthStore, RoutingEngine};
+use apigateway_types::{PricingSnapshot, RequestContext};
 use llm_protocol_provider::{ProviderAdapter, StreamEvent, UpstreamRequest};
 use rust_decimal::Decimal;
 use std::sync::Arc;
@@ -193,7 +193,7 @@ async fn test_consecutive_failures_trigger_cooldown() {
     // 1. 设置账号状态存储
     let account_states = Arc::new(AccountStateStore::new());
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::new",
         "Account state store created",
         true,
@@ -204,7 +204,7 @@ async fn test_consecutive_failures_trigger_cooldown() {
     for i in 1..=5 {
         account_states.mark_error(account_id);
         chain.add_step(
-            "keycompute-routing",
+            "apigateway-routing",
             "AccountStateStore::mark_error",
             format!("Error #{} recorded", i),
             true,
@@ -217,7 +217,7 @@ async fn test_consecutive_failures_trigger_cooldown() {
     // 3. 检查冷却状态
     let is_cooling = account_states.is_cooling_down(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::is_cooling_down",
         format!("Account '{}' cooling: {}", account_id, is_cooling),
         is_cooling,
@@ -226,7 +226,7 @@ async fn test_consecutive_failures_trigger_cooldown() {
     // 4. 检查冷却中的账号
     let cooling_accounts = account_states.cooling_accounts();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::cooling_accounts",
         format!("Cooling accounts count: {}", cooling_accounts.len()),
         !cooling_accounts.is_empty(),
@@ -235,7 +235,7 @@ async fn test_consecutive_failures_trigger_cooldown() {
     if !cooling_accounts.is_empty() {
         let (id, state) = &cooling_accounts[0];
         chain.add_step(
-            "keycompute-routing",
+            "apigateway-routing",
             "AccountState::cooldown_until",
             format!("Account {} has cooldown_until set", id),
             state.cooldown_until.is_some(),
@@ -259,7 +259,7 @@ async fn test_cooldown_recovery() {
     account_states.set_cooldown(account_id, 60);
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::set_cooldown",
         "Account cooldown set",
         true,
@@ -268,7 +268,7 @@ async fn test_cooldown_recovery() {
     // 3. 验证初始冷却状态
     let initial_cooling = account_states.is_cooling_down(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::initial_cooling",
         format!("Account initially cooling: {}", initial_cooling),
         initial_cooling,
@@ -281,7 +281,7 @@ async fn test_cooldown_recovery() {
     tokio::time::sleep(Duration::from_millis(50)).await;
     let after_clear = account_states.is_cooling_down(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::after_clear",
         format!("Account after clear cooling: {}", after_clear),
         !after_clear,
@@ -290,7 +290,7 @@ async fn test_cooldown_recovery() {
     // 6. 验证错误计数也被清除
     let state = account_states.get(&account_id);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::cleanup_expired",
         format!("Error count after clear: {}", state.error_count),
         state.error_count == 0,
@@ -310,7 +310,7 @@ async fn test_health_and_cooldown_integration() {
     let account_states = Arc::new(AccountStateStore::new());
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ProviderHealthStore::new",
         "Health store and account states created",
         true,
@@ -323,7 +323,7 @@ async fn test_health_and_cooldown_integration() {
     }
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ProviderHealthStore::record_failures",
         format!("Recorded 10 failures for '{}'", provider_name),
         true,
@@ -332,7 +332,7 @@ async fn test_health_and_cooldown_integration() {
     // 3. 检查健康状态
     let score = provider_health.get_score(provider_name);
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ProviderHealthStore::get_health_score",
         format!("Health score: {}", score),
         score < 50, // 健康分数应该很低
@@ -345,7 +345,7 @@ async fn test_health_and_cooldown_integration() {
     }
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "AccountStateStore::trigger_on_low_health",
         "Account cooldown triggered due to low health",
         account_states.is_cooling_down(&account_id),
@@ -357,7 +357,7 @@ async fn test_health_and_cooldown_integration() {
 
     let healthy_providers = engine.healthy_providers();
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "RoutingEngine::healthy_providers",
         format!("Healthy providers: {:?}", healthy_providers),
         !healthy_providers.contains(&provider_name.to_string()),
@@ -849,7 +849,7 @@ async fn test_concurrent_requests_with_cooldown() {
     account_states.set_cooldown(account_id, 60);
 
     chain.add_step(
-        "keycompute-routing",
+        "apigateway-routing",
         "ConcurrentCooldown::set",
         "Account cooldown set for concurrent test",
         true,
@@ -875,7 +875,7 @@ async fn test_concurrent_requests_with_cooldown() {
     }
 
     chain.add_step(
-        "keycompute-runtime",
+        "apigateway-runtime",
         "ConcurrentCooldown::consistent_state",
         format!("All checks show cooling: {}", all_cooling),
         all_cooling,

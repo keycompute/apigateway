@@ -12,20 +12,20 @@ use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::db::{
     TenantActor, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::models::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
     node_session::{CreateNodeSessionRequest, NodeSession},
     passthrough_binding::{CreatePassthroughBindingRequest, PassthroughBinding},
 };
-use keycompute_db::{
+use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, DbRouter, UserBalance,
 };
-use keycompute_server::{
+use apigateway_server::{
     AppState, create_router,
     state::{AppStateConfig, RateLimitBackendConfig},
 };
-use keycompute_types::{
+use apigateway_types::{
     node::{NodeTaskEnvelope, NodeTaskResult},
     node_capability::{NativeFeature, NativeModelProfile},
     node_native::{NodeNativeHttpResult, NodeNativeOperation as Op},
@@ -239,7 +239,7 @@ impl Fixture {
         .await
         .unwrap();
         let owner = create_test_user(&db, tenant.id, "native-worker", &run).await;
-        keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+        apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
             .unwrap();
         let model = format!("native-multi:{run}");
         let upstream = Arc::new(Upstream::default());
@@ -261,7 +261,7 @@ impl Fixture {
                     provider: provider.into(),
                     name: format!("native-{provider}-{run}"),
                     endpoint: format!("http://{address}/{provider}/v1"),
-                    upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(
+                    upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(
                         "upstream-only-fixture",
                     )
                     .unwrap()
@@ -324,7 +324,7 @@ impl Fixture {
         let session = NodeSession::create(
             &db,
             &CreateNodeSessionRequest {
-                scope: keycompute_db::NodeSessionScope::for_node(&node),
+                scope: apigateway_db::NodeSessionScope::for_node(&node),
                 session_token_hash: format!("native-fixture-{}", Uuid::new_v4()),
                 expires_at: Utc::now() + ChronoDuration::hours(1),
                 accepted_models_json: json!([model]),
@@ -342,14 +342,14 @@ impl Fixture {
         .await
         .unwrap();
         let config = AppStateConfig {
-            rate_limit: RateLimitBackendConfig::Redis(keycompute_config::RedisConfig {
+            rate_limit: RateLimitBackendConfig::Redis(apigateway_config::RedisConfig {
                 url: integration_tests::common::resolve_redis_url(),
                 pool_size: 8,
                 node_poll_pool_size: 4,
                 node_result_pool_size: 4,
                 ..Default::default()
             }),
-            node_gateway: Some(keycompute_config::NodeGatewayConfig {
+            node_gateway: Some(apigateway_config::NodeGatewayConfig {
                 poll_timeout_secs: Some(1),
                 task_deadline_secs: Some(10),
                 complete_grace_secs: Some(2),
@@ -904,7 +904,7 @@ async fn passthrough_disconnect_settlement() {
     drop(body);
     let rows = tokio::time::timeout(Duration::from_secs(8), async {
         loop {
-            let rows = keycompute_db::models::usage_log::UserUsageScope::new(f.user.scope())
+            let rows = apigateway_db::models::usage_log::UserUsageScope::new(f.user.scope())
                 .list(&f.db, None, None, 2, 0)
                 .await
                 .unwrap();
@@ -927,7 +927,7 @@ async fn passthrough_disconnect_settlement() {
 #[tokio::test]
 async fn node_stream_generic_failure_after_head_closes_before_deadline() {
     use http_body_util::BodyExt;
-    use keycompute_types::node::{NodeNativeStreamEvent, NodeTaskStreamEventRequest};
+    use apigateway_types::node::{NodeNativeStreamEvent, NodeTaskStreamEventRequest};
     let mut f = Fixture::with_sse(true).await;
     let gateway = f.state.node_gateway.as_ref().unwrap().clone();
     let node = f.node.id;
@@ -1041,7 +1041,7 @@ async fn node_stream_generic_failure_after_head_closes_before_deadline() {
     assert_eq!(f.tasks().await, 1);
     assert!(f.upstream.calls.lock().unwrap().is_empty());
     f.wait_for_settlement().await;
-    let ledger = keycompute_db::models::usage_log::UserUsageScope::new(f.user.scope())
+    let ledger = apigateway_db::models::usage_log::UserUsageScope::new(f.user.scope())
         .list(&f.db, None, None, 2, 0)
         .await
         .unwrap();

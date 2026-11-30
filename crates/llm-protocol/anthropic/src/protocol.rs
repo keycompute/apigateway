@@ -3,7 +3,7 @@
 //! Anthropic Messages API 的请求/响应结构定义
 //! 文档: https://docs.anthropic.com/claude/reference/messages_post
 
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use serde::{Deserialize, Serialize};
 
 /// Anthropic Messages API 请求
@@ -153,7 +153,7 @@ impl AnthropicUsage {
             .checked_add(self.cache_creation_input_tokens)
             .and_then(|tokens| tokens.checked_add(self.cache_read_input_tokens))
             .ok_or_else(|| {
-                KeyComputeError::ProviderError(
+                ApiGatewayError::ProviderError(
                     "Anthropic input token usage exceeds u32".to_string(),
                 )
             })

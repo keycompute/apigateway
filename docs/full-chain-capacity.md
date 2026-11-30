@@ -11,7 +11,7 @@ small smoke profile; its passing does NOT prove a production throughput target.
 
 Use a dedicated loopback PostgreSQL database named `kc_load_*`, initialized with
 the real schema, and a dedicated local Redis 7+ using noeviction. The Redis must
-be explicitly marked with `keycompute:test:load-instance=disposable-load-v1`.
+be explicitly marked with `apigateway:test:load-instance=disposable-load-v1`.
 Never set that marker on production. The runner requires
 `KC_LOAD_ACK_ISOLATED=1`; fixture writes happen only after these checks.
 Use `CACHE_REDIS_URL` for a separate evictable cache to exercise the optional L2.

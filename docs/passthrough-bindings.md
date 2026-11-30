@@ -155,7 +155,7 @@ after streaming starts, failure terminates the stream rather than switching
 accounts or replacing the already-sent HTTP status.
 
 The repository currently supports fresh database initialization only. Schema is
-in `crates/keycompute-db/migrations/001_init.sql`, including grants and independent
+in `crates/apigateway-db/migrations/001_init.sql`, including grants and independent
 account-model health. This refactor does not implement a retained-data upgrade,
 reset an existing database or deploy the running production services.
 

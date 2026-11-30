@@ -33,7 +33,7 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab.settings_from_args(SimpleNamespace(**(DEFAULTS|{'console_rate':1,'protocol':'websocket'})))
     def test_tls_addition_preserves_internal_health_and_bounded_upstreams(self):
-        text='upstream x { server keycompute-server:3000; } server { listen       80; }'
+        text='upstream x { server apigateway-server:3000; } server { listen       80; }'
         out=lab.nginx_config(text,2)
         for value in ['listen       80;', 'listen 443 ssl;', 'server gw0:3000;', 'server gw1:3000;']:
             self.assertIn(value,out)

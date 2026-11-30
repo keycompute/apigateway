@@ -2,7 +2,7 @@
 
 use integration_tests::common::VerificationChain;
 use integration_tests::db::create_test_pool;
-use keycompute_types::{
+use apigateway_types::{
     AttemptStatus, AttemptTraceFinish, BillingStatus, ErrorOrigin, RequestLifecycleRecorder,
     RequestStatus, RequestTraceFinish, RequestTraceStart, RouteType, StreamEndReason,
     TraceErrorCategory, TraceErrorInfo,
@@ -26,7 +26,7 @@ mod tests {
 
     fn test_database_url() -> String {
         std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-            "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+            "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
         })
     }
 
@@ -80,7 +80,7 @@ mod tests {
             .unwrap()
             .is_none()
         {
-            keycompute_db::User::bootstrap_root(
+            apigateway_db::User::bootstrap_root(
                 &tx,
                 &format!("root-{}@example.test", Uuid::new_v4().simple()),
                 Some("Responses test root"),
@@ -88,18 +88,18 @@ mod tests {
             .await
             .expect("Responses test root should be created");
         }
-        let owner = keycompute_db::User::create(
+        let owner = apigateway_db::User::create(
             &tx,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("responses-owner-{}@example.test", Uuid::new_v4().simple()),
                 name: Some("Responses test owner".to_string()),
             },
         )
         .await
         .expect("Responses test owner should be created");
-        let tenant = keycompute_db::Tenant::create_with_admin(
+        let tenant = apigateway_db::Tenant::create_with_admin(
             &tx,
-            &keycompute_db::CreateTenantRequest {
+            &apigateway_db::CreateTenantRequest {
                 name: label.to_string(),
                 slug: format!("responses-test-{}", Uuid::new_v4().simple()),
                 description: None,
@@ -107,10 +107,10 @@ mod tests {
                 default_tpm_limit: None,
             },
             owner.id,
-            &keycompute_db::AuditContext {
+            &apigateway_db::AuditContext {
                 actor_user_id: owner.id,
-                credential_kind: keycompute_types::CredentialKind::Jwt,
-                actor_platform_role: keycompute_types::PlatformRole::None,
+                credential_kind: apigateway_types::CredentialKind::Jwt,
+                actor_platform_role: apigateway_types::PlatformRole::None,
                 actor_tenant_role: None,
                 request_id: None,
             },
@@ -143,10 +143,10 @@ mod tests {
         tenant_id: Uuid,
         name: &str,
         priority: i32,
-    ) -> keycompute_db::Account {
-        keycompute_db::Account::create(
+    ) -> apigateway_db::Account {
+        apigateway_db::Account::create(
             pool,
-            &keycompute_db::CreateAccountRequest {
+            &apigateway_db::CreateAccountRequest {
                 tenant_id: Some(tenant_id),
                 provider: "openai".to_string(),
                 name: name.to_string(),
@@ -264,7 +264,7 @@ mod tests {
     async fn responses_conversation_discovery_candidates_are_bounded_and_tenant_private() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -311,7 +311,7 @@ mod tests {
         .await
         .expect("chat-only candidate should be configured");
 
-        let candidates = keycompute_db::Account::find_tenant_discovery_candidates(
+        let candidates = apigateway_db::Account::find_tenant_discovery_candidates(
             &pool,
             tenant_id,
             "openai",
@@ -352,13 +352,13 @@ mod tests {
     async fn stale_account_probe_snapshot_does_not_overwrite_new_configuration() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated probe race schema should migrate");
         let tenant_id = create_account_test_tenant(&pool, "probe race").await;
-        let account = keycompute_db::Account::create(
+        let account = apigateway_db::Account::create(
             &pool,
-            &keycompute_db::CreateAccountRequest {
+            &apigateway_db::CreateAccountRequest {
                 tenant_id: Some(tenant_id),
                 provider: "openai".to_string(),
                 name: format!("probe-race-{}", Uuid::new_v4()),
@@ -388,7 +388,7 @@ mod tests {
         .await
         .expect("account configuration should change while probe is in flight");
 
-        let persisted = keycompute_db::Account::record_probe_snapshot_if_config_current(
+        let persisted = apigateway_db::Account::record_probe_snapshot_if_config_current(
             &pool,
             account.id,
             account.updated_at,
@@ -411,7 +411,7 @@ mod tests {
         .await
         .expect("stale probe write should be evaluated");
         assert!(!persisted, "stale probe result must be discarded");
-        let current = keycompute_db::Account::find_by_id(&pool, account.id)
+        let current = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("account reload should succeed")
             .expect("account should still exist");
@@ -427,7 +427,7 @@ mod tests {
         ))
         .await
         .expect("runtime health should advance while probe is in flight");
-        let stale_health = keycompute_db::Account::record_probe_snapshot_if_config_current(
+        let stale_health = apigateway_db::Account::record_probe_snapshot_if_config_current(
             &pool,
             account.id,
             new_config_version,
@@ -453,7 +453,7 @@ mod tests {
             !stale_health,
             "stale probe health must not overwrite runtime health"
         );
-        let current = keycompute_db::Account::find_by_id(&pool, account.id)
+        let current = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("account reload should succeed")
             .expect("account should still exist");
@@ -465,7 +465,7 @@ mod tests {
         // CAS version must remain monotonic.
         let current_probe_completed_at = newer_health_version - chrono::Duration::seconds(1);
         assert!(
-            keycompute_db::Account::record_probe_snapshot_if_config_current(
+            apigateway_db::Account::record_probe_snapshot_if_config_current(
                 &pool,
                 account.id,
                 new_config_version,
@@ -488,7 +488,7 @@ mod tests {
             .await
             .expect("current probe write should succeed")
         );
-        let current = keycompute_db::Account::find_by_id(&pool, account.id)
+        let current = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("account reload should succeed")
             .expect("account should still exist");
@@ -509,13 +509,13 @@ mod tests {
     async fn concurrent_runtime_health_events_merge_without_losing_counters() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated runtime health schema should migrate");
         let tenant_id = create_account_test_tenant(&pool, "runtime health").await;
-        let account = keycompute_db::Account::create(
+        let account = apigateway_db::Account::create(
             &pool,
-            &keycompute_db::CreateAccountRequest {
+            &apigateway_db::CreateAccountRequest {
                 tenant_id: Some(tenant_id),
                 provider: "openai".to_string(),
                 name: format!("runtime-health-{}", Uuid::new_v4()),
@@ -535,8 +535,8 @@ mod tests {
         let base = account.health_updated_at + chrono::Duration::seconds(1);
 
         let (first_success, second_success) = tokio::join!(
-            keycompute_db::Account::record_runtime_success(&pool, account.id, 0, 100, base),
-            keycompute_db::Account::record_runtime_success(
+            apigateway_db::Account::record_runtime_success(&pool, account.id, 0, 100, base),
+            apigateway_db::Account::record_runtime_success(
                 &pool,
                 account.id,
                 0,
@@ -548,7 +548,7 @@ mod tests {
         assert!(second_success.expect("second runtime success should persist"));
 
         let (first_failure, second_failure, third_failure) = tokio::join!(
-            keycompute_db::Account::record_runtime_failure(
+            apigateway_db::Account::record_runtime_failure(
                 &pool,
                 account.id,
                 0,
@@ -556,7 +556,7 @@ mod tests {
                 false,
                 base + chrono::Duration::seconds(1),
             ),
-            keycompute_db::Account::record_runtime_failure(
+            apigateway_db::Account::record_runtime_failure(
                 &pool,
                 account.id,
                 0,
@@ -564,7 +564,7 @@ mod tests {
                 false,
                 base + chrono::Duration::seconds(2),
             ),
-            keycompute_db::Account::record_runtime_failure(
+            apigateway_db::Account::record_runtime_failure(
                 &pool,
                 account.id,
                 0,
@@ -577,7 +577,7 @@ mod tests {
         assert!(second_failure.expect("second runtime failure should persist"));
         assert!(third_failure.expect("third runtime failure should persist"));
 
-        let current = keycompute_db::Account::find_by_id(&pool, account.id)
+        let current = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("runtime health account should reload")
             .expect("runtime health account should still exist");
@@ -587,10 +587,10 @@ mod tests {
         assert_eq!(current.health_status, "unhealthy");
         assert_eq!(current.health_penalty, 100);
 
-        keycompute_db::Account::reset_health(&pool, account.id)
+        apigateway_db::Account::reset_health(&pool, account.id)
             .await
             .expect("runtime health should reset");
-        let stale_after_reset = keycompute_db::Account::record_runtime_failure(
+        let stale_after_reset = apigateway_db::Account::record_runtime_failure(
             &pool,
             account.id,
             0,
@@ -604,7 +604,7 @@ mod tests {
             !stale_after_reset,
             "reset must fence queued old-generation events"
         );
-        let reset = keycompute_db::Account::find_by_id(&pool, account.id)
+        let reset = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("reset account should reload")
             .expect("reset account should still exist");
@@ -625,13 +625,13 @@ mod tests {
     async fn account_configuration_update_fences_previous_runtime_events() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated configuration fence schema should migrate");
         let tenant_id = create_account_test_tenant(&pool, "configuration fence").await;
-        let account = keycompute_db::Account::create(
+        let account = apigateway_db::Account::create(
             &pool,
-            &keycompute_db::CreateAccountRequest {
+            &apigateway_db::CreateAccountRequest {
                 tenant_id: Some(tenant_id),
                 provider: "openai".to_string(),
                 name: format!("configuration-fence-{}", Uuid::new_v4()),
@@ -652,7 +652,7 @@ mod tests {
         let updated = account
             .update(
                 &pool,
-                &keycompute_db::UpdateAccountRequest {
+                &apigateway_db::UpdateAccountRequest {
                     name: None,
                     endpoint: Some("https://new-config.example/v1".to_string()),
                     upstream_api_key_encrypted: Some("new-encrypted-key".to_string()),
@@ -672,7 +672,7 @@ mod tests {
         assert!(updated.health_updated_at > account.health_updated_at);
         assert_eq!(updated.health_generation, account.health_generation + 1);
 
-        let stale = keycompute_db::Account::record_runtime_failure(
+        let stale = apigateway_db::Account::record_runtime_failure(
             &pool,
             account.id,
             account.health_generation,
@@ -684,7 +684,7 @@ mod tests {
         .expect("stale runtime event should be evaluated");
         assert!(!stale, "old configuration events must be fenced");
 
-        let current = keycompute_db::Account::find_by_id(&pool, account.id)
+        let current = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("updated account should reload")
             .expect("updated account should still exist");
@@ -705,13 +705,13 @@ mod tests {
     async fn provider_health_reset_reuses_the_writer_snapshot_for_followup_probe() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated provider health reset schema should migrate");
         let tenant_id = create_account_test_tenant(&pool, "provider health reset").await;
-        let account = keycompute_db::Account::create(
+        let account = apigateway_db::Account::create(
             &pool,
-            &keycompute_db::CreateAccountRequest {
+            &apigateway_db::CreateAccountRequest {
                 tenant_id: Some(tenant_id),
                 provider: "openai".to_string(),
                 name: format!("provider-health-reset-{}", Uuid::new_v4()),
@@ -736,12 +736,12 @@ mod tests {
         ))
         .await
         .expect("future health version should be installed");
-        let before_reset = keycompute_db::Account::find_by_id(&pool, account.id)
+        let before_reset = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("account before reset should reload")
             .expect("account before reset should still exist");
-        let store = keycompute_routing::ProviderHealthStore::with_account_db(
-            keycompute_db::DbRouter::single(pool.clone()),
+        let store = apigateway_routing::ProviderHealthStore::with_account_db(
+            apigateway_db::DbRouter::single(pool.clone()),
         );
         store.hydrate_account_health(&before_reset);
 
@@ -749,7 +749,7 @@ mod tests {
             .reset_account_health(account.id)
             .await
             .expect("provider health reset should succeed");
-        let persisted = keycompute_db::Account::find_by_id(&pool, account.id)
+        let persisted = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("reset account should reload")
             .expect("reset account should still exist");
@@ -787,7 +787,7 @@ mod tests {
     async fn expired_responses_cleanup_preserves_pending_settlement_and_account_fk() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id = create_responses_test_tenant(&pool, "Responses settlement test").await;
@@ -795,7 +795,7 @@ mod tests {
         let expired_at = chrono::Utc::now() - chrono::Duration::minutes(1);
         for response_id in ["resp_pending", "resp_settled"] {
             if response_id == "resp_pending" {
-                keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+                apigateway_db::ResponseAffinity::upsert_route_with_settlement(
                     &pool,
                     tenant_id,
                     response_id,
@@ -809,7 +809,7 @@ mod tests {
                 .await
                 .expect("route and settlement should be created atomically");
             } else {
-                keycompute_db::ResponseAffinity::upsert_route(
+                apigateway_db::ResponseAffinity::upsert_route(
                     &pool,
                     tenant_id,
                     response_id,
@@ -824,7 +824,7 @@ mod tests {
         }
 
         assert_eq!(
-            keycompute_db::ResponseAffinity::delete_expired(&pool)
+            apigateway_db::ResponseAffinity::delete_expired(&pool)
                 .await
                 .expect("expired cleanup should succeed"),
             1
@@ -841,7 +841,7 @@ mod tests {
             .expect("pending settlement affinity must survive expiry");
         assert!(pending.try_get::<bool>("", "pending").unwrap());
         assert!(
-            keycompute_db::ResponseAffinity::has_pending_settlement(
+            apigateway_db::ResponseAffinity::has_pending_settlement(
                 &pool,
                 tenant_id,
                 "resp_pending",
@@ -854,7 +854,7 @@ mod tests {
             "account FK must reject deletion while settlement remains"
         );
 
-        let claimed = keycompute_db::ResponseAffinity::claim_due_settlements(
+        let claimed = apigateway_db::ResponseAffinity::claim_due_settlements(
             &pool,
             1,
             chrono::Utc::now() + chrono::Duration::minutes(5),
@@ -865,7 +865,7 @@ mod tests {
             .settlement_lease_until
             .expect("claimed settlement should carry its lease");
         assert_eq!(
-            keycompute_db::ResponseAffinity::clear_claimed_settlement(
+            apigateway_db::ResponseAffinity::clear_claimed_settlement(
                 &pool,
                 tenant_id,
                 "resp_pending",
@@ -876,7 +876,7 @@ mod tests {
             1
         );
         assert!(
-            !keycompute_db::ResponseAffinity::has_pending_settlement(
+            !apigateway_db::ResponseAffinity::has_pending_settlement(
                 &pool,
                 tenant_id,
                 "resp_pending",
@@ -885,13 +885,13 @@ mod tests {
             .expect("cleared settlement lookup should succeed")
         );
         assert_eq!(
-            keycompute_db::ResponseAffinity::delete_expired(&pool)
+            apigateway_db::ResponseAffinity::delete_expired(&pool)
                 .await
                 .expect("settled expiry cleanup should succeed"),
             1
         );
         let reservation_id = format!("kc_reservation_{}", Uuid::new_v4().simple());
-        keycompute_db::ResponseAffinity::reserve_account(
+        apigateway_db::ResponseAffinity::reserve_account(
             &pool,
             tenant_id,
             &reservation_id,
@@ -902,7 +902,7 @@ mod tests {
         .await
         .expect("active request reservation should be created");
         assert!(
-            keycompute_db::ResponseAffinity::lock_account_routes_and_has_deletion_blocker(
+            apigateway_db::ResponseAffinity::lock_account_routes_and_has_deletion_blocker(
                 &pool, account.id,
             )
             .await
@@ -912,7 +912,7 @@ mod tests {
             account.clone().delete(&pool).await.is_err(),
             "account FK must reject deletion while a request reservation exists"
         );
-        keycompute_db::ResponseAffinity::delete_reservation(&pool, tenant_id, &reservation_id)
+        apigateway_db::ResponseAffinity::delete_reservation(&pool, tenant_id, &reservation_id)
             .await
             .expect("request reservation should be released");
         account
@@ -928,7 +928,7 @@ mod tests {
     async fn stateless_background_settlement_is_durable_but_not_resource_visible() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -937,7 +937,7 @@ mod tests {
         let response_id = "resp_stateless_background";
         let settlement = serde_json::json!({"request_id": Uuid::new_v4()});
 
-        keycompute_db::ResponseAffinity::upsert_hidden_settlement(
+        apigateway_db::ResponseAffinity::upsert_hidden_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -952,18 +952,18 @@ mod tests {
         .expect("stateless background settlement should be persisted");
 
         assert!(
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
                 .await
                 .expect("resource visibility lookup should succeed")
                 .is_none(),
-            "store:false must not create a retrievable KeyCompute resource"
+            "store:false must not create a retrievable ApiGateway resource"
         );
         assert!(
-            keycompute_db::ResponseAffinity::has_pending_settlement(&pool, tenant_id, response_id,)
+            apigateway_db::ResponseAffinity::has_pending_settlement(&pool, tenant_id, response_id,)
                 .await
                 .expect("settlement lookup should succeed")
         );
-        let claimed = keycompute_db::ResponseAffinity::claim_due_settlements(
+        let claimed = apigateway_db::ResponseAffinity::claim_due_settlements(
             &pool,
             1,
             chrono::Utc::now() + chrono::Duration::minutes(5),
@@ -974,7 +974,7 @@ mod tests {
         assert_eq!(claimed[0].response_id, response_id);
         assert_eq!(claimed[0].settlement, Some(settlement));
 
-        keycompute_db::ResponseAffinity::upsert_route(
+        apigateway_db::ResponseAffinity::upsert_route(
             &pool,
             tenant_id,
             "resp_existing_visible",
@@ -985,7 +985,7 @@ mod tests {
         )
         .await
         .expect("visible streaming affinity should exist before terminal accounting");
-        keycompute_db::ResponseAffinity::upsert_hidden_settlement(
+        apigateway_db::ResponseAffinity::upsert_hidden_settlement(
             &pool,
             tenant_id,
             "resp_existing_visible",
@@ -999,7 +999,7 @@ mod tests {
         .await
         .expect("terminal outbox should attach without changing existing visibility");
         let visible =
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_existing_visible")
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_existing_visible")
                 .await
                 .unwrap()
                 .expect("terminal accounting must not hide an existing stored response");
@@ -1009,7 +1009,7 @@ mod tests {
         let hidden_lease_until = claimed[0]
             .settlement_lease_until
             .expect("claimed hidden settlement should carry its lease");
-        let visible_claim = keycompute_db::ResponseAffinity::claim_due_settlements(
+        let visible_claim = apigateway_db::ResponseAffinity::claim_due_settlements(
             &pool,
             1,
             chrono::Utc::now() + chrono::Duration::minutes(5),
@@ -1022,7 +1022,7 @@ mod tests {
             .settlement_lease_until
             .expect("claimed visible settlement should carry its lease");
         assert_eq!(
-            keycompute_db::ResponseAffinity::clear_claimed_settlement(
+            apigateway_db::ResponseAffinity::clear_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1033,7 +1033,7 @@ mod tests {
             1
         );
         assert_eq!(
-            keycompute_db::ResponseAffinity::clear_claimed_settlement(
+            apigateway_db::ResponseAffinity::clear_claimed_settlement(
                 &pool,
                 tenant_id,
                 "resp_existing_visible",
@@ -1043,8 +1043,8 @@ mod tests {
             .expect("visible terminal outbox should clear"),
             1
         );
-        let router = keycompute_db::DbRouter::single(pool.clone());
-        keycompute_db::ResponseAffinity::delete_route_preserving_settlement(
+        let router = apigateway_db::DbRouter::single(pool.clone());
+        apigateway_db::ResponseAffinity::delete_route_preserving_settlement(
             router.as_ref(),
             tenant_id,
             "resp_existing_visible",
@@ -1052,7 +1052,7 @@ mod tests {
         .await
         .expect("test visible route should be removed");
         assert!(
-            !keycompute_db::ResponseAffinity::has_pending_settlement(
+            !apigateway_db::ResponseAffinity::has_pending_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1060,7 +1060,7 @@ mod tests {
             .await
             .expect("completed settlement lookup should succeed")
         );
-        keycompute_db::ResponseAffinity::delete_settled_account_routes(&pool, account.id)
+        apigateway_db::ResponseAffinity::delete_settled_account_routes(&pool, account.id)
             .await
             .expect("account cleanup should drain the completed tombstone");
         account
@@ -1076,7 +1076,7 @@ mod tests {
     async fn accountless_terminal_settlement_is_durable_and_claimable() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -1088,7 +1088,7 @@ mod tests {
             "terminal_status": "success",
         });
 
-        keycompute_db::ResponseAffinity::upsert_hidden_settlement(
+        apigateway_db::ResponseAffinity::upsert_hidden_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -1101,7 +1101,7 @@ mod tests {
         )
         .await
         .expect("accountless terminal settlement should be persisted");
-        keycompute_db::ResponseAffinity::upsert_hidden_settlement(
+        apigateway_db::ResponseAffinity::upsert_hidden_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -1115,7 +1115,7 @@ mod tests {
         .await
         .expect("an accountless settlement retry should converge on the same outbox row");
 
-        let claimed = keycompute_db::ResponseAffinity::claim_due_settlements(
+        let claimed = apigateway_db::ResponseAffinity::claim_due_settlements(
             &pool,
             1,
             chrono::Utc::now() + chrono::Duration::minutes(5),
@@ -1130,7 +1130,7 @@ mod tests {
             .settlement_lease_until
             .expect("accountless claim should carry its lease");
         assert_eq!(
-            keycompute_db::ResponseAffinity::clear_claimed_settlement(
+            apigateway_db::ResponseAffinity::clear_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1149,7 +1149,7 @@ mod tests {
     async fn stale_settlement_worker_cannot_overwrite_or_clear_a_newer_lease() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -1158,7 +1158,7 @@ mod tests {
         let response_id = "resp_settlement_lease_fencing";
         let original_settlement = serde_json::json!({"worker": "original"});
 
-        keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+        apigateway_db::ResponseAffinity::upsert_route_with_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -1172,7 +1172,7 @@ mod tests {
         .await
         .expect("test settlement should be persisted");
 
-        let stale_claim = keycompute_db::ResponseAffinity::claim_due_settlements(
+        let stale_claim = apigateway_db::ResponseAffinity::claim_due_settlements(
             &pool,
             1,
             chrono::Utc::now() - chrono::Duration::seconds(1),
@@ -1185,7 +1185,7 @@ mod tests {
             .settlement_lease_until
             .expect("first claim should carry its lease");
         assert_eq!(
-            keycompute_db::ResponseAffinity::renew_claimed_settlement(
+            apigateway_db::ResponseAffinity::renew_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1198,7 +1198,7 @@ mod tests {
             "an unclaimed but expired generation must not be resurrected"
         );
 
-        let current_claim = keycompute_db::ResponseAffinity::claim_due_settlements_for(
+        let current_claim = apigateway_db::ResponseAffinity::claim_due_settlements_for(
             &pool,
             1,
             std::time::Duration::from_secs(60),
@@ -1211,7 +1211,7 @@ mod tests {
             .settlement_lease_until
             .expect("second claim should carry its lease");
         assert_ne!(stale_lease_until, current_lease_until);
-        let renewed_lease_until = keycompute_db::ResponseAffinity::renew_claimed_settlement(
+        let renewed_lease_until = apigateway_db::ResponseAffinity::renew_claimed_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -1223,7 +1223,7 @@ mod tests {
         .expect("current worker should still own its lease");
         assert!(renewed_lease_until > chrono::Utc::now());
         assert_eq!(
-            keycompute_db::ResponseAffinity::renew_claimed_settlement(
+            apigateway_db::ResponseAffinity::renew_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1236,7 +1236,7 @@ mod tests {
         );
 
         assert_eq!(
-            keycompute_db::ResponseAffinity::reschedule_claimed_settlement(
+            apigateway_db::ResponseAffinity::reschedule_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1249,7 +1249,7 @@ mod tests {
             0
         );
         assert_eq!(
-            keycompute_db::ResponseAffinity::clear_claimed_settlement(
+            apigateway_db::ResponseAffinity::clear_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1260,7 +1260,7 @@ mod tests {
             0
         );
         let still_current =
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
                 .await
                 .expect("settlement lookup should succeed")
                 .expect("newer worker's row must remain");
@@ -1271,7 +1271,7 @@ mod tests {
         );
 
         assert_eq!(
-            keycompute_db::ResponseAffinity::relinquish_claimed_settlement(
+            apigateway_db::ResponseAffinity::relinquish_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1281,7 +1281,7 @@ mod tests {
             .expect("current worker should relinquish its claim"),
             1
         );
-        let reclaimed = keycompute_db::ResponseAffinity::claim_due_settlements_for(
+        let reclaimed = apigateway_db::ResponseAffinity::claim_due_settlements_for(
             &pool,
             1,
             std::time::Duration::from_secs(60),
@@ -1295,7 +1295,7 @@ mod tests {
             .expect("reclaimed settlement should carry its lease");
 
         assert_eq!(
-            keycompute_db::ResponseAffinity::reschedule_claimed_settlement(
+            apigateway_db::ResponseAffinity::reschedule_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1307,7 +1307,7 @@ mod tests {
             .expect("current worker should reschedule"),
             1
         );
-        let final_claim = keycompute_db::ResponseAffinity::claim_due_settlements(
+        let final_claim = apigateway_db::ResponseAffinity::claim_due_settlements(
             &pool,
             1,
             chrono::Utc::now() + chrono::Duration::minutes(5),
@@ -1317,7 +1317,7 @@ mod tests {
         .pop()
         .expect("rescheduled work should be returned");
         assert_eq!(
-            keycompute_db::ResponseAffinity::clear_claimed_settlement(
+            apigateway_db::ResponseAffinity::clear_claimed_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1330,7 +1330,7 @@ mod tests {
             1
         );
 
-        keycompute_db::ResponseAffinity::delete_settled_account_routes(&pool, account.id)
+        apigateway_db::ResponseAffinity::delete_settled_account_routes(&pool, account.id)
             .await
             .expect("test route cleanup should succeed");
         account
@@ -1345,7 +1345,7 @@ mod tests {
     async fn startup_tpm_scan_includes_delayed_and_leased_rows_in_a_finite_snapshot() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id = create_responses_test_tenant(&pool, "Startup TPM recovery scan").await;
@@ -1358,7 +1358,7 @@ mod tests {
             "resp_startup_tpm_b",
             "resp_startup_tpm_after_cutoff",
         ] {
-            keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+            apigateway_db::ResponseAffinity::upsert_route_with_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1385,8 +1385,8 @@ mod tests {
         ))
         .await
         .expect("test settlements should carry an existing worker lease");
-        let router = keycompute_db::DbRouter::single(pool.clone());
-        let cutoff = keycompute_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
+        let router = apigateway_db::DbRouter::single(pool.clone());
+        let cutoff = apigateway_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
             .await
             .expect("startup recovery cutoff should use the writer clock");
         pool.execute(Statement::from_sql_and_values(
@@ -1406,7 +1406,7 @@ mod tests {
         let mut response_ids = Vec::new();
         loop {
             let (rows, next_cursor) =
-                keycompute_db::ResponseAffinity::scan_settlements_for_tpm_recovery(
+                apigateway_db::ResponseAffinity::scan_settlements_for_tpm_recovery(
                     router.as_ref(),
                     1,
                     cutoff,
@@ -1431,7 +1431,7 @@ mod tests {
             "retry delay and an existing lease must not hide pre-cutoff TPM work, while a post-cutoff mutation keeps the scan finite"
         );
         for response_id in &response_ids {
-            let row = keycompute_db::ResponseAffinity::find_active(
+            let row = apigateway_db::ResponseAffinity::find_active(
                 router.as_ref(),
                 tenant_id,
                 response_id,
@@ -1463,7 +1463,7 @@ mod tests {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
         let worker_pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -1471,7 +1471,7 @@ mod tests {
         let account = create_responses_test_account(&pool, tenant_id, "finite-claim", 0).await;
         let response_id = "resp_finite_claim_relinquish";
 
-        keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+        apigateway_db::ResponseAffinity::upsert_route_with_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -1508,12 +1508,12 @@ mod tests {
             ))
             .await
             .expect("worker transaction timestamp should be established");
-        let router = keycompute_db::DbRouter::single(pool.clone());
-        let cutoff = keycompute_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
+        let router = apigateway_db::DbRouter::single(pool.clone());
+        let cutoff = apigateway_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
             .await
             .expect("finite claim cutoff should come from the writer");
         let (mut claimed, cursor) =
-            keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+            apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
                 &worker,
                 1,
                 std::time::Duration::from_secs(60),
@@ -1526,7 +1526,7 @@ mod tests {
         let claimed = claimed.pop().expect("one settlement should be claimed");
         assert_eq!(claimed.response_id, response_id);
         assert_eq!(
-            keycompute_db::ResponseAffinity::relinquish_claimed_settlement(
+            apigateway_db::ResponseAffinity::relinquish_claimed_settlement(
                 &worker,
                 tenant_id,
                 response_id,
@@ -1543,7 +1543,7 @@ mod tests {
             .await
             .expect("claim and relinquish should commit");
 
-        let (same_sweep, _) = keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+        let (same_sweep, _) = apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
             &pool,
             1,
             std::time::Duration::from_secs(60),
@@ -1557,11 +1557,11 @@ mod tests {
             "relinquishing must not make a row eligible in the same finite sweep"
         );
 
-        let next_cutoff = keycompute_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
+        let next_cutoff = apigateway_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
             .await
             .expect("next claim cutoff should come from the writer");
         let (mut next_sweep, _) =
-            keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+            apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
                 &pool,
                 1,
                 std::time::Duration::from_secs(60),
@@ -1589,7 +1589,7 @@ mod tests {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
         let second_pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -1602,7 +1602,7 @@ mod tests {
             "resp_claim_keyset_b",
         ];
         for response_id in response_ids {
-            keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+            apigateway_db::ResponseAffinity::upsert_route_with_settlement(
                 &pool,
                 tenant_id,
                 response_id,
@@ -1633,12 +1633,12 @@ mod tests {
         .await
         .expect("all test settlements should share one database poll timestamp");
 
-        let router = keycompute_db::DbRouter::single(pool.clone());
-        let cutoff = keycompute_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
+        let router = apigateway_db::DbRouter::single(pool.clone());
+        let cutoff = apigateway_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
             .await
             .expect("finite claim cutoff should come from the writer");
         let (first_batch, first_cursor) =
-            keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+            apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
                 &pool,
                 2,
                 std::time::Duration::from_secs(60),
@@ -1648,7 +1648,7 @@ mod tests {
             .await
             .expect("first keyset batch should be claimed");
         let (second_batch, second_cursor) =
-            keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+            apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
                 &pool,
                 2,
                 std::time::Duration::from_secs(60),
@@ -1657,7 +1657,7 @@ mod tests {
             )
             .await
             .expect("second keyset batch should be claimed");
-        let (exhausted, _) = keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+        let (exhausted, _) = apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
             &pool,
             2,
             std::time::Duration::from_secs(60),
@@ -1680,7 +1680,7 @@ mod tests {
 
         for row in first_batch.iter().chain(&second_batch) {
             assert_eq!(
-                keycompute_db::ResponseAffinity::relinquish_claimed_settlement(
+                apigateway_db::ResponseAffinity::relinquish_claimed_settlement(
                     &pool,
                     row.tenant_id,
                     &row.response_id,
@@ -1693,7 +1693,7 @@ mod tests {
             );
         }
         let concurrent_cutoff =
-            keycompute_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
+            apigateway_db::ResponseAffinity::settlement_claim_cutoff(router.as_ref())
                 .await
                 .expect("concurrent claim cutoff should come from the writer");
         let first_worker = pool
@@ -1704,14 +1704,14 @@ mod tests {
             .begin()
             .await
             .expect("second worker transaction should begin");
-        let first_claim = keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+        let first_claim = apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
             &first_worker,
             2,
             std::time::Duration::from_secs(60),
             concurrent_cutoff,
             None,
         );
-        let second_claim = keycompute_db::ResponseAffinity::claim_due_settlements_before_for(
+        let second_claim = apigateway_db::ResponseAffinity::claim_due_settlements_before_for(
             &second_worker,
             2,
             std::time::Duration::from_secs(60),
@@ -1759,7 +1759,7 @@ mod tests {
     async fn connection_material_update_invalidates_settled_responses_routes_atomically() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -1767,7 +1767,7 @@ mod tests {
         let account = create_responses_test_account(&pool, tenant_id, "connection-update", 0).await;
         let expires_at = chrono::Utc::now() + chrono::Duration::hours(1);
         let root_warmup_id = "resp_ws_connection_update_root";
-        keycompute_db::ResponseAffinity::upsert_local(
+        apigateway_db::ResponseAffinity::upsert_local(
             &pool,
             tenant_id,
             root_warmup_id,
@@ -1785,7 +1785,7 @@ mod tests {
         .await
         .expect("root local warmup should be persisted without an account owner");
         for resource_id in ["resp_connection_update", "conv_connection_update"] {
-            keycompute_db::ResponseAffinity::upsert_route(
+            apigateway_db::ResponseAffinity::upsert_route(
                 &pool,
                 tenant_id,
                 resource_id,
@@ -1798,7 +1798,7 @@ mod tests {
             .expect("settled resource route should be created");
         }
         let idempotency_id = "kc_idempotency_connection_update";
-        keycompute_db::ResponsesIdempotencyClaim::bind(
+        apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             idempotency_id,
@@ -1814,19 +1814,19 @@ mod tests {
         .expect("idempotency binding should be created");
 
         let txn = pool.begin().await.expect("update transaction should begin");
-        let locked = keycompute_db::Account::find_by_id_for_update(&txn, account.id)
+        let locked = apigateway_db::Account::find_by_id_for_update(&txn, account.id)
             .await
             .expect("account lock should succeed")
             .expect("account should exist");
         assert!(
-            !keycompute_db::ResponseAffinity::lock_account_routes_and_has_deletion_blocker(
+            !apigateway_db::ResponseAffinity::lock_account_routes_and_has_deletion_blocker(
                 &txn, account.id,
             )
             .await
             .expect("route lock should succeed")
         );
         assert_eq!(
-            keycompute_db::ResponseAffinity::delete_settled_account_routes(&txn, account.id)
+            apigateway_db::ResponseAffinity::delete_settled_account_routes(&txn, account.id)
                 .await
                 .expect("settled resource routes should be invalidated"),
             2
@@ -1834,7 +1834,7 @@ mod tests {
         locked
             .update(
                 &txn,
-                &keycompute_db::UpdateAccountRequest {
+                &apigateway_db::UpdateAccountRequest {
                     name: None,
                     endpoint: Some("https://replacement.example/v1".to_string()),
                     upstream_api_key_encrypted: None,
@@ -1856,7 +1856,7 @@ mod tests {
 
         for resource_id in ["resp_connection_update", "conv_connection_update"] {
             assert!(
-                keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, resource_id)
+                apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, resource_id)
                     .await
                     .expect("route lookup should succeed")
                     .is_none(),
@@ -1864,14 +1864,14 @@ mod tests {
             );
         }
         let root_warmup =
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, root_warmup_id)
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, root_warmup_id)
                 .await
                 .expect("root warmup lookup should succeed")
                 .expect("connection changes must preserve an ownerless root warmup");
         assert_eq!(root_warmup.account_id, None);
         assert!(root_warmup.local_response.is_some());
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+            apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
                 &pool,
                 tenant_id,
                 idempotency_id,
@@ -1881,7 +1881,7 @@ mod tests {
             .is_some(),
             "connection identity changes must preserve durable idempotency claims"
         );
-        let updated = keycompute_db::Account::find_by_id(&pool, account.id)
+        let updated = apigateway_db::Account::find_by_id(&pool, account.id)
             .await
             .expect("account reload should succeed")
             .expect("account should remain");
@@ -1895,7 +1895,7 @@ mod tests {
     async fn account_deletion_preserves_account_independent_responses_state() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -1906,9 +1906,9 @@ mod tests {
             create_responses_test_account(&pool, tenant_id, "claim-replacement", 1).await;
         let binding_id = "kc_idempotency_deleted_account";
         let billing_request_id = Uuid::new_v4();
-        let user = keycompute_db::User::create(
+        let user = apigateway_db::User::create(
             &pool,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("debt-{}@example.test", Uuid::new_v4().simple()),
                 name: Some("Debt test user".to_string()),
             },
@@ -1922,7 +1922,7 @@ mod tests {
         let user_id = user.id;
         let key_id = Uuid::new_v4();
         let root_warmup_id = "resp_ws_deleted_account_root";
-        keycompute_db::ResponseAffinity::upsert_local(
+        apigateway_db::ResponseAffinity::upsert_local(
             &pool,
             tenant_id,
             root_warmup_id,
@@ -1940,7 +1940,7 @@ mod tests {
         .await
         .expect("root local warmup should not require an account owner");
 
-        let (original_claim, inserted) = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let (original_claim, inserted) = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             binding_id,
@@ -1956,7 +1956,7 @@ mod tests {
         .expect("initial idempotency claim should persist");
         assert!(inserted);
         assert_eq!(
-            keycompute_db::ResponseAffinity::delete_settled_account_routes(
+            apigateway_db::ResponseAffinity::delete_settled_account_routes(
                 &pool,
                 deleted_account.id,
             )
@@ -1970,7 +1970,7 @@ mod tests {
             .await
             .expect("a permanent claim must not prevent operational account deletion");
 
-        let persisted = keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+        let persisted = apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
             &pool, tenant_id, binding_id,
         )
         .await
@@ -1978,7 +1978,7 @@ mod tests {
         .expect("account deletion must not erase a permanent idempotency claim");
         assert_eq!(persisted, original_claim);
         assert_eq!(
-            keycompute_db::ResponseAffinity::find_active_local_response(
+            apigateway_db::ResponseAffinity::find_active_local_response(
                 &pool,
                 tenant_id,
                 root_warmup_id,
@@ -1991,9 +1991,9 @@ mod tests {
             })),
             "account deletion must not erase an ownerless root warmup"
         );
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         assert_eq!(
-            keycompute_db::ResponseAffinity::delete_route_preserving_settlement(
+            apigateway_db::ResponseAffinity::delete_route_preserving_settlement(
                 router.as_ref(),
                 tenant_id,
                 root_warmup_id,
@@ -2003,7 +2003,7 @@ mod tests {
             1
         );
         assert!(
-            keycompute_db::ResponseAffinity::find_active_local_response(
+            apigateway_db::ResponseAffinity::find_active_local_response(
                 &pool,
                 tenant_id,
                 root_warmup_id,
@@ -2013,7 +2013,7 @@ mod tests {
             .is_none()
         );
 
-        let (replayed_claim, replay_inserted) = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let (replayed_claim, replay_inserted) = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             binding_id,
@@ -2040,7 +2040,7 @@ mod tests {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let execution_pool = connect_to_schema(&schema).await;
         let update_pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&execution_pool)
+        apigateway_db::migrations::run_migrations(&execution_pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -2050,7 +2050,7 @@ mod tests {
         let resource_id = "resp_reservation_race";
         let reservation_id = format!("kc_reservation_{}", Uuid::new_v4().simple());
         let expires_at = chrono::Utc::now() + chrono::Duration::hours(1);
-        keycompute_db::ResponseAffinity::upsert_route(
+        apigateway_db::ResponseAffinity::upsert_route(
             &execution_pool,
             tenant_id,
             resource_id,
@@ -2066,11 +2066,11 @@ mod tests {
             .begin()
             .await
             .expect("execution transaction should begin");
-        keycompute_db::Account::find_by_id_for_key_share(&execution_tx, account.id)
+        apigateway_db::Account::find_by_id_for_key_share(&execution_tx, account.id)
             .await
             .expect("account lock should succeed")
             .expect("account should remain");
-        let affinity = keycompute_db::ResponseAffinity::find_active_for_key_share(
+        let affinity = apigateway_db::ResponseAffinity::find_active_for_key_share(
             &execution_tx,
             tenant_id,
             resource_id,
@@ -2079,7 +2079,7 @@ mod tests {
         .expect("affinity lock should succeed")
         .expect("resource route should remain");
         assert_eq!(affinity.account_id, Some(account.id));
-        keycompute_db::ResponseAffinity::reserve_account(
+        apigateway_db::ResponseAffinity::reserve_account(
             &execution_tx,
             tenant_id,
             &reservation_id,
@@ -2098,12 +2098,12 @@ mod tests {
                 .await
                 .expect("update transaction should begin");
             let _ = started_tx.send(());
-            keycompute_db::Account::find_by_id_for_update(&update_tx, account_id)
+            apigateway_db::Account::find_by_id_for_update(&update_tx, account_id)
                 .await
                 .expect("account update lock should succeed")
                 .expect("account should remain");
             let blocked =
-                keycompute_db::ResponseAffinity::lock_account_routes_and_has_deletion_blocker(
+                apigateway_db::ResponseAffinity::lock_account_routes_and_has_deletion_blocker(
                     &update_tx, account_id,
                 )
                 .await
@@ -2131,7 +2131,7 @@ mod tests {
             "the updater must observe the committed reservation and reject mutation"
         );
 
-        keycompute_db::ResponseAffinity::delete_reservation(
+        apigateway_db::ResponseAffinity::delete_reservation(
             &execution_pool,
             tenant_id,
             &reservation_id,
@@ -2151,7 +2151,7 @@ mod tests {
     async fn responses_affinity_ids_cannot_be_reassigned_between_accounts() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -2160,7 +2160,7 @@ mod tests {
         let second_account = create_responses_test_account(&pool, tenant_id, "second", 0).await;
         let expires_at = chrono::Utc::now() + chrono::Duration::hours(1);
 
-        keycompute_db::ResponseAffinity::upsert_local(
+        apigateway_db::ResponseAffinity::upsert_local(
             &pool,
             tenant_id,
             "resp_ws_ownerless_chain",
@@ -2178,7 +2178,7 @@ mod tests {
         .await
         .expect_err("a chained local warmup must retain its upstream account owner");
 
-        keycompute_db::ResponseAffinity::upsert_route(
+        apigateway_db::ResponseAffinity::upsert_route(
             &pool,
             tenant_id,
             "resp_collision_route",
@@ -2189,7 +2189,7 @@ mod tests {
         )
         .await
         .expect("first route should be persisted");
-        let route_collision = keycompute_db::ResponseAffinity::upsert_route(
+        let route_collision = apigateway_db::ResponseAffinity::upsert_route(
             &pool,
             tenant_id,
             "resp_collision_route",
@@ -2202,10 +2202,10 @@ mod tests {
         .expect_err("a second account must not take over an existing response ID");
         assert!(matches!(
             route_collision,
-            keycompute_db::DbError::DuplicateKey { .. }
+            apigateway_db::DbError::DuplicateKey { .. }
         ));
         assert_eq!(
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_collision_route",)
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_collision_route",)
                 .await
                 .expect("route lookup should succeed")
                 .expect("original route should remain")
@@ -2214,7 +2214,7 @@ mod tests {
         );
 
         let first_settlement = serde_json::json!({"request_id": Uuid::new_v4()});
-        keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+        apigateway_db::ResponseAffinity::upsert_route_with_settlement(
             &pool,
             tenant_id,
             "resp_collision_settlement",
@@ -2227,7 +2227,7 @@ mod tests {
         )
         .await
         .expect("first settlement should be persisted");
-        keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+        apigateway_db::ResponseAffinity::upsert_route_with_settlement(
             &pool,
             tenant_id,
             "resp_collision_settlement",
@@ -2240,7 +2240,7 @@ mod tests {
         )
         .await
         .expect_err("a colliding settlement must not replace its owner");
-        let settlement = keycompute_db::ResponseAffinity::find_active(
+        let settlement = apigateway_db::ResponseAffinity::find_active(
             &pool,
             tenant_id,
             "resp_collision_settlement",
@@ -2251,7 +2251,7 @@ mod tests {
         assert_eq!(settlement.account_id, Some(first_account.id));
         assert_eq!(settlement.settlement, Some(first_settlement));
 
-        keycompute_db::ResponseAffinity::upsert_local(
+        apigateway_db::ResponseAffinity::upsert_local(
             &pool,
             tenant_id,
             "resp_ws_collision",
@@ -2264,7 +2264,7 @@ mod tests {
         )
         .await
         .expect("first local response should be persisted");
-        keycompute_db::ResponseAffinity::upsert_local(
+        apigateway_db::ResponseAffinity::upsert_local(
             &pool,
             tenant_id,
             "resp_ws_collision",
@@ -2278,7 +2278,7 @@ mod tests {
         .await
         .expect_err("a local response collision must not replace its owner");
         let local =
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_ws_collision")
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_ws_collision")
                 .await
                 .expect("local response lookup should succeed")
                 .expect("original local response should remain");
@@ -2286,7 +2286,7 @@ mod tests {
         assert_eq!(local.local_context, Some(serde_json::json!({"items": []})));
         assert_eq!(local.local_context_bytes, Some(128));
         assert_eq!(
-            keycompute_db::ResponseAffinity::find_active_local_context_size(
+            apigateway_db::ResponseAffinity::find_active_local_context_size(
                 &pool,
                 tenant_id,
                 "resp_ws_collision",
@@ -2296,7 +2296,7 @@ mod tests {
             Some(128)
         );
         assert_eq!(
-            keycompute_db::ResponseAffinity::find_active_local_response(
+            apigateway_db::ResponseAffinity::find_active_local_response(
                 &pool,
                 tenant_id,
                 "resp_ws_collision",
@@ -2308,7 +2308,7 @@ mod tests {
                 "model": "gpt-test"
             }))
         );
-        let local_state = keycompute_db::ResponseAffinity::find_active_local_state(
+        let local_state = apigateway_db::ResponseAffinity::find_active_local_state(
             &pool,
             tenant_id,
             "resp_ws_collision",
@@ -2319,7 +2319,7 @@ mod tests {
         assert_eq!(local_state.model.as_deref(), Some("gpt-test"));
         assert_eq!(local_state.local_context, serde_json::json!({"items": []}));
 
-        keycompute_db::ResponseAffinity::upsert_local_with_quota(
+        apigateway_db::ResponseAffinity::upsert_local_with_quota(
             &pool,
             tenant_id,
             "resp_ws_quota",
@@ -2334,7 +2334,7 @@ mod tests {
         )
         .await
         .expect("the exact warmup quota boundary should be accepted");
-        keycompute_db::ResponseAffinity::upsert_local_with_quota(
+        apigateway_db::ResponseAffinity::upsert_local_with_quota(
             &pool,
             tenant_id,
             "resp_ws_quota",
@@ -2349,7 +2349,7 @@ mod tests {
         )
         .await
         .expect("replacing the same warmup should exclude its previous usage");
-        let quota_error = keycompute_db::ResponseAffinity::upsert_local_with_quota(
+        let quota_error = apigateway_db::ResponseAffinity::upsert_local_with_quota(
             &pool,
             tenant_id,
             "resp_ws_quota_overflow",
@@ -2366,7 +2366,7 @@ mod tests {
         .expect_err("a third active warmup must exceed the entry quota");
         assert!(matches!(
             quota_error,
-            keycompute_db::DbError::ResourceLimitExceeded { .. }
+            apigateway_db::DbError::ResourceLimitExceeded { .. }
         ));
 
         let concurrent_tenant_id =
@@ -2374,7 +2374,7 @@ mod tests {
         let concurrent_account =
             create_responses_test_account(&pool, concurrent_tenant_id, "quota", 0).await;
         let concurrent_pool = connect_to_schema(&schema).await;
-        let first_insert = keycompute_db::ResponseAffinity::upsert_local_with_quota(
+        let first_insert = apigateway_db::ResponseAffinity::upsert_local_with_quota(
             &pool,
             concurrent_tenant_id,
             "resp_ws_concurrent_a",
@@ -2387,7 +2387,7 @@ mod tests {
             1,
             100,
         );
-        let second_insert = keycompute_db::ResponseAffinity::upsert_local_with_quota(
+        let second_insert = apigateway_db::ResponseAffinity::upsert_local_with_quota(
             &concurrent_pool,
             concurrent_tenant_id,
             "resp_ws_concurrent_b",
@@ -2413,14 +2413,14 @@ mod tests {
         };
         assert!(matches!(
             rejected,
-            keycompute_db::DbError::ResourceLimitExceeded { .. }
+            apigateway_db::DbError::ResourceLimitExceeded { .. }
         ));
         drop(concurrent_pool);
 
         let billing_request_id = Uuid::new_v4();
         let user_id = tenant_admin(&pool, tenant_id).await;
         let key_id = Uuid::new_v4();
-        let (first_binding, first_inserted) = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let (first_binding, first_inserted) = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             "kc_idempotency_test",
@@ -2434,7 +2434,7 @@ mod tests {
         )
         .await
         .expect("first idempotency binding should persist");
-        let (raced_binding, raced_inserted) = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let (raced_binding, raced_inserted) = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             "kc_idempotency_test",
@@ -2455,7 +2455,7 @@ mod tests {
         assert_eq!(raced_binding, first_binding);
 
         let concurrent_billing_id = Uuid::new_v4();
-        let first_claim = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let first_claim = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             "kc_idempotency_concurrent",
@@ -2467,7 +2467,7 @@ mod tests {
             Some("gpt-test"),
             first_account.id,
         );
-        let second_claim = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let second_claim = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             "kc_idempotency_concurrent",
@@ -2496,7 +2496,7 @@ mod tests {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
         let second_pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -2509,7 +2509,7 @@ mod tests {
         let lease_expires_at = chrono::Utc::now() + chrono::Duration::minutes(5);
 
         let first =
-            keycompute_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
+            apigateway_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
                 &pool,
                 tenant_id,
                 "kc_idempotency_identity_quota_a",
@@ -2525,7 +2525,7 @@ mod tests {
                 1,
             );
         let second =
-            keycompute_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
+            apigateway_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
                 &second_pool,
                 tenant_id,
                 "kc_idempotency_identity_quota_b",
@@ -2555,10 +2555,10 @@ mod tests {
         };
         assert!(matches!(
             rejected,
-            keycompute_db::DbError::ResourceLimitExceeded { resource, .. }
+            apigateway_db::DbError::ResourceLimitExceeded { resource, .. }
                 if resource == "Responses idempotency identities"
         ));
-        let tenant = keycompute_db::Tenant::find_by_id(&pool, tenant_id)
+        let tenant = apigateway_db::Tenant::find_by_id(&pool, tenant_id)
             .await
             .expect("tenant counter query should succeed")
             .expect("identity counter tenant should exist");
@@ -2577,7 +2577,7 @@ mod tests {
             outcomes => panic!("unexpected quota outcomes: {outcomes:?}"),
         };
         let (_, inserted) =
-            keycompute_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
+            apigateway_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
                 &pool,
                 tenant_id,
                 &claim.binding_id,
@@ -2597,7 +2597,7 @@ mod tests {
         assert!(!inserted);
 
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::delete_unstarted_execution(
+            apigateway_db::ResponsesIdempotencyClaim::delete_unstarted_execution(
                 &pool,
                 tenant_id,
                 &claim.binding_id,
@@ -2606,14 +2606,14 @@ mod tests {
             .await
             .expect("a newly-created pre-dispatch claim should be removable")
         );
-        let counter = keycompute_db::Tenant::find_by_id(&pool, tenant_id)
+        let counter = apigateway_db::Tenant::find_by_id(&pool, tenant_id)
             .await
             .expect("tenant counter query should succeed")
             .expect("identity counter tenant should exist")
             .responses_idempotency_claim_count;
         assert_eq!(counter, 0);
         let (_, replacement_inserted) =
-            keycompute_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
+            apigateway_db::ResponsesIdempotencyClaim::bind_for_execution_with_identity_quota(
                 &pool,
                 tenant_id,
                 "kc_idempotency_identity_quota_replacement",
@@ -2641,7 +2641,7 @@ mod tests {
     async fn rolled_back_idempotency_claim_can_be_retried() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -2652,7 +2652,7 @@ mod tests {
         let user_id = tenant_admin(&pool, tenant_id).await;
         let key_id = Uuid::new_v4();
         let txn = pool.begin().await.expect("claim transaction should begin");
-        let (_, inserted) = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let (_, inserted) = apigateway_db::ResponsesIdempotencyClaim::bind(
             &txn,
             tenant_id,
             binding_id,
@@ -2668,7 +2668,7 @@ mod tests {
         .expect("provisional idempotency claim should be inserted");
         assert!(inserted);
         assert!(
-            !keycompute_db::UsageLog::exists_by_billing_request_id(&txn, billing_request_id,)
+            !apigateway_db::UsageLog::exists_by_billing_request_id(&txn, billing_request_id,)
                 .await
                 .expect("pre-dispatch ledger check should use the claim transaction")
         );
@@ -2678,7 +2678,7 @@ mod tests {
             .await
             .expect("provisional claim should roll back");
 
-        let (_, retry_inserted) = keycompute_db::ResponsesIdempotencyClaim::bind(
+        let (_, retry_inserted) = apigateway_db::ResponsesIdempotencyClaim::bind(
             &pool,
             tenant_id,
             binding_id,
@@ -2705,7 +2705,7 @@ mod tests {
     async fn idempotency_execution_lease_is_reclaimable_only_before_dispatch() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -2713,7 +2713,7 @@ mod tests {
         let account = create_responses_test_account(&pool, tenant_id, "lease", 0).await;
         let binding_id = "kc_idempotency_lease";
         let first_token = Uuid::new_v4();
-        let (claim, inserted) = keycompute_db::ResponsesIdempotencyClaim::bind_for_execution(
+        let (claim, inserted) = apigateway_db::ResponsesIdempotencyClaim::bind_for_execution(
             &pool,
             tenant_id,
             binding_id,
@@ -2732,7 +2732,7 @@ mod tests {
         assert!(inserted);
         assert_eq!(claim.execution_token, first_token);
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::reclaim_expired_execution(
+            apigateway_db::ResponsesIdempotencyClaim::reclaim_expired_execution(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2746,7 +2746,7 @@ mod tests {
         );
 
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::release_execution(
+            apigateway_db::ResponsesIdempotencyClaim::release_execution(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2756,7 +2756,7 @@ mod tests {
             .expect("failed execution lease should be released")
         );
         let replacement_token = Uuid::new_v4();
-        let reclaimed = keycompute_db::ResponsesIdempotencyClaim::reclaim_expired_execution(
+        let reclaimed = apigateway_db::ResponsesIdempotencyClaim::reclaim_expired_execution(
             &pool,
             tenant_id,
             binding_id,
@@ -2769,7 +2769,7 @@ mod tests {
         assert_eq!(reclaimed.execution_token, replacement_token);
         assert!(reclaimed.upstream_dispatched_at.is_none());
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
+            apigateway_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2779,7 +2779,7 @@ mod tests {
             .expect("dispatch fence should be persisted")
         );
         assert!(
-            !keycompute_db::ResponsesIdempotencyClaim::release_execution(
+            !apigateway_db::ResponsesIdempotencyClaim::release_execution(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2789,7 +2789,7 @@ mod tests {
             .expect("dispatched lease release should be rejected")
         );
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::reclaim_expired_execution(
+            apigateway_db::ResponsesIdempotencyClaim::reclaim_expired_execution(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2803,7 +2803,7 @@ mod tests {
         );
 
         assert!(
-            !keycompute_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
+            !apigateway_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2820,7 +2820,7 @@ mod tests {
             "the superseded holder must not overwrite the retry result"
         );
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
+            apigateway_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2836,7 +2836,7 @@ mod tests {
             .expect("current holder should persist its terminal result")
         );
         assert!(
-            !keycompute_db::ResponsesIdempotencyClaim::delete_unstarted_execution(
+            !apigateway_db::ResponsesIdempotencyClaim::delete_unstarted_execution(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2847,7 +2847,7 @@ mod tests {
             "a completed execution must never be removed as an unstarted claim"
         );
         let replay_metadata =
-            keycompute_db::ResponsesIdempotencyClaim::find_metadata_for_key_share(
+            apigateway_db::ResponsesIdempotencyClaim::find_metadata_for_key_share(
                 &pool, tenant_id, binding_id,
             )
             .await
@@ -2858,12 +2858,12 @@ mod tests {
             Some(i64::try_from(r#"{"id":"resp_cached"}"#.len()).unwrap())
         );
         assert_eq!(
-            keycompute_db::ResponsesIdempotencyClaim::expire_completed_responses(&pool)
+            apigateway_db::ResponsesIdempotencyClaim::expire_completed_responses(&pool)
                 .await
                 .expect("expired result cleanup should succeed"),
             1
         );
-        let expired = keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+        let expired = apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
             &pool, tenant_id, binding_id,
         )
         .await
@@ -2876,7 +2876,7 @@ mod tests {
 
         let ambiguous_binding = "kc_idempotency_ambiguous";
         let ambiguous_token = Uuid::new_v4();
-        let (_, inserted) = keycompute_db::ResponsesIdempotencyClaim::bind_for_execution(
+        let (_, inserted) = apigateway_db::ResponsesIdempotencyClaim::bind_for_execution(
             &pool,
             tenant_id,
             ambiguous_binding,
@@ -2894,7 +2894,7 @@ mod tests {
         .expect("ambiguous execution claim should be created");
         assert!(inserted);
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
+            apigateway_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
                 &pool,
                 tenant_id,
                 ambiguous_binding,
@@ -2904,7 +2904,7 @@ mod tests {
             .expect("ambiguous dispatch should be fenced")
         );
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::expire_dispatched_execution(
+            apigateway_db::ResponsesIdempotencyClaim::expire_dispatched_execution(
                 &pool,
                 tenant_id,
                 ambiguous_binding,
@@ -2913,7 +2913,7 @@ mod tests {
             .await
             .expect("ambiguous execution should be finalized")
         );
-        let ambiguous = keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+        let ambiguous = apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
             &pool,
             tenant_id,
             ambiguous_binding,
@@ -2934,7 +2934,7 @@ mod tests {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
         let second_pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -2948,7 +2948,7 @@ mod tests {
         for (binding_id, execution_token) in
             [(first_binding, first_token), (second_binding, second_token)]
         {
-            let (_, inserted) = keycompute_db::ResponsesIdempotencyClaim::bind_for_execution(
+            let (_, inserted) = apigateway_db::ResponsesIdempotencyClaim::bind_for_execution(
                 &pool,
                 tenant_id,
                 binding_id,
@@ -2966,7 +2966,7 @@ mod tests {
             .expect("quota test claim should be inserted");
             assert!(inserted);
             assert!(
-                keycompute_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
+                apigateway_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
                     &pool,
                     tenant_id,
                     binding_id,
@@ -2982,7 +2982,7 @@ mod tests {
         let byte_quota = u64::try_from(first_body.len().max(second_body.len())).unwrap();
         let expires_at = chrono::Utc::now() + chrono::Duration::hours(24);
         let first_completion =
-            keycompute_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
+            apigateway_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
                 &pool,
                 tenant_id,
                 first_binding,
@@ -2995,7 +2995,7 @@ mod tests {
                 byte_quota,
             );
         let second_completion =
-            keycompute_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
+            apigateway_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
                 &second_pool,
                 tenant_id,
                 second_binding,
@@ -3011,7 +3011,7 @@ mod tests {
         assert!(first_completed.expect("first concurrent completion should succeed"));
         assert!(second_completed.expect("second concurrent completion should succeed"));
 
-        let first = keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+        let first = apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
             &pool,
             tenant_id,
             first_binding,
@@ -3019,7 +3019,7 @@ mod tests {
         .await
         .expect("first quota claim lookup should succeed")
         .expect("first quota claim should remain bound");
-        let second = keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+        let second = apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
             &pool,
             tenant_id,
             second_binding,
@@ -3046,7 +3046,7 @@ mod tests {
 
         let oversized_binding = "kc_idempotency_quota_oversized";
         let oversized_token = Uuid::new_v4();
-        let (_, inserted) = keycompute_db::ResponsesIdempotencyClaim::bind_for_execution(
+        let (_, inserted) = apigateway_db::ResponsesIdempotencyClaim::bind_for_execution(
             &pool,
             tenant_id,
             oversized_binding,
@@ -3064,7 +3064,7 @@ mod tests {
         .expect("oversized quota test claim should be inserted");
         assert!(inserted);
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
+            apigateway_db::ResponsesIdempotencyClaim::mark_execution_dispatched(
                 &pool,
                 tenant_id,
                 oversized_binding,
@@ -3075,7 +3075,7 @@ mod tests {
         );
         let oversized_body = r#"{"id":"too-large-for-this-quota"}"#;
         assert!(
-            keycompute_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
+            apigateway_db::ResponsesIdempotencyClaim::complete_execution_with_quota(
                 &pool,
                 tenant_id,
                 oversized_binding,
@@ -3090,7 +3090,7 @@ mod tests {
             .await
             .expect("an oversized response should finalize without being cached")
         );
-        let oversized = keycompute_db::ResponsesIdempotencyClaim::find_for_key_share(
+        let oversized = apigateway_db::ResponsesIdempotencyClaim::find_for_key_share(
             &pool,
             tenant_id,
             oversized_binding,
@@ -3111,7 +3111,7 @@ mod tests {
     async fn deleted_route_stays_tombstoned_when_terminal_settlement_arrives() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated Responses schema should migrate");
         let tenant_id =
@@ -3120,7 +3120,7 @@ mod tests {
         let response_id = "resp_deleted_before_terminal";
         let expires_at = chrono::Utc::now() + chrono::Duration::hours(1);
 
-        keycompute_db::ResponseAffinity::upsert_route(
+        apigateway_db::ResponseAffinity::upsert_route(
             &pool,
             tenant_id,
             response_id,
@@ -3131,8 +3131,8 @@ mod tests {
         )
         .await
         .expect("response.created should persist its route");
-        let router = keycompute_db::DbRouter::single(pool.clone());
-        keycompute_db::ResponseAffinity::delete_route_preserving_settlement(
+        let router = apigateway_db::DbRouter::single(pool.clone());
+        apigateway_db::ResponseAffinity::delete_route_preserving_settlement(
             router.as_ref(),
             tenant_id,
             response_id,
@@ -3140,7 +3140,7 @@ mod tests {
         .await
         .expect("DELETE should tombstone the route");
         assert!(
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
                 .await
                 .expect("active route lookup should succeed")
                 .is_none()
@@ -3158,7 +3158,7 @@ mod tests {
         assert!(tombstone.try_get::<bool>("", "deleted").unwrap());
 
         let billing_request_id = Uuid::new_v4();
-        keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+        apigateway_db::ResponseAffinity::upsert_route_with_settlement(
             &pool,
             tenant_id,
             response_id,
@@ -3172,19 +3172,19 @@ mod tests {
         .await
         .expect("terminal settlement should attach to the tombstone");
         assert!(
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, response_id)
                 .await
                 .expect("active route lookup should succeed")
                 .is_none(),
             "terminal persistence must not resurrect a deleted resource"
         );
         assert!(
-            keycompute_db::ResponseAffinity::has_pending_settlement(&pool, tenant_id, response_id,)
+            apigateway_db::ResponseAffinity::has_pending_settlement(&pool, tenant_id, response_id,)
                 .await
                 .expect("tombstoned settlement lookup should succeed")
         );
 
-        keycompute_db::ResponseAffinity::clear_completed_settlements(
+        apigateway_db::ResponseAffinity::clear_completed_settlements(
             &pool,
             tenant_id,
             billing_request_id,
@@ -3212,18 +3212,18 @@ mod tests {
     #[tokio::test]
     async fn ledger_backed_consumption_records_overage_as_idempotent_debt() {
         use bigdecimal::BigDecimal;
-        use keycompute_db::CreateUsageLogRequest;
+        use apigateway_db::CreateUsageLogRequest;
 
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("isolated billing schema should migrate");
         let tenant_id = create_responses_test_tenant(&pool, "Responses debt test").await;
         let account = create_responses_test_account(&pool, tenant_id, "debt", 0).await;
-        let user = keycompute_db::User::create(
+        let user = apigateway_db::User::create(
             &pool,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("debt-{}@example.test", Uuid::new_v4().simple()),
                 name: Some("Debt test user".to_string()),
             },
@@ -3252,7 +3252,7 @@ mod tests {
                 key_id.into(),
                 tenant_id.into(),
                 user_id.into(),
-                keycompute_auth::ProduceAiKeyValidator::hash_key(&format!("sk-{key_id}")).into(),
+                apigateway_auth::ProduceAiKeyValidator::hash_key(&format!("sk-{key_id}")).into(),
             ],
         ))
         .await
@@ -3285,7 +3285,7 @@ mod tests {
             started_at: now,
             finished_at: now,
         };
-        let usage_log = keycompute_db::UsageLog::create_with_idempotency(
+        let usage_log = apigateway_db::UsageLog::create_with_idempotency(
             &pool,
             &first_request,
             Some(billing_request_id),
@@ -3294,7 +3294,7 @@ mod tests {
         .expect("first idempotent ledger write should succeed");
         let mut retry_request = first_request.clone();
         retry_request.request_id = Uuid::new_v4();
-        let replayed_log = keycompute_db::UsageLog::create_with_idempotency(
+        let replayed_log = apigateway_db::UsageLog::create_with_idempotency(
             &pool,
             &retry_request,
             Some(billing_request_id),
@@ -3306,7 +3306,7 @@ mod tests {
         assert_eq!(replayed_log.idempotency_id, Some(billing_request_id));
         let usage_log_id = usage_log.id;
 
-        let (balance, transaction) = keycompute_db::UserBalance::consume(
+        let (balance, transaction) = apigateway_db::UserBalance::consume(
             &pool,
             tenant_id,
             user_id,
@@ -3319,7 +3319,7 @@ mod tests {
         assert_eq!(balance.available_balance, Decimal::new(-15, 2));
         assert_eq!(transaction.balance_after, Decimal::new(-15, 2));
 
-        let (replayed_balance, replayed_transaction) = keycompute_db::UserBalance::consume(
+        let (replayed_balance, replayed_transaction) = apigateway_db::UserBalance::consume(
             &pool,
             tenant_id,
             user_id,
@@ -3332,7 +3332,7 @@ mod tests {
         assert_eq!(replayed_balance.available_balance, Decimal::new(-15, 2));
         assert_eq!(replayed_transaction.id, transaction.id);
         assert!(
-            keycompute_db::UserBalance::consume(
+            apigateway_db::UserBalance::consume(
                 &pool,
                 tenant_id,
                 user_id,
@@ -3350,7 +3350,7 @@ mod tests {
             "billing_request_id": billing_request_id,
         });
         let expires_at = chrono::Utc::now() + chrono::Duration::hours(1);
-        keycompute_db::ResponseAffinity::upsert_route_with_settlement(
+        apigateway_db::ResponseAffinity::upsert_route_with_settlement(
             &pool,
             tenant_id,
             "resp_terminal_visible",
@@ -3363,7 +3363,7 @@ mod tests {
         )
         .await
         .unwrap();
-        keycompute_db::ResponseAffinity::upsert_hidden_settlement(
+        apigateway_db::ResponseAffinity::upsert_hidden_settlement(
             &pool,
             tenant_id,
             "resp_terminal_hidden",
@@ -3376,7 +3376,7 @@ mod tests {
         )
         .await
         .unwrap();
-        keycompute_db::ResponseAffinity::clear_completed_settlements(
+        apigateway_db::ResponseAffinity::clear_completed_settlements(
             &pool,
             tenant_id,
             billing_request_id,
@@ -3384,7 +3384,7 @@ mod tests {
         .await
         .expect("successful terminal accounting should acknowledge every matching outbox row");
         let visible =
-            keycompute_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_terminal_visible")
+            apigateway_db::ResponseAffinity::find_active(&pool, tenant_id, "resp_terminal_visible")
                 .await
                 .unwrap()
                 .expect("stored response routing must survive outbox acknowledgement");
@@ -3415,7 +3415,7 @@ mod tests {
         // 1. 连接数据库
         let pool = create_test_pool().await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "create_test_pool",
             "Database connection established",
             true,
@@ -3429,7 +3429,7 @@ mod tests {
             ))
             .await;
         let passed = result.is_ok();
-        chain.add_step("keycompute-db", "SELECT 1", "Simple query executed", passed);
+        chain.add_step("apigateway-db", "SELECT 1", "Simple query executed", passed);
 
         // 3. 验证表存在（实际检查 COUNT(*) 值）
         let result = pool
@@ -3446,7 +3446,7 @@ mod tests {
             .map(|count| count > 0)
             .unwrap_or(false);
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "check_tenants_table",
             "Tenants table exists",
             table_exists,
@@ -3464,14 +3464,14 @@ mod tests {
         // 直接使用 sea_orm ConnectOptions 创建连接池
         use sea_orm::ConnectOptions;
         let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-            "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+            "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
         });
         let mut opt = ConnectOptions::new(&database_url);
         opt.max_connections(5);
         let pool = Database::connect(opt).await;
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "ConnectOptions::connect",
             "Database pool created",
             pool.is_ok(),
@@ -3487,7 +3487,7 @@ mod tests {
             ))
             .await;
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "test_connection",
             "Connection test passed",
             test_result.is_ok(),
@@ -3526,8 +3526,8 @@ mod tests {
         let second = connect_to_schema(&schema).await;
 
         let (first_result, second_result) = tokio::join!(
-            keycompute_db::migrations::run_migrations(&first),
-            keycompute_db::migrations::run_migrations(&second),
+            apigateway_db::migrations::run_migrations(&first),
+            apigateway_db::migrations::run_migrations(&second),
         );
         let history = first
             .query_one(Statement::from_string(
@@ -3553,19 +3553,19 @@ mod tests {
     #[tokio::test]
     async fn saved_usage_side_effects_are_safe_to_replay_after_a_crash() {
         use bigdecimal::BigDecimal;
-        use keycompute_db::CreateUsageLogRequest;
+        use apigateway_db::CreateUsageLogRequest;
         use rust_decimal::Decimal;
 
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("baseline migration should succeed");
 
         let tenant_id = create_responses_test_tenant(&pool, "billing replay").await;
-        let user = keycompute_db::User::create(
+        let user = apigateway_db::User::create(
             &pool,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("billing-replay-{}@example.test", Uuid::new_v4().simple()),
                 name: Some("Billing replay user".to_string()),
             },
@@ -3589,7 +3589,7 @@ mod tests {
         .expect("balance should be inserted");
 
         let request_id = Uuid::new_v4();
-        let usage_log = keycompute_db::UsageLog::create(
+        let usage_log = apigateway_db::UsageLog::create(
             &pool,
             &CreateUsageLogRequest {
                 request_id,
@@ -3613,7 +3613,7 @@ mod tests {
         )
         .await
         .expect("usage ledger should be inserted");
-        let ctx = keycompute_types::RequestContext::new(
+        let ctx = apigateway_types::RequestContext::new(
             request_id,
             user_id,
             tenant_id,
@@ -3621,10 +3621,10 @@ mod tests {
             "gpt-test",
             Vec::new(),
             false,
-            keycompute_types::PricingSnapshot::default(),
+            apigateway_types::PricingSnapshot::default(),
         );
-        let billing = keycompute_billing::BillingService::with_pool(
-            keycompute_db::DbRouter::single(pool.clone()),
+        let billing = apigateway_billing::BillingService::with_pool(
+            apigateway_db::DbRouter::single(pool.clone()),
         );
 
         billing
@@ -3636,7 +3636,7 @@ mod tests {
             .await
             .expect("crash replay should be idempotent");
 
-        let balance = keycompute_db::UserBalance::find_by_user(&pool, tenant_id, user_id)
+        let balance = apigateway_db::UserBalance::find_by_user(&pool, tenant_id, user_id)
             .await
             .expect("balance query should succeed")
             .expect("balance should exist");
@@ -3677,7 +3677,7 @@ mod tests {
              );"
         ).await.expect("legacy V0001 fixture should be created");
 
-        let result = keycompute_db::migrations::run_migrations(&pool).await;
+        let result = apigateway_db::migrations::run_migrations(&pool).await;
         let column = pool
             .query_one(Statement::from_string(
                 DbBackend::Postgres,
@@ -3715,14 +3715,14 @@ mod tests {
     async fn migration_checksum_mismatch_is_rejected() {
         let (admin, schema, _schema_permit) = create_isolated_schema().await;
         let pool = connect_to_schema(&schema).await;
-        keycompute_db::migrations::run_migrations(&pool)
+        apigateway_db::migrations::run_migrations(&pool)
             .await
             .expect("baseline migration should succeed before tampering");
         pool.execute_unprepared("UPDATE schema_migrations SET checksum='tampered'")
             .await
             .expect("migration checksum should be tampered for the test");
 
-        let result = keycompute_db::migrations::run_migrations(&pool).await;
+        let result = apigateway_db::migrations::run_migrations(&pool).await;
 
         drop(pool);
         drop_isolated_schema(&admin, &schema).await;
@@ -3745,7 +3745,7 @@ mod tests {
             .await
             .expect("legacy application table should be created");
 
-        let result = keycompute_db::migrations::run_migrations(&pool).await;
+        let result = apigateway_db::migrations::run_migrations(&pool).await;
         let history_table = pool
             .query_one(Statement::from_string(
                 DbBackend::Postgres,
@@ -3793,12 +3793,12 @@ mod tests {
         let pool = create_test_pool().await;
 
         // 当前测试库已应用完整 schema，哨兵校验必须通过
-        keycompute_db::verify_schema_sentinels(&pool)
+        apigateway_db::verify_schema_sentinels(&pool)
             .await
             .expect("sentinel verification must pass on an up-to-date schema");
 
         // 验证一个不存在的列必须失败并指名缺失项。
-        let error = keycompute_db::verify_required_columns(
+        let error = apigateway_db::verify_required_columns(
             &pool,
             &[
                 ("payment_orders", "payment_scene"),
@@ -3822,7 +3822,7 @@ mod tests {
     #[serial_test::serial]
     async fn stale_terminal_billing_reconciliation_resolves_pending_status() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let failed_request_id = Uuid::new_v4();
         let succeeded_request_id = Uuid::new_v4();
         let finished_at = chrono::Utc::now() - chrono::Duration::hours(2);
@@ -3863,7 +3863,7 @@ mod tests {
         .await
         .expect("committed usage should be inserted");
 
-        keycompute_db::reconcile_stale_requests(router.as_ref(), 60, 200)
+        apigateway_db::reconcile_stale_requests(router.as_ref(), 60, 200)
             .await
             .expect("stale billing reconciliation should succeed");
 
@@ -3897,7 +3897,7 @@ mod tests {
         let trace_tenant = create_responses_test_tenant(&pool, "trace fixture").await;
         let trace_user = tenant_admin(&pool, trace_tenant).await;
 
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let now = chrono::Utc::now();
         let received_at = now - chrono::Duration::minutes(2);
@@ -3922,7 +3922,7 @@ mod tests {
         .await
         .expect("active old request trace should be inserted");
 
-        keycompute_db::reconcile_stale_requests(router.as_ref(), 60, 200)
+        apigateway_db::reconcile_stale_requests(router.as_ref(), 60, 200)
             .await
             .expect("fresh lifecycle activity should be evaluated");
         let active = pool
@@ -3949,7 +3949,7 @@ mod tests {
         ))
         .await
         .expect("request trace should be made stale");
-        keycompute_db::reconcile_stale_requests(router.as_ref(), 60, 200)
+        apigateway_db::reconcile_stale_requests(router.as_ref(), 60, 200)
             .await
             .expect("inactive request should reconcile");
         let stale = pool
@@ -3978,12 +3978,12 @@ mod tests {
         let trace_tenant = create_responses_test_tenant(&pool, "trace fixture").await;
         let trace_user = tenant_admin(&pool, trace_tenant).await;
 
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         // This test checks persistent idempotency, not the production 250 ms
         // tracing latency budget. Concurrent schema tests can exceed that
         // budget on shared CI. Keep a finite test deadline; timeout semantics
         // are independently covered by synchronous_trace_writes_are_time_bounded.
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router)
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router)
             .with_synchronous_write_timeout(std::time::Duration::from_secs(5));
         let request_id = Uuid::new_v4();
         let received_at = chrono::Utc::now();
@@ -4062,7 +4062,7 @@ mod tests {
     #[tokio::test]
     async fn non_final_attempt_completion_restores_the_request_status() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let attempt_id = Uuid::new_v4();
         let task_id = Uuid::new_v4();
@@ -4071,7 +4071,7 @@ mod tests {
         // This regression checks persisted status restoration, not the 250 ms
         // production tracing budget. Keep a finite test deadline under concurrent
         // schema/load tests; dedicated timeout tests retain the production-bound checks.
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router)
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router)
             .with_synchronous_write_timeout(std::time::Duration::from_secs(5));
 
         recorder
@@ -4137,13 +4137,13 @@ mod tests {
     #[tokio::test]
     async fn final_attempt_can_complete_before_client_response_terminalizes_request() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let attempt_id = Uuid::new_v4();
         let task_id = Uuid::new_v4();
         let received_at = chrono::Utc::now() - chrono::Duration::seconds(1);
         insert_unfinished_node_trace(&pool, request_id, attempt_id, task_id, received_at).await;
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router);
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router);
 
         recorder
             .finish_attempt_and_request(AttemptTraceFinish {
@@ -4216,13 +4216,13 @@ mod tests {
     #[tokio::test]
     async fn failed_attempt_can_complete_before_client_disconnect_terminalizes_request() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let attempt_id = Uuid::new_v4();
         let task_id = Uuid::new_v4();
         let received_at = chrono::Utc::now() - chrono::Duration::seconds(1);
         insert_unfinished_node_trace(&pool, request_id, attempt_id, task_id, received_at).await;
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router);
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router);
 
         recorder
             .finish_attempt_and_request(AttemptTraceFinish {
@@ -4267,9 +4267,9 @@ mod tests {
         );
 
         recorder
-            .finish_request_without_attempt(keycompute_types::client_response_trace_finish(
+            .finish_request_without_attempt(apigateway_types::client_response_trace_finish(
                 request_id,
-                keycompute_types::ClientResponseOutcome::ClientDisconnected,
+                apigateway_types::ClientResponseOutcome::ClientDisconnected,
             ))
             .await
             .expect("the handler should persist the client disconnect");
@@ -4319,13 +4319,13 @@ mod tests {
     #[tokio::test]
     async fn client_response_can_terminalize_before_final_attempt_is_persisted() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let attempt_id = Uuid::new_v4();
         let task_id = Uuid::new_v4();
         let received_at = chrono::Utc::now() - chrono::Duration::seconds(1);
         insert_unfinished_node_trace(&pool, request_id, attempt_id, task_id, received_at).await;
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router);
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router);
 
         recorder
             .finish_request_without_attempt(RequestTraceFinish {
@@ -4401,7 +4401,7 @@ mod tests {
     #[serial_test::serial]
     async fn stale_image_success_without_client_response_is_reconciled_as_failed() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let attempt_id = Uuid::new_v4();
         let task_id = Uuid::new_v4();
@@ -4456,7 +4456,7 @@ mod tests {
         .await
         .expect("completed image task should be inserted");
 
-        let reconciled = keycompute_db::reconcile_stale_requests(router.as_ref(), 60, 200)
+        let reconciled = apigateway_db::reconcile_stale_requests(router.as_ref(), 60, 200)
             .await
             .expect("stale image completion should reconcile");
         assert!(reconciled >= 1);
@@ -4530,11 +4530,11 @@ mod tests {
     #[tokio::test]
     async fn final_intermediate_flush_marks_partial_and_clears_failure_state() {
         let pool = create_test_pool().await;
-        let router = keycompute_db::DbRouter::single(pool.clone());
+        let router = apigateway_db::DbRouter::single(pool.clone());
         let request_id = Uuid::new_v4();
         let received_at = chrono::Utc::now();
         insert_terminal_pending_trace(&pool, request_id, received_at, received_at).await;
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router);
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router);
 
         // An impossible client timestamp deterministically violates the schema
         // check and exercises the worker failure path after terminalization.
@@ -4596,8 +4596,8 @@ mod tests {
             );
         }
         drop(warm_connections);
-        let router = keycompute_db::DbRouter::single(pool.clone());
-        let recorder = keycompute_db::PostgresRequestLifecycleRecorder::new(router);
+        let router = apigateway_db::DbRouter::single(pool.clone());
+        let recorder = apigateway_db::PostgresRequestLifecycleRecorder::new(router);
         let received_at = chrono::Utc::now();
         let blocked_request_ids = (0..4).map(|_| Uuid::new_v4()).collect::<Vec<_>>();
         let healthy_request_id = Uuid::new_v4();

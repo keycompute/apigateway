@@ -1,8 +1,8 @@
 //! Disposable lab fixture only; never receives production endpoints or keys.
 use anyhow::{Context, ensure};
 use integration_tests::db::{create_test_tenant, create_test_user};
-use keycompute_billing::balance::BalanceService;
-use keycompute_db::{
+use apigateway_billing::balance::BalanceService;
+use apigateway_db::{
     Account, CreateAccountRequest, CreateProduceAiKeyRequest, CreateUserRequest, DbRouter, User,
 };
 use sea_orm::{ConnectionTrait, Database, DbBackend, Statement};
@@ -54,7 +54,7 @@ async fn main() -> anyhow::Result<()> {
     .await??;
     redis.set_response_timeout(Duration::from_secs(5));
     let marker: Option<String> = deadpool_redis::redis::cmd("GET")
-        .arg("keycompute:capacity:run")
+        .arg("apigateway:capacity:run")
         .query_async(&mut redis)
         .await?;
     ensure!(
@@ -68,8 +68,8 @@ async fn main() -> anyhow::Result<()> {
     match env::args().nth(1).as_deref() {
         Some("seed") => {
             ensure!(!path.exists(), "fixture already exists; never overwrite");
-            keycompute_db::initialize_schema(&db).await?;
-            keycompute_runtime::set_global_crypto(&env::var("KC__CRYPTO__SECRET_KEY")?)?;
+            apigateway_db::initialize_schema(&db).await?;
+            apigateway_runtime::set_global_crypto(&env::var("KC__CRYPTO__SECRET_KEY")?)?;
             let tenants = setting("KC_LAB_TENANTS", 4, 32)?;
             let users = setting("KC_LAB_USERS", 2, 16)?;
             let accounts = setting("KC_LAB_ACCOUNTS", 8, 128)?;
@@ -125,7 +125,7 @@ async fn main() -> anyhow::Result<()> {
                 },
             )
             .await?;
-            let jwt = keycompute_auth::jwt::JwtValidator::new(
+            let jwt = apigateway_auth::jwt::JwtValidator::new(
                 env::var("KC__AUTH__JWT_SECRET")?,
                 "capacity-lab",
             );
@@ -139,9 +139,9 @@ async fn main() -> anyhow::Result<()> {
             )?;
             let node_fixture = if protocol == "node" {
                 let owner = create_test_user(&db, tids[0], "node-owner", &run).await;
-                let node = keycompute_db::models::node::Node::create(
+                let node = apigateway_db::models::node::Node::create(
                     &db,
-                    &keycompute_db::models::node::CreateNodeRequest {
+                    &apigateway_db::models::node::CreateNodeRequest {
                         tenant_id: owner.tenant_id,
                         owner_user_id: owner.id,
                         client_instance_id: format!("lab-{id}"),
@@ -152,16 +152,16 @@ async fn main() -> anyhow::Result<()> {
                 .await?;
                 let session_token =
                     format!("lab-{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-                let session = keycompute_db::models::node_session::NodeSession::create(
+                let session = apigateway_db::models::node_session::NodeSession::create(
                     &db,
-                    &keycompute_db::models::node_session::CreateNodeSessionRequest {
+                    &apigateway_db::models::node_session::CreateNodeSessionRequest {
                         native_profiles_json: serde_json::json!([
-                            keycompute_types::node_capability::NativeModelProfile::plain_chat(
+                            apigateway_types::node_capability::NativeModelProfile::plain_chat(
                                 model
                             )
                         ]),
                         native_operations_json: serde_json::json!(["chat"]),
-                        scope: keycompute_db::NodeSessionScope::for_node(&node),
+                        scope: apigateway_db::NodeSessionScope::for_node(&node),
                         session_token_hash: hex::encode(Sha256::digest(session_token.as_bytes())),
                         expires_at: chrono::Utc::now() + chrono::Duration::hours(2),
                         accepted_models_json: json!([model]),
@@ -191,7 +191,7 @@ async fn main() -> anyhow::Result<()> {
                         .into(),
                         name: format!("lab-{n}"),
                         endpoint: "http://model:8080/v1".into(),
-                        upstream_api_key_encrypted: keycompute_runtime::encrypt_api_key(
+                        upstream_api_key_encrypted: apigateway_runtime::encrypt_api_key(
                             "isolated-model-only",
                         )?
                         .into_inner(),

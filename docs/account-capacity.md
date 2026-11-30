@@ -8,8 +8,8 @@ quotas remain independent. The process-local admission/queue budgets from
 `generation-admission.md` still protect each server before account admission.
 Without Redis, the account counters are explicitly process-local memory state.
 
-The namespaces are `keycompute:account-quota:v1` and
-`keycompute:account-inflight:v1`. Neither includes a caller tenant identity.
+The namespaces are `apigateway:account-quota:v1` and
+`apigateway:account-inflight:v1`. Neither includes a caller tenant identity.
 Every physical upstream attempt (including compatibility retries and fallbacks)
 has its own UUID. Only the selected account is charged; routing/debug snapshots
 never reserve execution capacity or consume RPM.

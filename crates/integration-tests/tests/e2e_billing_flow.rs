@@ -6,9 +6,9 @@ use bigdecimal::BigDecimal;
 use integration_tests::common::VerificationChain;
 use integration_tests::mocks::MockExecutionContext;
 use integration_tests::mocks::database::MockUsageLog;
-use keycompute_billing::{UsageSource, calculate_amount};
-use keycompute_distribution::{DistributionLevel, DistributionShare};
-use keycompute_types::{PricingSnapshot, UsageAccumulator};
+use apigateway_billing::{UsageSource, calculate_amount};
+use apigateway_distribution::{DistributionLevel, DistributionShare};
+use apigateway_types::{PricingSnapshot, UsageAccumulator};
 use rust_decimal::Decimal;
 
 /// 测试完整的计费计算流程
@@ -24,7 +24,7 @@ fn test_billing_calculation_flow() {
         output_price_per_1k: Decimal::from(2), // 2元/1K tokens
     };
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "PricingSnapshot::new",
         format!(
             "Input: {:?}, Output: {:?}",
@@ -40,7 +40,7 @@ fn test_billing_calculation_flow() {
 
     let (input_tokens, output_tokens) = usage.snapshot();
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "UsageAccumulator::snapshot",
         format!("Input: {}, Output: {}", input_tokens, output_tokens),
         input_tokens == 1000 && output_tokens == 500,
@@ -51,7 +51,7 @@ fn test_billing_calculation_flow() {
     let expected = Decimal::from(2); // (1000*1 + 500*2) / 1000 = 2
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "BillingCalculator::calculate",
         format!("Calculated: {:?}, Expected: {:?}", amount, expected),
         amount == expected,
@@ -63,13 +63,13 @@ fn test_billing_calculation_flow() {
         Decimal::from(output_tokens) / Decimal::from(1000) * pricing.output_price_per_1k;
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "calculate_input_cost",
         format!("Input cost: {:?}", input_cost),
         input_cost == Decimal::from(1),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "calculate_output_cost",
         format!("Output cost: {:?}", output_cost),
         output_cost == Decimal::from(1),
@@ -124,7 +124,7 @@ fn test_billing_with_different_pricing() {
 
         let step_name = format!("BillingCalculator::case_{}", i);
         chain.add_step(
-            "keycompute-billing",
+            "apigateway-billing",
             Box::leak(step_name.into_boxed_str()),
             format!("Case {}: {:?} == {:?}", i, amount, expected),
             amount == *expected,
@@ -166,7 +166,7 @@ fn test_distribution_calculation_flow() {
     let shares = calculate_distribution_shares(&usage_log, &rules);
 
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "calculate_shares",
         format!("Number of shares: {}", shares.len()),
         shares.len() == 2,
@@ -177,7 +177,7 @@ fn test_distribution_calculation_flow() {
     let diff = (total_share - usage_log.user_amount).abs();
 
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "verify_total_share",
         format!(
             "Total: {:?}, Expected: {:?}, Diff: {:?}",
@@ -190,7 +190,7 @@ fn test_distribution_calculation_flow() {
     for (i, share) in shares.iter().enumerate() {
         let step_name = format!("verify_share_{}", i);
         chain.add_step(
-            "keycompute-distribution",
+            "apigateway-distribution",
             Box::leak(step_name.into_boxed_str()),
             format!(
                 "Beneficiary: {:?}, Ratio: {:?}, Amount: {:?}",
@@ -218,7 +218,7 @@ fn test_distribution_edge_cases() {
     // 测试空规则
     let empty_shares = calculate_distribution_shares(&usage_log, &[]);
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "empty_rules",
         "Empty rules return empty shares",
         empty_shares.is_empty(),
@@ -230,7 +230,7 @@ fn test_distribution_edge_cases() {
     let single_shares = calculate_distribution_shares(&usage_log, &single_rule);
 
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "single_beneficiary",
         format!(
             "Single share equals total: {:?}",
@@ -273,14 +273,14 @@ fn test_usage_source_enum() {
     let gateway_accumulated = UsageSource::GatewayAccumulated;
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "UsageSource::ProviderReported",
         "Provider reported source created",
         matches!(provider_reported, UsageSource::ProviderReported),
     );
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "UsageSource::GatewayAccumulated",
         "Gateway accumulated source created",
         matches!(gateway_accumulated, UsageSource::GatewayAccumulated),
@@ -310,13 +310,13 @@ async fn test_billing_triggers_distribution() {
         output_price_per_1k: Decimal::from(2),
     };
 
-    let request_context = keycompute_types::RequestContext::new(
+    let request_context = apigateway_types::RequestContext::new(
         uuid::Uuid::new_v4(),
         user_id,
         tenant_id,
         produce_ai_key_id,
         "gpt-4o",
-        vec![keycompute_types::Message::user("Hello")],
+        vec![apigateway_types::Message::user("Hello")],
         true,
         pricing,
     );
@@ -326,14 +326,14 @@ async fn test_billing_triggers_distribution() {
     request_context.add_output_tokens(500);
 
     chain.add_step(
-        "keycompute-types",
+        "apigateway-types",
         "RequestContext::new",
         format!("Request ID: {:?}", request_context.request_id),
         true,
     );
 
     // 2. 创建 BillingService（无数据库连接）
-    let billing = keycompute_billing::BillingService::new();
+    let billing = apigateway_billing::BillingService::new();
 
     // 3. 调用 finalize_and_trigger_distribution
     // 注意：由于没有数据库连接，distribution 不会被实际保存，但流程会被执行
@@ -348,7 +348,7 @@ async fn test_billing_triggers_distribution() {
         .await;
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "finalize_and_trigger_distribution",
         "Billing triggered distribution successfully",
         result.is_ok(),
@@ -357,7 +357,7 @@ async fn test_billing_triggers_distribution() {
     // 4. 验证返回的 UsageLog
     if let Ok(usage_log) = result {
         chain.add_step(
-            "keycompute-billing",
+            "apigateway-billing",
             "verify_usage_log",
             format!(
                 "Usage log ID: {:?}, Amount: {:?}",
@@ -370,7 +370,7 @@ async fn test_billing_triggers_distribution() {
         // (1000 * 1 + 500 * 2) / 1000 = 2
         let expected_amount = BigDecimal::from(2);
         chain.add_step(
-            "keycompute-billing",
+            "apigateway-billing",
             "verify_billing_amount",
             format!(
                 "Expected: {:?}, Actual: {:?}",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
-# KeyCompute API 调用示例 - curl
-# 本脚本演示如何使用 curl 调用 KeyCompute 的 OpenAI 兼容 API
+# ApiGateway API 调用示例 - curl
+# 本脚本演示如何使用 curl 调用 ApiGateway 的 OpenAI 兼容 API
 #
 # 前置条件: curl (必须), jq 或 python3 (可选, 用于格式化 JSON 输出)
 # 用法:
@@ -50,7 +50,7 @@ if ! command -v curl &>/dev/null; then
 fi
 
 # ==================== 配置 ====================
-# 修改为你的 KeyCompute 服务端地址
+# 修改为你的 ApiGateway 服务端地址
 BASE_URL="${KC_BASE_URL:-http://localhost:3000}"
 # 剥离用户可能误传入的尾部路径（允许 KC_BASE_URL 带 /v1、/nt/v1 或完整 Chat 路径）
 BASE_URL="${BASE_URL%/v1/chat/completions}"
@@ -329,7 +329,7 @@ main() {
         masked_key="${prefix}...${suffix}"
     fi
 
-    printf '%bKeyCompute API 调用示例%b\n' "${COLOR_CYAN}" "${COLOR_RESET}"
+    printf '%bApiGateway API 调用示例%b\n' "${COLOR_CYAN}" "${COLOR_RESET}"
     printf '服务端地址: %s\n' "${BASE_URL}"
     printf 'API Key:    %s\n' "$masked_key"
     printf 'Provider模型: %s\n' "${DEFAULT_MODEL}"

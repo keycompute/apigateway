@@ -7,7 +7,7 @@
 
 use integration_tests::common::VerificationChain;
 use integration_tests::common::resolve_redis_url;
-use keycompute_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
+use apigateway_ratelimit::{RateLimitConfig, RateLimitKey, RateLimitService};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -31,7 +31,7 @@ async fn test_redis_connection() {
     let result = RateLimitService::new_redis(&redis_url);
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RedisRateLimiter::new",
         format!("Redis URL: {}", redis_url),
         result.is_ok(),
@@ -40,12 +40,12 @@ async fn test_redis_connection() {
     if let Ok(service) = result {
         // 验证后端类型为 Redis
         chain.add_step(
-            "keycompute-ratelimit",
+            "apigateway-ratelimit",
             "RateLimitService::backend",
             "Backend is Redis",
             matches!(
                 service.backend(),
-                keycompute_ratelimit::RateLimitBackend::Redis
+                apigateway_ratelimit::RateLimitBackend::Redis
             ),
         );
     }
@@ -76,7 +76,7 @@ async fn test_distributed_ratelimit_basic() {
     // 第一次检查应该通过
     let allowed = service.check_only_with_config(&key, &config).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_only_with_config",
         "First check allowed",
         allowed,
@@ -85,7 +85,7 @@ async fn test_distributed_ratelimit_basic() {
     // 记录请求
     let record_result = service.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_and_record_with_config",
         "Record request success",
         record_result.is_ok(),
@@ -94,7 +94,7 @@ async fn test_distributed_ratelimit_basic() {
     // 获取当前计数
     let count = service.get_rpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "get_rpm_count",
         format!("Current count: {}", count),
         count > 0,
@@ -130,14 +130,14 @@ async fn test_distributed_ratelimit_exceeded() {
     let result2 = service.check_and_record_with_config(&key, &config).await;
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_and_record_with_config",
         "First request allowed",
         result1.is_ok(),
     );
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_and_record_with_config",
         "Second request allowed",
         result2.is_ok(),
@@ -146,7 +146,7 @@ async fn test_distributed_ratelimit_exceeded() {
     // 第三次请求应该被拒绝（达到限制）
     let result3 = service.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_and_record_with_config",
         "Third request rejected",
         result3.is_err(),
@@ -188,7 +188,7 @@ async fn test_multi_instance_sync() {
     // 通过实例1记录请求
     let result1 = service1.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "instance1::check_and_record",
         "Instance 1 first request",
         result1.is_ok(),
@@ -197,7 +197,7 @@ async fn test_multi_instance_sync() {
     // 通过实例2检查计数（应该能看到实例1的记录）
     let count_after_first = service2.get_rpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "instance2::get_rpm_count",
         format!("Count after instance1 request: {}", count_after_first),
         count_after_first == 1,
@@ -206,7 +206,7 @@ async fn test_multi_instance_sync() {
     // 通过实例2记录请求
     let result2 = service2.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "instance2::check_and_record",
         "Instance 2 request",
         result2.is_ok(),
@@ -215,7 +215,7 @@ async fn test_multi_instance_sync() {
     // 通过实例1检查计数（应该能看到实例2的记录）
     let count_after_second = service1.get_rpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "instance1::get_rpm_count",
         format!("Count after instance2 request: {}", count_after_second),
         count_after_second == 2,
@@ -224,7 +224,7 @@ async fn test_multi_instance_sync() {
     // 通过实例1记录第三次请求
     let result3 = service1.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "instance1::check_and_record",
         "Instance 1 third request",
         result3.is_ok(),
@@ -233,7 +233,7 @@ async fn test_multi_instance_sync() {
     // 通过实例2检查，第四次请求应该被拒绝
     let result4 = service2.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "instance2::check_and_record",
         "Instance 2 fourth request rejected",
         result4.is_err(),
@@ -280,7 +280,7 @@ async fn test_multi_tenant_isolation() {
     // 租户1第三次请求应该被拒绝
     let result1_rejected = service.check_and_record_with_config(&key1, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "tenant1::check_and_record",
         "Tenant 1 limit exceeded",
         result1_rejected.is_err(),
@@ -289,7 +289,7 @@ async fn test_multi_tenant_isolation() {
     // 租户2的请求应该仍然通过（不受租户1影响）
     let result2_allowed = service.check_and_record_with_config(&key2, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "tenant2::check_and_record",
         "Tenant 2 request allowed",
         result2_allowed.is_ok(),
@@ -300,7 +300,7 @@ async fn test_multi_tenant_isolation() {
     let count2 = service.get_rpm_count(&key2).await.unwrap();
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "get_rpm_count",
         format!("Tenant 1 count: {}, Tenant 2 count: {}", count1, count2),
         count1 == 2 && count2 == 1,
@@ -347,7 +347,7 @@ async fn test_redis_ratelimit_with_prefix() {
     // 通过 service1 记录请求
     let result1 = service1.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "service1::check_and_record",
         "Service 1 first request",
         result1.is_ok(),
@@ -356,7 +356,7 @@ async fn test_redis_ratelimit_with_prefix() {
     // service1 第二次请求应该被拒绝
     let result1_rejected = service1.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "service1::check_and_record",
         "Service 1 second request rejected",
         result1_rejected.is_err(),
@@ -365,7 +365,7 @@ async fn test_redis_ratelimit_with_prefix() {
     // service2 使用不同前缀，第一次请求应该仍然通过
     let result2 = service2.check_and_record_with_config(&key, &config).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "service2::check_and_record",
         "Service 2 first request (different prefix)",
         result2.is_ok(),
@@ -421,7 +421,7 @@ async fn test_concurrent_distributed_ratelimit() {
     }
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "concurrent::check_and_record",
         format!("Success: {}, Rejected: {}", success_count, reject_count),
         success_count == 5 && reject_count == 5,
@@ -430,7 +430,7 @@ async fn test_concurrent_distributed_ratelimit() {
     // 验证最终计数
     let final_count = service.get_rpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "get_rpm_count",
         format!("Final count: {}", final_count),
         final_count == 5,
@@ -462,7 +462,7 @@ async fn test_redis_tpm_token_recording() {
     // 初始 token 计数应为 0
     let count = service.get_tpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "get_tpm_count",
         format!("Initial TPM count: {}", count),
         count == 0,
@@ -472,7 +472,7 @@ async fn test_redis_tpm_token_recording() {
     service.record_token_usage(&key, 100).await.unwrap();
     let count = service.get_tpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "record_token_usage",
         format!("After 100 tokens: {}", count),
         count == 100,
@@ -482,7 +482,7 @@ async fn test_redis_tpm_token_recording() {
     service.record_token_usage(&key, 50).await.unwrap();
     let count = service.get_tpm_count(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "record_token_usage",
         format!("After 150 tokens: {}", count),
         count == 150,
@@ -515,7 +515,7 @@ async fn test_redis_tpm_check() {
     // 初始 TPM 检查应通过
     let allowed = service.check_tpm(&key, &config).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_tpm",
         "Initial TPM check allowed",
         allowed,
@@ -525,7 +525,7 @@ async fn test_redis_tpm_check() {
     service.record_token_usage(&key, 150).await.unwrap();
     let allowed = service.check_tpm(&key, &config).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_tpm",
         "TPM check allowed after 150 tokens",
         allowed,
@@ -535,7 +535,7 @@ async fn test_redis_tpm_check() {
     service.record_token_usage(&key, 100).await.unwrap();
     let allowed = service.check_tpm(&key, &config).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "check_tpm",
         "TPM check rejected after 250 tokens",
         !allowed,

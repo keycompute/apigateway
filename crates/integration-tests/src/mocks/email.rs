@@ -2,7 +2,7 @@
 //!
 //! 用于测试邮件发送功能，无需真实 SMTP 服务器
 
-use keycompute_emailserver::EmailError;
+use apigateway_emailserver::EmailError;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
@@ -140,8 +140,8 @@ impl MockEmailService {
         let record = MockEmailRecord {
             id: Uuid::new_v4(),
             to: to.to_string(),
-            subject: "欢迎加入 KeyCompute".to_string(),
-            text_body: format!("您好 {}！欢迎加入 KeyCompute。", greeting),
+            subject: "欢迎加入 ApiGateway".to_string(),
+            text_body: format!("您好 {}！欢迎加入 ApiGateway。", greeting),
             html_body: Some(format!("<h1>欢迎 {}!</h1>", greeting)),
             email_type: MockEmailType::Welcome,
             token: None,

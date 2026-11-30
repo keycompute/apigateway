@@ -4,11 +4,11 @@
 //! explicit event type such as `response.created`, `response.output_text.delta`
 //! or `response.completed`, and the protocol does not terminate with `[DONE]`.
 //! Native events retain their parsed JSON in `StreamEvent::Native` while
-//! normalized usage and completion events keep KeyCompute's billing and
+//! normalized usage and completion events keep ApiGateway's billing and
 //! lifecycle machinery intact.
 
 use futures::{Stream, StreamExt};
-use keycompute_types::{KeyComputeError, Result};
+use apigateway_types::{ApiGatewayError, Result};
 use llm_protocol_provider::{
     ByteStream, LARGE_JSON_BODY_ADMISSION_BYTES, LARGE_JSON_WORKING_SET_ADMISSION_BYTES,
     LARGE_NATIVE_EVENT_CHANNEL_CAPACITY, LargeBodyPermit, MAX_JSON_PASSTHROUGH_WORKING_SET_BYTES,
@@ -156,7 +156,7 @@ fn parse_responses_stream_with_limits_and_empty_eof(
         let mut stream = stream;
         let mut buffer = Vec::new();
         let parser_memory =
-            keycompute_types::memory::reserve_process_memory(0).expect("zero claim");
+            apigateway_types::memory::reserve_process_memory(0).expect("zero claim");
         let mut state = ResponsesStreamState::default();
 
         loop {
@@ -602,16 +602,16 @@ pub(crate) fn response_usage(value: &Value) -> Result<Option<(u32, u32)>> {
         return Ok(None);
     }
     let usage = usage.as_object().ok_or_else(|| {
-        KeyComputeError::ProviderError("Responses usage must be an object".to_string())
+        ApiGatewayError::ProviderError("Responses usage must be an object".to_string())
     })?;
     let tokens = |field: &str| -> Result<u32> {
         let value = usage.get(field).and_then(Value::as_u64).ok_or_else(|| {
-            KeyComputeError::ProviderError(format!(
+            ApiGatewayError::ProviderError(format!(
                 "Responses usage.{field} must be an unsigned integer"
             ))
         })?;
         u32::try_from(value).map_err(|_| {
-            KeyComputeError::ProviderError(format!("Responses usage.{field} exceeds u32"))
+            ApiGatewayError::ProviderError(format!("Responses usage.{field} exceeds u32"))
         })
     };
     Ok(Some((tokens("input_tokens")?, tokens("output_tokens")?)))
@@ -619,7 +619,7 @@ pub(crate) fn response_usage(value: &Value) -> Result<Option<(u32, u32)>> {
 
 async fn send_capacity_error(tx: &mpsc::Sender<Result<StreamEvent>>, _detail: impl Into<String>) {
     let _ = tx
-        .send(Err(KeyComputeError::ServiceUnavailable(
+        .send(Err(ApiGatewayError::ServiceUnavailable(
             "process_payload_memory_exhausted".into(),
         )))
         .await;
@@ -627,7 +627,7 @@ async fn send_capacity_error(tx: &mpsc::Sender<Result<StreamEvent>>, _detail: im
 
 async fn send_error(tx: &mpsc::Sender<Result<StreamEvent>>, message: impl Into<String>) {
     let _ = tx
-        .send(Err(KeyComputeError::ProviderError(message.into())))
+        .send(Err(ApiGatewayError::ProviderError(message.into())))
         .await;
 }
 
@@ -721,12 +721,12 @@ mod tests {
                 "event: response.output_text.delta\ndata: {{\"type\":\"response.output_text.delta\",\"delta\":\"{label}-abcdefghijklmnopqrstuvwxyz\"}}\n\n"
             );
             Box::pin(futures::stream::once(async move {
-                Ok::<_, KeyComputeError>(bytes::Bytes::from(chunk))
+                Ok::<_, ApiGatewayError>(bytes::Bytes::from(chunk))
             }))
         }
         fn fragmented_large_event() -> ByteStream {
             Box::pin(futures::stream::iter(vec![
-                Ok::<_, KeyComputeError>(bytes::Bytes::from_static(
+                Ok::<_, ApiGatewayError>(bytes::Bytes::from_static(
                     b"event: response.output_text.delta\n",
                 )),
                 Ok(bytes::Bytes::from_static(
@@ -741,7 +741,7 @@ mod tests {
         fn stalled_large_tail(waiting: Arc<AtomicUsize>) -> ByteStream {
             let chunk = format!(": keepalive\n\n{}", "x".repeat(128));
             let initial = futures::stream::once(async move {
-                Ok::<_, KeyComputeError>(bytes::Bytes::from(chunk))
+                Ok::<_, ApiGatewayError>(bytes::Bytes::from(chunk))
             });
             let mut notified = false;
             let stalled = futures::stream::poll_fn(move |_| {
@@ -785,7 +785,7 @@ mod tests {
             tokio::time::timeout(Duration::from_secs(1), third.next())
                 .await
                 .expect("an over-capacity parser must not wait while retaining its buffer"),
-            Some(Err(KeyComputeError::ServiceUnavailable(message)))
+            Some(Err(ApiGatewayError::ServiceUnavailable(message)))
                 if message == "process_payload_memory_exhausted"
         ));
 
@@ -794,7 +794,7 @@ mod tests {
             tokio::time::timeout(Duration::from_secs(1), fragmented.next())
                 .await
                 .expect("a fragmented over-capacity event must not wait while retaining data"),
-            Some(Err(KeyComputeError::ServiceUnavailable(message)))
+            Some(Err(ApiGatewayError::ServiceUnavailable(message)))
                 if message == "process_payload_memory_exhausted"
         ));
 
@@ -837,7 +837,7 @@ mod tests {
             tokio::time::timeout(Duration::from_secs(1), over_capacity.next())
                 .await
                 .expect("a large partial tail must continue to consume admission"),
-            Some(Err(KeyComputeError::ServiceUnavailable(message)))
+            Some(Err(ApiGatewayError::ServiceUnavailable(message)))
                 if message == "process_payload_memory_exhausted"
         ));
         drop(retained_first);
@@ -885,12 +885,12 @@ mod tests {
     #[tokio::test]
     async fn accepts_bare_cr_and_fragmented_crlf_line_endings() {
         let bare_cr: ByteStream = Box::pin(futures::stream::once(async {
-            Ok::<_, KeyComputeError>(bytes::Bytes::from_static(
+            Ok::<_, ApiGatewayError>(bytes::Bytes::from_static(
                 b"event: response.completed\rdata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_cr\",\"object\":\"response\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}}\r\r",
             ))
         }));
         let fragmented_crlf: ByteStream = Box::pin(futures::stream::iter([
-            Ok::<_, KeyComputeError>(bytes::Bytes::from_static(
+            Ok::<_, ApiGatewayError>(bytes::Bytes::from_static(
                 b"event: response.completed\r",
             )),
             Ok(bytes::Bytes::from_static(
@@ -955,7 +955,7 @@ data: {"type":"response.completed","response":{"id":"resp_1","object":"response"
     #[tokio::test]
     async fn accepts_opaque_response_resource_ids() {
         let source = futures::stream::once(async {
-            Ok::<_, KeyComputeError>(bytes::Bytes::from_static(
+            Ok::<_, ApiGatewayError>(bytes::Bytes::from_static(
                 br#"event: response.created
 data: {"type":"response.created","response":{"id":"future.response/id:1","object":"response","status":"in_progress","output":[]}}
 
@@ -976,7 +976,7 @@ data: {"type":"response.completed","response":{"id":"future.response/id:1","obje
     #[tokio::test]
     async fn rejects_lifecycle_events_that_change_response_identity() {
         let source = futures::stream::once(async {
-            Ok::<_, KeyComputeError>(bytes::Bytes::from_static(
+            Ok::<_, ApiGatewayError>(bytes::Bytes::from_static(
                 br#"event: response.created
 data: {"type":"response.created","response":{"id":"resp_first","object":"response","status":"in_progress","output":[]}}
 
@@ -996,7 +996,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
         ));
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("changed response id")
         ));
         assert!(parsed.next().await.is_none());
@@ -1014,7 +1014,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
             r#"{"type":"response.completed","response":{"id":"resp_1","object":"response","status":"in_progress","output":[]}}"#,
         ] {
             let source = futures::stream::once(async move {
-                Ok::<_, KeyComputeError>(bytes::Bytes::from(format!(
+                Ok::<_, ApiGatewayError>(bytes::Bytes::from(format!(
                     "event: response.completed\ndata: {data}\n\n"
                 )))
             });
@@ -1022,7 +1022,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
 
             assert!(matches!(
                 parsed.next().await,
-                Some(Err(KeyComputeError::ProviderError(message)))
+                Some(Err(ApiGatewayError::ProviderError(message)))
                     if message.contains("Responses lifecycle event")
             ));
             assert!(parsed.next().await.is_none());
@@ -1033,14 +1033,14 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
     async fn empty_eof_is_only_accepted_for_resumed_retrieval() {
         let empty = || {
             Box::pin(futures::stream::empty::<
-                std::result::Result<bytes::Bytes, KeyComputeError>,
+                std::result::Result<bytes::Bytes, ApiGatewayError>,
             >()) as ByteStream
         };
 
         let mut strict = parse_responses_stream(empty());
         assert!(matches!(
             strict.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("terminal")
         ));
 
@@ -1062,7 +1062,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
         ));
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("terminal")
         ));
 
@@ -1078,7 +1078,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
         ));
         assert!(matches!(
             resumed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("terminal")
         ));
     }
@@ -1092,13 +1092,13 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
                 .as_slice(),
         ] {
             let source = futures::stream::once(async move {
-                Ok::<_, KeyComputeError>(bytes::Bytes::copy_from_slice(frame))
+                Ok::<_, ApiGatewayError>(bytes::Bytes::copy_from_slice(frame))
             });
             let mut parsed = parse_responses_stream(Box::pin(source));
 
             assert!(matches!(
                 parsed.next().await,
-                Some(Err(KeyComputeError::ProviderError(message)))
+                Some(Err(ApiGatewayError::ProviderError(message)))
                     if message.contains("does not match data.type")
             ));
             assert!(parsed.next().await.is_none());
@@ -1128,7 +1128,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
     async fn rejects_dense_sse_json_before_tree_allocation() {
         let data = r#"{"type":"response.created","items":[0,0,0,0]}"#;
         let source = futures::stream::once(async move {
-            Ok::<_, KeyComputeError>(bytes::Bytes::from(format!("data: {data}\n\n")))
+            Ok::<_, ApiGatewayError>(bytes::Bytes::from(format!("data: {data}\n\n")))
         });
         let max_working_set = estimated_json_parse_working_set_bytes(data.as_bytes()) - 1;
         let mut parsed = parse_responses_stream_with_limits(
@@ -1141,7 +1141,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
 
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("working-set limit")
         ));
         assert!(parsed.next().await.is_none());
@@ -1161,7 +1161,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
 
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("line exceeds")
         ));
         assert!(parsed.next().await.is_none());
@@ -1182,7 +1182,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
 
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("event exceeds")
         ));
         assert!(parsed.next().await.is_none());
@@ -1191,7 +1191,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
     #[tokio::test]
     async fn empty_data_lines_are_bounded_by_the_aggregate_limit() {
         let source = futures::stream::once(async {
-            Ok::<_, KeyComputeError>(bytes::Bytes::from_static(
+            Ok::<_, ApiGatewayError>(bytes::Bytes::from_static(
                 b"data:\ndata:\ndata:\ndata:\ndata:\n",
             ))
         });
@@ -1205,7 +1205,7 @@ data: {"type":"response.completed","response":{"id":"resp_second","object":"resp
 
         assert!(matches!(
             parsed.next().await,
-            Some(Err(KeyComputeError::ProviderError(message)))
+            Some(Err(ApiGatewayError::ProviderError(message)))
                 if message.contains("event exceeds")
         ));
         assert!(parsed.next().await.is_none());

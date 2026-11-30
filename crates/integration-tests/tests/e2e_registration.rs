@@ -12,7 +12,7 @@ use integration_tests::mocks::database::{
     MockEmailVerification, MockTenant, MockUser, MockUserCredential, MockUserTenantDatabase,
 };
 use integration_tests::mocks::email::MockEmailService;
-use keycompute_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
+use apigateway_auth::password::{EmailValidator, PasswordHasher, PasswordValidator};
 use uuid::Uuid;
 
 /// 测试邮箱验证器
@@ -32,7 +32,7 @@ fn test_email_validator() {
     for email in valid_emails {
         let result = validator.validate(email);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "EmailValidator::validate",
             format!("邮箱 {} 验证通过", email),
             result.is_ok(),
@@ -52,7 +52,7 @@ fn test_email_validator() {
     for email in invalid_emails {
         let result = validator.validate(email);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "EmailValidator::validate_invalid",
             format!("邮箱 {} 验证失败", email),
             result.is_err(),
@@ -62,7 +62,7 @@ fn test_email_validator() {
     // 3. 测试邮箱规范化
     let normalized = validator.normalize("  User@Example.COM  ");
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "EmailValidator::normalize",
         format!("规范化结果: {}", normalized),
         normalized == "user@example.com",
@@ -89,7 +89,7 @@ fn test_password_validator() {
     for pwd in valid_passwords {
         let result = validator.validate(pwd);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "PasswordValidator::validate_valid",
             format!("密码长度 {} 验证通过", pwd.len()),
             result.is_ok(),
@@ -107,7 +107,7 @@ fn test_password_validator() {
     for (pwd, reason) in invalid_passwords {
         let result = validator.validate(pwd);
         chain.add_step(
-            "keycompute-auth",
+            "apigateway-auth",
             "PasswordValidator::validate_invalid",
             format!("{}: {}", reason, pwd),
             result.is_err(),
@@ -129,7 +129,7 @@ fn test_password_hasher() {
     // 1. 哈希密码
     let hash = hasher.hash(password).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "PasswordHasher::hash",
         format!("哈希长度: {}", hash.len()),
         hash.len() > 50, // Argon2 哈希通常很长
@@ -138,7 +138,7 @@ fn test_password_hasher() {
     // 2. 验证正确密码
     let verify_result = hasher.verify(password, &hash).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "PasswordHasher::verify_correct",
         "正确密码验证通过",
         verify_result,
@@ -147,7 +147,7 @@ fn test_password_hasher() {
     // 3. 验证错误密码
     let verify_wrong = hasher.verify("WrongPassword", &hash).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "PasswordHasher::verify_wrong",
         "错误密码验证失败",
         !verify_wrong,
@@ -156,7 +156,7 @@ fn test_password_hasher() {
     // 4. 不同密码产生不同哈希
     let hash2 = hasher.hash(password).unwrap();
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "PasswordHasher::unique_hash",
         "相同密码产生不同哈希（加盐）",
         hash != hash2,
@@ -300,7 +300,7 @@ fn test_register_request_validation() {
     // 有效邮箱
     let valid_email = "user@example.com";
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "validate_email_valid",
         format!("验证邮箱: {}", valid_email),
         email_validator.validate(valid_email).is_ok(),
@@ -309,7 +309,7 @@ fn test_register_request_validation() {
     // 无效邮箱
     let invalid_email = "not-an-email";
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "validate_email_invalid",
         format!("拒绝无效邮箱: {}", invalid_email),
         email_validator.validate(invalid_email).is_err(),
@@ -321,7 +321,7 @@ fn test_register_request_validation() {
     // 有效密码
     let valid_password = "StrongP@ss123";
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "validate_password_valid",
         "验证强密码",
         password_validator.validate(valid_password).is_ok(),
@@ -330,7 +330,7 @@ fn test_register_request_validation() {
     // 无效密码
     let invalid_password = "weak";
     chain.add_step(
-        "keycompute-auth",
+        "apigateway-auth",
         "validate_password_invalid",
         "拒绝弱密码",
         password_validator.validate(invalid_password).is_err(),

@@ -8,8 +8,8 @@
 use bigdecimal::BigDecimal;
 use chrono::Utc;
 use integration_tests::common::{VerificationChain, resolve_database_url};
-use keycompute_db::models::system_setting::setting_keys::NODE_TIP_RATIO;
-use keycompute_db::models::{
+use apigateway_db::models::system_setting::setting_keys::NODE_TIP_RATIO;
+use apigateway_db::models::{
     AuditContext,
     api_key::CreateProduceAiKeyRequest,
     node::*,
@@ -88,8 +88,8 @@ impl TipWithdrawalTestEnv {
             owner.id,
             &AuditContext {
                 actor_user_id: owner.id,
-                credential_kind: keycompute_types::CredentialKind::Jwt,
-                actor_platform_role: keycompute_types::PlatformRole::None,
+                credential_kind: apigateway_types::CredentialKind::Jwt,
+                actor_platform_role: apigateway_types::PlatformRole::None,
                 actor_tenant_role: None,
                 request_id: None,
             },
@@ -184,11 +184,11 @@ impl TipWithdrawalTestEnv {
         user: Uuid,
         admin: bool,
         root: bool,
-    ) -> anyhow::Result<keycompute_db::models::financial_scope::FinancialScope> {
-        use keycompute_db::models::financial_scope::{
+    ) -> anyhow::Result<apigateway_db::models::financial_scope::FinancialScope> {
+        use apigateway_db::models::financial_scope::{
             FinancialMembership, FinancialScope, FinancialSession,
         };
-        use keycompute_types::{
+        use apigateway_types::{
             CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope,
         };
         let u = User::find_by_id(&self.pool, user).await?.unwrap();
@@ -208,7 +208,7 @@ impl TipWithdrawalTestEnv {
                 t.id,
             )?);
         }
-        let m = keycompute_db::TenantMembership::find(&self.pool, t.id, user)
+        let m = apigateway_db::TenantMembership::find(&self.pool, t.id, user)
             .await?
             .unwrap();
         let role = m.tenant_role()?;
@@ -234,11 +234,11 @@ impl TipWithdrawalTestEnv {
     fn audit(&self, user: Uuid) -> AuditContext {
         AuditContext {
             actor_user_id: user,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
             actor_platform_role: if user == self.root_user_id {
-                keycompute_types::PlatformRole::Root
+                apigateway_types::PlatformRole::Root
             } else {
-                keycompute_types::PlatformRole::None
+                apigateway_types::PlatformRole::None
             },
             actor_tenant_role: None,
             request_id: Some(Uuid::new_v4()),
@@ -351,7 +351,7 @@ async fn test_token_approval_workflow() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "token::create",
         format!("Token created: {}", token.id),
         token.status == TOKEN_STATUS_PENDING && token.user_id == env.test_user_id,
@@ -361,7 +361,7 @@ async fn test_token_approval_workflow() -> anyhow::Result<()> {
     let approve_result = token.approve(&env.pool, env.admin_user_id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "token::approve",
         "Token approved".to_string(),
         approve_result,
@@ -373,7 +373,7 @@ async fn test_token_approval_workflow() -> anyhow::Result<()> {
         .unwrap();
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "token::status_approved",
         format!("Token status: {}", approved_token.status),
         approved_token.status == TOKEN_STATUS_APPROVED,
@@ -399,7 +399,7 @@ async fn test_token_approval_workflow() -> anyhow::Result<()> {
     let reject_result = token2.reject(&env.pool, env.admin_user_id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "token::reject",
         "Token rejected".to_string(),
         reject_result,
@@ -411,7 +411,7 @@ async fn test_token_approval_workflow() -> anyhow::Result<()> {
         .unwrap();
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "token::status_rejected",
         format!("Token status: {}", rejected_token.status),
         rejected_token.status == TOKEN_STATUS_REJECTED,
@@ -434,7 +434,7 @@ async fn test_tip_calculation() -> anyhow::Result<()> {
     let usage_log_id = env.create_usage_log_with_tip(100.0).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::create_usage_log",
         format!("Usage log created: {}", usage_log_id),
         true,
@@ -444,7 +444,7 @@ async fn test_tip_calculation() -> anyhow::Result<()> {
     let tip = NodeTip::create_from_usage_log(&env.pool, env.tenant_id, usage_log_id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::create_from_usage_log",
         format!("Tip created: {:?}", tip.as_ref().map(|t| t.id)),
         tip.is_some(),
@@ -455,14 +455,14 @@ async fn test_tip_calculation() -> anyhow::Result<()> {
         let expected_tip = rust_decimal::Decimal::from_f64_retain(90.0).unwrap();
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "tip::amount_calculation",
             format!("Tip amount: {} (expected: 90)", t.tip_amount),
             t.tip_amount == expected_tip,
         );
 
         chain.add_step(
-            "keycompute-db",
+            "apigateway-db",
             "tip::owner_user_id",
             format!("Owner user ID: {}", t.owner_user_id),
             t.owner_user_id == env.test_user_id,
@@ -478,7 +478,7 @@ async fn test_tip_calculation() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::summary",
         format!(
             "Pending amount: {}, Total amount: {}",
@@ -507,7 +507,7 @@ async fn test_tip_calculation_idempotency() -> anyhow::Result<()> {
     let tip1 = NodeTip::create_from_usage_log(&env.pool, env.tenant_id, usage_log_id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::first_creation",
         format!("First tip: {:?}", tip1.as_ref().map(|t| t.id)),
         tip1.is_some(),
@@ -517,7 +517,7 @@ async fn test_tip_calculation_idempotency() -> anyhow::Result<()> {
     let tip2 = NodeTip::create_from_usage_log(&env.pool, env.tenant_id, usage_log_id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::second_creation_idempotent",
         format!("Second tip: {:?} (should be None)", tip2),
         tip2.is_none(),
@@ -532,7 +532,7 @@ async fn test_tip_calculation_idempotency() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::count_check",
         format!("Tips count: {} (expected: 1)", tips_count),
         tips_count == 1,
@@ -556,7 +556,7 @@ async fn test_create_balance_withdrawal() -> anyhow::Result<()> {
     let _tip = NodeTip::create_from_usage_log(&env.pool, env.tenant_id, usage_log_id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::tip_created",
         "Tip created for withdrawal".to_string(),
         true,
@@ -571,7 +571,7 @@ async fn test_create_balance_withdrawal() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::pending_check",
         format!("Pending amount: {}", summary.pending_amount),
         summary.pending_amount > rust_decimal::Decimal::ZERO,
@@ -591,7 +591,7 @@ async fn test_create_balance_withdrawal() -> anyhow::Result<()> {
     tx.commit().await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::balance_completed",
         format!("Withdrawal status: {}", completed_withdrawal.status),
         completed_withdrawal.status == WITHDRAWAL_STATUS_COMPLETED,
@@ -632,7 +632,7 @@ async fn test_alipay_withdrawal_approval_workflow() -> anyhow::Result<()> {
     tx.commit().await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::alipay_created",
         format!(
             "Withdrawal created: {}, status: {}",
@@ -660,7 +660,7 @@ async fn test_alipay_withdrawal_approval_workflow() -> anyhow::Result<()> {
     tx2.commit().await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::approve",
         format!(
             "Withdrawal status after approve: {}",
@@ -688,7 +688,7 @@ async fn test_alipay_withdrawal_approval_workflow() -> anyhow::Result<()> {
     tx3.commit().await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::complete",
         format!(
             "Withdrawal status after complete: {}",
@@ -730,7 +730,7 @@ async fn test_reject_withdrawal() -> anyhow::Result<()> {
     tx.commit().await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::created_for_reject",
         format!("Withdrawal created: {}", withdrawal.id),
         withdrawal.status == WITHDRAWAL_STATUS_PENDING,
@@ -755,7 +755,7 @@ async fn test_reject_withdrawal() -> anyhow::Result<()> {
     tx2.commit().await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::reject",
         format!(
             "Withdrawal status after reject: {}",
@@ -773,7 +773,7 @@ async fn test_reject_withdrawal() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::pending_amount_after_reject",
         format!("Pending amount after reject: {}", summary.pending_amount),
         summary.pending_amount > rust_decimal::Decimal::ZERO,
@@ -843,7 +843,7 @@ async fn test_tip_self_consumption_no_tip() -> anyhow::Result<()> {
     let tip = NodeTip::create_from_usage_log(&env.pool, env.tenant_id, usage_log.id).await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "tip::self_consumption",
         format!("Tip should be None for self-consumption: {:?}", tip),
         tip.is_none(),
@@ -887,7 +887,7 @@ async fn test_withdrawal_pending_amount_calculation() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::multiple_tips_created",
         format!("Total pending amount: {}", summary_before.pending_amount),
         summary_before.pending_count >= 5,
@@ -911,7 +911,7 @@ async fn test_withdrawal_pending_amount_calculation() -> anyhow::Result<()> {
     .await?;
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "withdrawal::pending_amount_zero_after",
         format!(
             "Pending amount after withdrawal: {}",

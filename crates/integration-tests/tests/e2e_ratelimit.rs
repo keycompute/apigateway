@@ -3,7 +3,7 @@
 //! 验证限流模块在各场景下的行为
 
 use integration_tests::common::VerificationChain;
-use keycompute_ratelimit::{
+use apigateway_ratelimit::{
     MemoryRateLimiter, RateLimitConfig, RateLimitKey, RateLimitService, RateLimiter,
 };
 use std::sync::Arc;
@@ -18,7 +18,7 @@ async fn test_ratelimit_basic_flow() {
     let default_config = RateLimitConfig::default();
     let limiter = Arc::new(MemoryRateLimiter::new());
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "MemoryRateLimiter::new",
         format!("RPM limit: {}", default_config.rpm_limit),
         default_config.rpm_limit == 60,
@@ -27,7 +27,7 @@ async fn test_ratelimit_basic_flow() {
     // 2. 创建限流键
     let key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitKey::new",
         format!("Tenant: {:?}, User: {:?}", key.tenant_id, key.user_id),
         !key.tenant_id.is_nil(),
@@ -39,7 +39,7 @@ async fn test_ratelimit_basic_flow() {
         .await
         .unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimiter::check_with_config",
         format!("First check allowed: {}", allowed),
         allowed,
@@ -48,7 +48,7 @@ async fn test_ratelimit_basic_flow() {
     // 4. 记录请求
     limiter.record(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimiter::record",
         "Request recorded",
         true,
@@ -66,7 +66,7 @@ async fn test_ratelimit_service() {
     // 1. 创建限流服务
     let service = RateLimitService::default_memory();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitService::default_memory",
         "Rate limit service created",
         true,
@@ -78,7 +78,7 @@ async fn test_ratelimit_service() {
     // 3. 检查并记录
     let result = service.check_and_record(&key).await;
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitService::check_and_record",
         format!("Check and record result: {:?}", result.is_ok()),
         result.is_ok(),
@@ -87,7 +87,7 @@ async fn test_ratelimit_service() {
     // 4. 仅检查
     let allowed = service.check_only(&key).await.unwrap();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitService::check_only",
         format!("Check only result: {}", allowed),
         allowed,
@@ -112,14 +112,14 @@ fn test_ratelimit_key_dimensions() {
     let key3 = RateLimitKey::new(tenant_id, Uuid::new_v4(), produce_ai_key_id);
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitKey::equality",
         "Same keys are equal",
         key1 == key2,
     );
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitKey::inequality",
         "Different user keys are not equal",
         key1 != key3,
@@ -132,7 +132,7 @@ fn test_ratelimit_key_dimensions() {
     map.insert(key2.clone(), 2);
 
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitKey::hash",
         format!("HashMap size: {} (should be 1 due to same key)", map.len()),
         map.len() == 1,
@@ -150,7 +150,7 @@ fn test_ratelimit_config_boundaries() {
     // 验证默认配置参数
     let config = RateLimitConfig::default();
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitConfig::default",
         format!(
             "RPM limit: {}, TPM limit: {}",
@@ -162,7 +162,7 @@ fn test_ratelimit_config_boundaries() {
     // 验证自定义配置
     let custom_config = RateLimitConfig::new(100, 200_000);
     chain.add_step(
-        "keycompute-ratelimit",
+        "apigateway-ratelimit",
         "RateLimitConfig::new",
         format!(
             "Custom RPM: {}, TPM: {}",

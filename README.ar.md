@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./logo.jpg" alt="KeyCompute logo" width="160" style="border-radius: 20px;" />
+<img src="./logo.jpg" alt="ApiGateway logo" width="160" style="border-radius: 20px;" />
 
-# KeyCompute
+# ApiGateway
 
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> |
@@ -15,8 +15,8 @@
 **منصة خدمات حوسبة رموز الذكاء الاصطناعي من الجيل التالي وعالية الأداء**
 
 <p align="center">
-  <a href="https://github.com/keycompute/keycompute/stargazers"><img src="https://img.shields.io/github/stars/keycompute/keycompute?style=social" alt="GitHub Stars" /></a>
-  <a href="https://github.com/keycompute/keycompute/issues"><img src="https://img.shields.io/github/issues/keycompute/keycompute" alt="GitHub Issues" /></a>
+  <a href="https://github.com/keycompute/apigateway/stargazers"><img src="https://img.shields.io/github/stars/keycompute/apigateway?style=social" alt="GitHub Stars" /></a>
+  <a href="https://github.com/keycompute/apigateway/issues"><img src="https://img.shields.io/github/issues/keycompute/apigateway" alt="GitHub Issues" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.92%2B-orange?logo=rust" alt="Rust Version" /></a>
@@ -38,7 +38,7 @@
 
 ## نظرة عامة
 
-KeyCompute هي منصة خدمات حوسبة رموز ذكاء اصطناعي **عالية الأداء** و**قابلة للتوسعة** و**جاهزة للاستخدام مباشرة**. توفر قدرات على مستوى المؤسسات تشمل الوصول الموحد إلى النماذج الكبيرة، والتوجيه الذكي، والقياس والفوترة، وتأجير عقد الحوسبة، والتوزيع متعدد المستويات، وقابلية المراقبة.
+ApiGateway هي منصة خدمات حوسبة رموز ذكاء اصطناعي **عالية الأداء** و**قابلة للتوسعة** و**جاهزة للاستخدام مباشرة**. توفر قدرات على مستوى المؤسسات تشمل الوصول الموحد إلى النماذج الكبيرة، والتوجيه الذكي، والقياس والفوترة، وتأجير عقد الحوسبة، والتوزيع متعدد المستويات، وقابلية المراقبة.
 
 > **Pure Rust Full Stack**: الواجهة الخلفية (Axum) + الواجهة الأمامية (Dioxus WASM) + عميل CLI، أنواع ومنطق مشترك، أداء وأمان فائقان.
 
@@ -128,7 +128,7 @@ KeyCompute هي منصة خدمات حوسبة رموز ذكاء اصطناعي 
 ```text
 [العميل: Web / Desktop / Mobile (Dioxus)]
                 ↕ HTTP/SSE
-[طبقة API: keycompute-server (Axum)]
+[طبقة API: apigateway-server (Axum)]
        ├── المصادقة (JWT + API Key)
        ├── تحديد المعدل (ذاكرة/Redis)
        ├── التوجيه (محرك ثنائي الطبقات)
@@ -163,8 +163,8 @@ KeyCompute هي منصة خدمات حوسبة رموز ذكاء اصطناعي 
 
 ```bash
 # استنساخ المشروع
-git clone https://github.com/keycompute/keycompute.git
-cd keycompute
+git clone https://github.com/keycompute/apigateway.git
+cd apigateway
 
 # نسخ متغيرات البيئة وتعديلها
 cp .env.example .env
@@ -186,7 +186,7 @@ docker compose ps
 
 بعد النشر، افتح `http://localhost` (أو المنفذ المحدد في `WEB_PORT`).
 
-ما لم يتم تجاوزها، يكون بريد مدير التهيئة `admin@keycompute.local`. كلمة المرور
+ما لم يتم تجاوزها، يكون بريد مدير التهيئة `admin@apigateway.local`. كلمة المرور
 هي القيمة المضبوطة في `KC__DEFAULT_ADMIN_PASSWORD`؛ قاعدة بيانات إنتاج جديدة لا
 تقبل `change-me-admin-password`. بعد إنشاء أول هوية `root` للمنصة، احذف كلمة مرور
 التهيئة ذات الاستخدام الواحد من البيئة؛ عمليات إعادة التشغيل اللاحقة لا تحتاجها.
@@ -213,13 +213,13 @@ docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.d
 cargo install dioxus-cli --version 0.7.9 --locked
 
 # تشغيل الخلفية
-cargo run -p keycompute-server
+cargo run -p apigateway-server
 
 # تشغيل خادم تطوير الواجهة الأمامية (في طرفية أخرى)
 dx serve --package web --platform web --hot-reload true --addr 0.0.0.0
 ```
 
-يحدد `cargo run -p keycompute-server --release` وصورة Docker نمط الإنتاج.
+يحدد `cargo run -p apigateway-server --release` وصورة Docker نمط الإنتاج.
 يقرأ ملف release التنفيذي متغيرات البيئة فقط ويتجاهل `config.toml`؛ لا يمكن لمعلم
 إعداد أو متغير بيئة تغيير نمط التشغيل.
 
@@ -228,25 +228,25 @@ dx serve --package web --platform web --hot-reload true --addr 0.0.0.0
 ## هيكل المشروع
 
 ```text
-keycompute/
+apigateway/
 ├── crates/                          # الوحدات الأساسية للخلفية (Rust)
-│   ├── keycompute-server/            # خدمة HTTP Axum (تدمج جميع الوحدات)
-│   ├── keycompute-types/             # أنواع وماكروات مشتركة
-│   ├── keycompute-db/                # ORM قاعدة البيانات وترحيلاتها
-│   ├── keycompute-auth/              # المصادقة والتفويض (JWT + API Key + كلمة المرور)
-│   ├── keycompute-cache/             # تجريد التخزين المؤقت ودعم Redis
-│   ├── keycompute-ratelimit/         # محرك تحديد المعدل (خلفية مزدوجة ذاكرة/Redis)
-│   ├── keycompute-pricing/           # محرك التسعير (ثلاثة مستويات + ذاكرة تخزين مؤقت LRU)
-│   ├── keycompute-routing/           # محرك التوجيه الذكي ثنائي الطبقات
-│   ├── keycompute-runtime/           # وقت التشغيل (تشفير AES-256-GCM + تجريد التخزين)
-│   ├── keycompute-billing/           # الفوترة والتسوية (تسوية دقيقة بعد نهاية التدفق)
-│   ├── keycompute-distribution/      # نظام الإحالة والتوزيع
-│   ├── keycompute-observability/     # ركائز قابلية المراقبة الثلاث
-│   ├── keycompute-config/            # محملات منفصلة: TOML لـ debug / البيئة لـ release
-│   ├── keycompute-emailserver/       # خدمة البريد الإلكتروني SMTP
-│   ├── keycompute-payment/           # تكامل الدفع
-│   │   ├── keycompute-alipay/        # دفع Alipay
-│   │   └── keycompute-wechatpay/     # دفع WeChat
+│   ├── apigateway-server/            # خدمة HTTP Axum (تدمج جميع الوحدات)
+│   ├── apigateway-types/             # أنواع وماكروات مشتركة
+│   ├── apigateway-db/                # ORM قاعدة البيانات وترحيلاتها
+│   ├── apigateway-auth/              # المصادقة والتفويض (JWT + API Key + كلمة المرور)
+│   ├── apigateway-cache/             # تجريد التخزين المؤقت ودعم Redis
+│   ├── apigateway-ratelimit/         # محرك تحديد المعدل (خلفية مزدوجة ذاكرة/Redis)
+│   ├── apigateway-pricing/           # محرك التسعير (ثلاثة مستويات + ذاكرة تخزين مؤقت LRU)
+│   ├── apigateway-routing/           # محرك التوجيه الذكي ثنائي الطبقات
+│   ├── apigateway-runtime/           # وقت التشغيل (تشفير AES-256-GCM + تجريد التخزين)
+│   ├── apigateway-billing/           # الفوترة والتسوية (تسوية دقيقة بعد نهاية التدفق)
+│   ├── apigateway-distribution/      # نظام الإحالة والتوزيع
+│   ├── apigateway-observability/     # ركائز قابلية المراقبة الثلاث
+│   ├── apigateway-config/            # محملات منفصلة: TOML لـ debug / البيئة لـ release
+│   ├── apigateway-emailserver/       # خدمة البريد الإلكتروني SMTP
+│   ├── apigateway-payment/           # تكامل الدفع
+│   │   ├── apigateway-alipay/        # دفع Alipay
+│   │   └── apigateway-wechatpay/     # دفع WeChat
 │   ├── llm-gateway/                  # بوابة تنفيذ LLM (طبقة علوية وحيدة)
 │   ├── llm-protocol/                 # ترجمة البروتوكولات وتعريفات مقدمي الخدمة
 │   │   ├── openai/                   # بروتوكول متوافق مع OpenAI
@@ -317,7 +317,7 @@ curl http://localhost:3000/v1/models \
 ```
 
 تتوفر Responses API عبر `POST /v1/responses`، وكذلك عبر ترقية WebSocket على
-`GET /v1/responses`. يقبل وضع WebSocket في KeyCompute حاليًا أحداث
+`GET /v1/responses`. يقبل وضع WebSocket في ApiGateway حاليًا أحداث
 `response.create` فقط؛ ولا يدعم أحداث التحكم بالاتصال مثل `response.steer`
 و`response.inject`.
 
@@ -371,7 +371,7 @@ cargo clippy --workspace --exclude desktop --exclude mobile --all-targets --all-
 cargo fmt --all --check
 
 # بناء الإصدار
-cargo build -p keycompute-server --release
+cargo build -p apigateway-server --release
 ```
 
 ---
@@ -380,8 +380,8 @@ cargo build -p keycompute-server --release
 
 نرحب بجميع أنواع المساهمات. يرجى مراجعة [CONTRIBUTING.md](CONTRIBUTING.md) لمعرفة كيفية المشاركة.
 
-- 🐛 [الإبلاغ عن الأخطاء](https://github.com/keycompute/keycompute/issues/new?template=bug_report.yml)
-- 💡 [طلب ميزات جديدة](https://github.com/keycompute/keycompute/issues/new?template=feature_request.yml)
+- 🐛 [الإبلاغ عن الأخطاء](https://github.com/keycompute/apigateway/issues/new?template=bug_report.yml)
+- 💡 [طلب ميزات جديدة](https://github.com/keycompute/apigateway/issues/new?template=feature_request.yml)
 - 🔧 [إرسال الكود](CONTRIBUTING.md)
 
 ---
@@ -394,10 +394,10 @@ cargo build -p keycompute-server --release
 
 <div align="center">
 
-### 💖 شكرًا لاستخدام KeyCompute
+### 💖 شكرًا لاستخدام ApiGateway
 
 إذا كان هذا المشروع مفيدًا لك، فسنكون ممتنين لمنحه ⭐️.
 
-**[البدء السريع](#البدء-السريع)** • **[الإبلاغ عن المشكلات](https://github.com/keycompute/keycompute/issues)** • **[أحدث الإصدارات](https://github.com/keycompute/keycompute/releases)**
+**[البدء السريع](#البدء-السريع)** • **[الإبلاغ عن المشكلات](https://github.com/keycompute/apigateway/issues)** • **[أحدث الإصدارات](https://github.com/keycompute/apigateway/releases)**
 
 </div>

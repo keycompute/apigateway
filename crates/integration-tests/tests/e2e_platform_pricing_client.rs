@@ -10,9 +10,9 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_api_key, create_test_pool, create_test_tenant},
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{CreateProduceAiKeyRequest, DbRouter, TenantMembership, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{CreateProduceAiKeyRequest, DbRouter, TenantMembership, User};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::json;
 use uuid::Uuid;
@@ -67,7 +67,7 @@ async fn platform_pricing_client_obeys_explicit_targets_and_the_actual_server_co
         .unwrap();
     let operator = User::create(
         &db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("platform-pricing-operator-{run}@fixture.invalid"),
             name: Some("platform-pricing-operator".into()),
         },

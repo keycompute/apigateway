@@ -8,7 +8,7 @@
 
 use async_trait::async_trait;
 use futures::stream;
-use keycompute_types::KeyComputeError;
+use apigateway_types::ApiGatewayError;
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamRequest,
 };
@@ -151,10 +151,10 @@ impl ProviderAdapter for MockProvider {
         &self,
         _transport: &dyn HttpTransport,
         _request: UpstreamRequest,
-    ) -> keycompute_types::Result<StreamBox> {
+    ) -> apigateway_types::Result<StreamBox> {
         // 模拟超时
         if self.simulate_timeout {
-            return Err(KeyComputeError::ProviderError(
+            return Err(ApiGatewayError::ProviderError(
                 "Request timeout simulated".to_string(),
             ));
         }
@@ -169,14 +169,14 @@ impl ProviderAdapter for MockProvider {
             let mut failures = self.consecutive_failures.lock().unwrap();
             if *failures < self.failure_threshold {
                 *failures += 1;
-                return Err(KeyComputeError::ProviderError(format!(
+                return Err(ApiGatewayError::ProviderError(format!(
                     "Mock failure #{}",
                     *failures
                 )));
             }
             // 超过阈值后成功
         } else if self.should_fail {
-            return Err(KeyComputeError::ProviderError("Mock failure".to_string()));
+            return Err(ApiGatewayError::ProviderError("Mock failure".to_string()));
         }
 
         let chunks = self.response_chunks.lock().unwrap().clone();

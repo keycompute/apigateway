@@ -3,7 +3,7 @@ use client_api::api::tenant_control::{
     TenantPatch,
 };
 use client_api::{ClientError, TenantControlApi};
-use keycompute_types::{MembershipStatus, TenantRole};
+use apigateway_types::{MembershipStatus, TenantRole};
 use serde_json::json;
 use uuid::Uuid;
 use wiremock::matchers::{body_json, header, method, path};

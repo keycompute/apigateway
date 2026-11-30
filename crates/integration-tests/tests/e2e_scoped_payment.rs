@@ -8,8 +8,8 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{CreatePaymentOrderRequest, DbRouter, PaymentMethod, PaymentOrder, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_db::{CreatePaymentOrderRequest, DbRouter, PaymentMethod, PaymentOrder, User};
+use apigateway_server::{AppState, create_router};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
@@ -178,7 +178,7 @@ async fn global_root_can_read_all_payment_orders_without_selected_tenant() {
 
 #[tokio::test]
 async fn payment_dao_lists_counts_and_details_share_the_same_explicit_scope() {
-    use keycompute_types::{PlatformRole, PlatformScope, TenantRole, TenantScope};
+    use apigateway_types::{PlatformRole, PlatformScope, TenantRole, TenantScope};
     let db = create_test_pool().await;
     let run = generate_test_id();
     let mut guard = TestDataGuard::new(db.clone(), run.clone());
@@ -288,7 +288,7 @@ async fn payment_dao_lists_counts_and_details_share_the_same_explicit_scope() {
     );
     let operator = User::create(
         &db,
-        &keycompute_db::CreateUserRequest {
+        &apigateway_db::CreateUserRequest {
             email: format!("test-payment-operator-{run}@example.com"),
             name: Some("Payment platform operator".into()),
         },

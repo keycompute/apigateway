@@ -2,7 +2,7 @@
 //!
 //! 定义节点网关的配置结构，包括会话 TTL、心跳间隔、轮询超时等参数。
 
-use keycompute_config::{DEFAULT_REGISTRATION_TOKEN_SECRET, NodeGatewayConfig};
+use apigateway_config::{DEFAULT_REGISTRATION_TOKEN_SECRET, NodeGatewayConfig};
 use std::time::Duration;
 
 /// Node Gateway 配置
@@ -50,7 +50,7 @@ impl Default for NodeGatewayAppConfig {
 impl NodeGatewayAppConfig {
     /// 从配置文件中加载
     ///
-    /// 本转换函数为开发和独立组件测试保留示例回退。KeyCompute 主服务会在
+    /// 本转换函数为开发和独立组件测试保留示例回退。ApiGateway 主服务会在
     /// 生产环境且 Redis 启用 Node Gateway 时，于调用本函数前拒绝缺失、空值、
     /// 示例值或不足 16 字节的密钥。
     pub fn from_config(config: &NodeGatewayConfig) -> Self {
@@ -62,7 +62,7 @@ impl NodeGatewayAppConfig {
 
         if secret == DEFAULT_REGISTRATION_TOKEN_SECRET {
             tracing::warn!(
-                "Node Gateway 正在使用开发示例 registration_token_secret；KeyCompute 主服务的生产 Redis 部署会在此前拒绝该值"
+                "Node Gateway 正在使用开发示例 registration_token_secret；ApiGateway 主服务的生产 Redis 部署会在此前拒绝该值"
             );
         }
 

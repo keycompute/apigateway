@@ -12,8 +12,8 @@ use integration_tests::{
         fixture_dispatch_identity,
     },
 };
-use keycompute_auth::ProduceAiKeyValidator;
-use keycompute_db::{
+use apigateway_auth::ProduceAiKeyValidator;
+use apigateway_db::{
     AuditContext, CreateProduceAiKeyRequest, CreateUsageLogRequest, DbRouter, NodeTip,
     NodeTipWithdrawal, Tenant, UsageLog, User,
     models::{
@@ -22,8 +22,8 @@ use keycompute_db::{
         node_tip_withdrawal::{WithdrawalFilter, WithdrawalIntent},
     },
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{CredentialKind, PlatformRole, PlatformScope, TenantRole, TenantScope};
 use rust_decimal::Decimal;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};
@@ -103,7 +103,7 @@ impl Fixture {
     async fn new() -> Self {
         static CRYPTO: Once = Once::new();
         CRYPTO.call_once(|| {
-            keycompute_runtime::set_global_crypto(&keycompute_runtime::ApiKeyCrypto::generate_key())
+            apigateway_runtime::set_global_crypto(&apigateway_runtime::ApiKeyCrypto::generate_key())
                 .unwrap()
         });
         let db = create_test_pool().await;
@@ -127,7 +127,7 @@ impl Fixture {
             .unwrap();
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("tip-operator-{run}@fixture.invalid"),
                 name: Some("tip-operator".into()),
             },
@@ -207,7 +207,7 @@ impl Fixture {
             .unwrap();
         }
         let t = Tenant::find_by_id(&self.db, tenant).await.unwrap().unwrap();
-        let m = keycompute_db::TenantMembership::find(&self.db, tenant, user)
+        let m = apigateway_db::TenantMembership::find(&self.db, tenant, user)
             .await
             .unwrap()
             .unwrap();
@@ -624,7 +624,7 @@ async fn financial_commands_reject_forged_credentials_audit_actors_and_current_r
             .is_err()
     );
     let t = Tenant::find_by_id(&f.db, f.a.id).await.unwrap().unwrap();
-    let m = keycompute_db::TenantMembership::find(&f.db, t.id, f.user.id)
+    let m = apigateway_db::TenantMembership::find(&f.db, t.id, f.user.id)
         .await
         .unwrap()
         .unwrap();
@@ -889,7 +889,7 @@ async fn accepted_tip_accrual_retains_removed_owner_but_removed_member_cannot_wi
 
 #[tokio::test]
 async fn failed_review_and_payout_access_audits_withhold_secrets_and_preserve_withdrawal() {
-    use keycompute_db::models::node_tip_withdrawal::{ReviewWithdrawal, WithdrawalReview};
+    use apigateway_db::models::node_tip_withdrawal::{ReviewWithdrawal, WithdrawalReview};
     let f = Fixture::new().await;
     f.seed(&f.a, "CNY", 100).await;
     let token = f.token(f.user.id, Some(f.a.id)).await;
@@ -966,7 +966,7 @@ async fn failed_review_and_payout_access_audits_withhold_secrets_and_preserve_wi
 
 #[tokio::test]
 async fn failed_payout_completion_audit_does_not_record_a_paid_withdrawal() {
-    use keycompute_db::models::node_tip_withdrawal::{
+    use apigateway_db::models::node_tip_withdrawal::{
         CompleteWithdrawal, ReviewWithdrawal, WithdrawalReview,
     };
     let f = Fixture::new().await;
@@ -1094,7 +1094,7 @@ async fn credential_expiry_during_wallet_lock_wait_rolls_back_conversion() {
     use sea_orm::{ConnectOptions, Database};
     let f = Fixture::new().await;
     let tip = f.seed(&f.a, "CNY", 100).await;
-    keycompute_db::UserBalance::recharge(
+    apigateway_db::UserBalance::recharge(
         &f.db,
         f.a.id,
         f.user.id,
@@ -1119,7 +1119,7 @@ async fn credential_expiry_during_wallet_lock_wait_rolls_back_conversion() {
         .unwrap();
     let t = Tenant::find_by_id(&f.db, f.a.id).await.unwrap().unwrap();
     let u = User::find_by_id(&f.db, f.user.id).await.unwrap().unwrap();
-    let m = keycompute_db::TenantMembership::find(&f.db, t.id, u.id)
+    let m = apigateway_db::TenantMembership::find(&f.db, t.id, u.id)
         .await
         .unwrap()
         .unwrap();
@@ -1193,7 +1193,7 @@ async fn credential_expiry_during_wallet_lock_wait_rolls_back_conversion() {
         "the exact conversion connection never waited for its wallet row"
     );
     assert!(
-        matches!(result,Err(keycompute_db::DbError::Other(ref code)) if code=="financial_authority_invalid"),
+        matches!(result,Err(apigateway_db::DbError::Other(ref code)) if code=="financial_authority_invalid"),
         "expiry must fail closed after the wallet wait: {result:?}"
     );
     assert_eq!(counts.try_get::<i64>("", "withdrawals").unwrap(), 0);

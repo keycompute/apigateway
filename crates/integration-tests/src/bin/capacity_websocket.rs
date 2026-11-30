@@ -204,7 +204,7 @@ async fn main() -> anyhow::Result<()> {
         .error_for_status()?
         .json()
         .await?;
-    let report = json!({"schema":"keycompute-separated-wss-v1","settings":settings,"planned":planned,"sent":samples.len(),"completed_success":good.len(),"generator_dropped":drops,"warmups":0,
+    let report = json!({"schema":"apigateway-separated-wss-v1","settings":settings,"planned":planned,"sent":samples.len(),"completed_success":good.len(),"generator_dropped":drops,"warmups":0,
         "elapsed_seconds":elapsed_seconds,"successful_rps_including_tail":good.len() as f64/elapsed_seconds,
         "complete_ms":percentiles(good.iter().filter_map(|s|s["elapsed_ms"].as_f64()).collect()),
         "first_content_ms":percentiles(good.iter().filter_map(|s|s["first_content_ms"].as_f64()).collect()),

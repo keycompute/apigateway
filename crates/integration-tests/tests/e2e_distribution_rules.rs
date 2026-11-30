@@ -4,7 +4,7 @@
 
 use bigdecimal::BigDecimal;
 use integration_tests::common::VerificationChain;
-use keycompute_distribution::{DistributionLevel, calculate_shares};
+use apigateway_distribution::{DistributionLevel, calculate_shares};
 use rust_decimal::Decimal;
 use std::str::FromStr;
 use uuid::Uuid;
@@ -114,13 +114,13 @@ fn test_global_rule_fallback_basic() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "global_fallback_l1",
         format!("L1 ratio: {} (expected 0.05)", l1_ratio),
         l1_ratio == Decimal::from_str("0.05").unwrap(),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "global_fallback_l2",
         format!("L2 ratio: {} (expected 0.03)", l2_ratio),
         l2_ratio == Decimal::from_str("0.03").unwrap(),
@@ -153,13 +153,13 @@ fn test_per_user_override() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "per_user_override_l1",
         format!("L1 ratio: {} (expected 0.10, per-user override)", l1_ratio),
         l1_ratio == Decimal::from_str("0.10").unwrap(),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "per_user_override_l2_fallback",
         format!("L2 ratio: {} (expected 0.03, global fallback)", l2_ratio),
         l2_ratio == Decimal::from_str("0.03").unwrap(),
@@ -167,7 +167,7 @@ fn test_per_user_override() {
 
     // 验证 L1 override 不影响 L2 的全局回退
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "l2_independent_of_l1_override",
         "L2 correctly uses lowest-priority global rule",
         l2_ratio != l1_ratio,
@@ -200,13 +200,13 @@ fn test_admin_api_priority_override() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "admin_override_l1",
         format!("L1 ratio: {} (expected 0.08, admin override)", l1_ratio),
         l1_ratio == Decimal::from_str("0.08").unwrap(),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "admin_override_l2_uses_lowest",
         format!(
             "L2 ratio: {} (expected 0.03, lowest-priority global excl. L1)",
@@ -241,7 +241,7 @@ fn test_single_global_rule_l2_fallback_to_default() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "single_rule_l1",
         format!(
             "L1 ratio: {} (expected 0.07, the only global rule)",
@@ -250,7 +250,7 @@ fn test_single_global_rule_l2_fallback_to_default() {
         l1_ratio == Decimal::from_str("0.07").unwrap(),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "single_rule_l2_default",
         format!(
             "L2 ratio: {} (expected 0.02, default because single rule excluded)",
@@ -261,7 +261,7 @@ fn test_single_global_rule_l2_fallback_to_default() {
 
     // 关键验证：L1 和 L2 使用不同的佣金率（避免只有一条规则时两级相同）
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "no_duplicate_ratio",
         "L1 and L2 ratios are different (single rule correctly excluded)",
         l1_ratio != l2_ratio,
@@ -299,13 +299,13 @@ fn test_per_user_l1_override_with_single_global_rule() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "per_user_l1_wins_over_global",
         format!("L1 ratio: {} (expected 0.10, per-user override)", l1_ratio),
         l1_ratio == Decimal::from_str("0.10").unwrap(),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "l2_excludes_single_global_falls_back_default",
         format!(
             "L2 ratio: {} (expected 0.02 default, single global excluded even though L1 used per-user rule)",
@@ -337,13 +337,13 @@ fn test_no_rules_fallback_to_config_default() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "no_rules_l1_default",
         format!("L1 ratio: {} (expected 0.03, config default)", l1_ratio),
         l1_ratio == default_l1,
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "no_rules_l2_default",
         format!("L2 ratio: {} (expected 0.02, config default)", l2_ratio),
         l2_ratio == default_l2,
@@ -371,7 +371,7 @@ fn test_no_l2_beneficiary() {
         match_distribution_ratios(&rules, l1_id, None, default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "no_l2_beneficiary_l1",
         format!("L1 ratio: {} (expected 0.05)", l1_ratio),
         l1_ratio == Decimal::from_str("0.05").unwrap(),
@@ -382,13 +382,13 @@ fn test_no_l2_beneficiary() {
     let shares = calculate_shares(user_amount, l1_ratio, l2_ratio, l1_id, None);
 
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "no_l2_share_created",
         format!("Shares count: {} (expected 1, L1 only)", shares.len()),
         shares.len() == 1,
     );
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "l1_share_amount",
         format!("L1 amount: {} (expected 5.0)", shares[0].share_amount),
         shares[0].share_amount == Decimal::from(5),
@@ -416,7 +416,7 @@ fn test_upsert_idempotency_logic() {
         .find(|r| r.beneficiary_id == Uuid::nil() && r.priority == 100);
 
     chain.add_step(
-        "keycompute-server",
+        "apigateway-server",
         "upsert_first_call_creates",
         "No existing priority=100 rule → should create",
         existing_p100.is_none(),
@@ -434,7 +434,7 @@ fn test_upsert_idempotency_logic() {
         .find(|r| r.beneficiary_id == Uuid::nil() && r.priority == 100);
 
     chain.add_step(
-        "keycompute-server",
+        "apigateway-server",
         "upsert_second_call_updates",
         "Existing priority=100 rule found → should update",
         existing_p100.is_some(),
@@ -453,7 +453,7 @@ fn test_upsert_idempotency_logic() {
         .find(|r| r.beneficiary_id == Uuid::nil() && r.priority == 100);
 
     chain.add_step(
-        "keycompute-server",
+        "apigateway-server",
         "upsert_skips_per_user_p100",
         "Per-user priority=100 rule NOT matched by global upsert",
         existing_global_p100.is_none(),
@@ -472,7 +472,7 @@ fn test_upsert_idempotency_logic() {
         .iter()
         .find(|r| r.beneficiary_id == Uuid::nil() && r.priority == 100);
     chain.add_step(
-        "keycompute-server",
+        "apigateway-server",
         "upsert_find_all_matches_inactive",
         "find_all_by_tenant matches the inactive priority=100 rule → update (reactivate)",
         found_via_find_all.is_some(),
@@ -484,7 +484,7 @@ fn test_upsert_idempotency_logic() {
         .filter(|r| r.is_active)
         .find(|r| r.beneficiary_id == Uuid::nil() && r.priority == 100);
     chain.add_step(
-        "keycompute-server",
+        "apigateway-server",
         "upsert_active_only_would_duplicate",
         "active-only lookup misses the disabled rule (regression this fix prevents)",
         found_via_active_only.is_none(),
@@ -505,7 +505,7 @@ fn test_distribution_disabled_skips_calculation() {
     let distribution_enabled = false;
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "distribution_disabled_check",
         "distribution_enabled = false, should skip",
         !distribution_enabled,
@@ -529,7 +529,7 @@ fn test_distribution_disabled_skips_calculation() {
     };
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "no_shares_when_disabled",
         format!("Shares: {} (expected 0)", shares_created.len()),
         shares_created.is_empty(),
@@ -553,7 +553,7 @@ fn test_distribution_disabled_skips_calculation() {
     };
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "shares_created_when_enabled",
         format!(
             "Shares when enabled: {} (expected 2)",
@@ -592,7 +592,7 @@ fn test_full_distribution_chain_with_global_rules() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "chain_rule_match",
         format!("L1={}, L2={}", l1_ratio, l2_ratio),
         l1_ratio == Decimal::from_str("0.08").unwrap()
@@ -603,7 +603,7 @@ fn test_full_distribution_chain_with_global_rules() {
     let shares = calculate_shares(user_amount, l1_ratio, l2_ratio, l1_id, Some(l2_id));
 
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "chain_shares_count",
         format!("Shares: {}", shares.len()),
         shares.len() == 2,
@@ -614,7 +614,7 @@ fn test_full_distribution_chain_with_global_rules() {
     let expected_l2 = (user_amount * l2_ratio).round_dp(10);
 
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "chain_l1_amount",
         format!(
             "L1 amount: {} (expected {})",
@@ -623,7 +623,7 @@ fn test_full_distribution_chain_with_global_rules() {
         shares[0].share_amount == expected_l1,
     );
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "chain_l2_amount",
         format!(
             "L2 amount: {} (expected {})",
@@ -635,7 +635,7 @@ fn test_full_distribution_chain_with_global_rules() {
     // Step 4: 验证总分成不超过用户金额
     let total_share: Decimal = shares.iter().map(|s| s.share_amount).sum();
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "chain_total_within_bounds",
         format!(
             "Total share: {} < user_amount: {}",
@@ -646,7 +646,7 @@ fn test_full_distribution_chain_with_global_rules() {
 
     // Step 5: 验证层级标记
     chain.add_step(
-        "keycompute-distribution",
+        "apigateway-distribution",
         "chain_levels_correct",
         "L1=Level1, L2=Level2",
         shares[0].level == DistributionLevel::Level1
@@ -684,13 +684,13 @@ fn test_equal_priority_global_rules_deterministic_match() {
         match_distribution_ratios(&rules, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "equal_priority_l1_uses_earliest",
         format!("L1 ratio: {} (expected 0.08, earliest created)", l1_ratio),
         l1_ratio == Decimal::from_str("0.08").unwrap(),
     );
     chain.add_step(
-        "keycompute-billing",
+        "apigateway-billing",
         "equal_priority_l2_uses_latest",
         format!("L2 ratio: {} (expected 0.06, rfind hits latest)", l2_ratio),
         l2_ratio == Decimal::from_str("0.06").unwrap(),
@@ -707,7 +707,7 @@ fn test_equal_priority_global_rules_deterministic_match() {
         match_distribution_ratios(&after_heal, l1_id, Some(l2_id), default_l1, default_l2);
 
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "self_heal_keeps_l1_rule",
         format!(
             "L1 after self-heal: {} (unchanged, kept rule == L1's match)",
@@ -716,7 +716,7 @@ fn test_equal_priority_global_rules_deterministic_match() {
         healed_l1 == l1_ratio,
     );
     chain.add_step(
-        "keycompute-db",
+        "apigateway-db",
         "self_heal_l2_falls_back_default",
         format!(
             "L2 after self-heal: {} (expected 0.02 default, duplicate removed)",
@@ -737,7 +737,7 @@ fn test_equal_priority_global_rules_deterministic_match() {
 mod db_tests {
     use super::*;
     use integration_tests::db::{create_test_pool, create_test_tenant};
-    use keycompute_db::{BeneficiaryScope, TenantDistributionRule, UpdateDistributionRuleRequest};
+    use apigateway_db::{BeneficiaryScope, TenantDistributionRule, UpdateDistributionRuleRequest};
     use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
     use std::str::FromStr;
     async fn admin_id(db: &DatabaseConnection, tenant_id: Uuid) -> Uuid {
@@ -756,41 +756,41 @@ mod db_tests {
         db: &DatabaseConnection,
         tenant_id: Uuid,
     ) -> (
-        keycompute_db::models::distribution_policy::PolicyActor,
-        keycompute_db::AuditContext,
+        apigateway_db::models::distribution_policy::PolicyActor,
+        apigateway_db::AuditContext,
     ) {
-        let tenant = keycompute_db::Tenant::find_by_id(db, tenant_id)
+        let tenant = apigateway_db::Tenant::find_by_id(db, tenant_id)
             .await
             .unwrap()
             .unwrap();
-        let user = keycompute_db::User::find_by_id(db, admin_id(db, tenant_id).await)
+        let user = apigateway_db::User::find_by_id(db, admin_id(db, tenant_id).await)
             .await
             .unwrap()
             .unwrap();
-        let member = keycompute_db::TenantMembership::find(db, tenant_id, user.id)
+        let member = apigateway_db::TenantMembership::find(db, tenant_id, user.id)
             .await
             .unwrap()
             .unwrap();
-        let scope = keycompute_types::TenantScope::checked(
+        let scope = apigateway_types::TenantScope::checked(
             tenant_id,
             user.id,
-            keycompute_types::TenantRole::Admin,
+            apigateway_types::TenantRole::Admin,
         )
         .unwrap();
-        let who = keycompute_db::models::distribution_policy::PolicyActor::tenant(
+        let who = apigateway_db::models::distribution_policy::PolicyActor::tenant(
             scope,
-            keycompute_db::models::tenant_control::TenantAuthzSnapshot {
+            apigateway_db::models::tenant_control::TenantAuthzSnapshot {
                 token_version: user.token_version,
                 tenant_authz_version: tenant.authz_version,
                 membership_authz_version: member.authz_version,
             },
         )
         .unwrap();
-        let audit = keycompute_db::AuditContext {
+        let audit = apigateway_db::AuditContext {
             actor_user_id: user.id,
-            credential_kind: keycompute_types::CredentialKind::Jwt,
+            credential_kind: apigateway_types::CredentialKind::Jwt,
             actor_platform_role: user.platform_role().unwrap(),
-            actor_tenant_role: Some(keycompute_types::TenantRole::Admin),
+            actor_tenant_role: Some(apigateway_types::TenantRole::Admin),
             request_id: Some(Uuid::new_v4()),
         };
         (who, audit)
@@ -800,9 +800,9 @@ mod db_tests {
         tenant: Uuid,
         name: &str,
         rate: BigDecimal,
-    ) -> Result<TenantDistributionRule, keycompute_db::DbError> {
+    ) -> Result<TenantDistributionRule, apigateway_db::DbError> {
         let (who, audit) = authority(db, tenant).await;
-        keycompute_db::models::distribution_policy::upsert_default(
+        apigateway_db::models::distribution_policy::upsert_default(
             db,
             who,
             &audit,
@@ -815,17 +815,17 @@ mod db_tests {
     async fn all_scoped_rules(
         db: &DatabaseConnection,
         tenant: Uuid,
-    ) -> Result<Vec<TenantDistributionRule>, keycompute_db::DbError> {
-        let scope = keycompute_types::TenantScope::checked(
+    ) -> Result<Vec<TenantDistributionRule>, apigateway_db::DbError> {
+        let scope = apigateway_types::TenantScope::checked(
             tenant,
             admin_id(db, tenant).await,
-            keycompute_types::TenantRole::Admin,
+            apigateway_types::TenantRole::Admin,
         )
         .unwrap();
-        keycompute_db::models::distribution_scope::rules(
+        apigateway_db::models::distribution_scope::rules(
             db,
-            keycompute_db::models::distribution_scope::DistributionScope::Tenant(scope),
-            &keycompute_db::models::distribution_scope::RuleFilter::default(),
+            apigateway_db::models::distribution_scope::DistributionScope::Tenant(scope),
+            &apigateway_db::models::distribution_scope::RuleFilter::default(),
             100,
             0,
         )
@@ -835,9 +835,9 @@ mod db_tests {
         db: &DatabaseConnection,
         row: &TenantDistributionRule,
         req: &UpdateDistributionRuleRequest,
-    ) -> Result<TenantDistributionRule, keycompute_db::DbError> {
+    ) -> Result<TenantDistributionRule, apigateway_db::DbError> {
         let (who, audit) = authority(db, row.tenant_id).await;
-        let patch = keycompute_db::models::distribution_policy::PolicyPatch {
+        let patch = apigateway_db::models::distribution_policy::PolicyPatch {
             expected_updated_at: row.updated_at,
             name: req.name.clone(),
             description: req.description.clone().map(Some),
@@ -846,7 +846,7 @@ mod db_tests {
             is_active: req.is_active,
             effective_until: req.effective_until.map(Some),
         };
-        keycompute_db::models::distribution_policy::update(
+        apigateway_db::models::distribution_policy::update(
             db,
             who,
             &audit,
@@ -1036,7 +1036,7 @@ mod db_tests {
     /// 自动停用其余重复规则，最终仅剩一条激活态全局规则
     #[tokio::test]
     async fn test_upsert_self_heals_legacy_duplicate_rules() {
-        use keycompute_db::CreateDistributionRuleRequest;
+        use apigateway_db::CreateDistributionRuleRequest;
 
         let pool = create_test_pool().await;
         let test_id = &Uuid::new_v4().to_string()[..8];

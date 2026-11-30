@@ -91,7 +91,7 @@ pub fn Sidebar(
     #[props(default)] close_menu_title: String,
     #[props(default = "Main navigation".to_string())] navigation_label: String,
     #[props(default = "AI platform".to_string())] product_label: String,
-    #[props(default = "KeyCompute".to_string())] site_name: String,
+    #[props(default = "ApiGateway".to_string())] site_name: String,
     #[props(default)] site_logo_src: String,
 ) -> Element {
     let is_collapsed = collapsed();

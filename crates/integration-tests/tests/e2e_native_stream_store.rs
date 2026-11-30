@@ -6,13 +6,13 @@ use chrono::{Duration as ChronoDuration, Utc};
 use integration_tests::db::{
     TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
 };
-use keycompute_db::DbRouter;
-use keycompute_db::models::{
+use apigateway_db::DbRouter;
+use apigateway_db::models::{
     node::{CreateNodeRequest, Node},
     node_session::{CreateNodeSessionRequest, NodeSession},
     node_task::{NodeTask, TASK_STATUS_QUEUED},
 };
-use keycompute_types::{
+use apigateway_types::{
     node::{
         NodeCapabilities, NodeModelCapability, NodeNativeStreamEvent, NodeTaskPayload,
         NodeTaskResult, NodeTaskStreamEventRequest,
@@ -75,7 +75,7 @@ impl Fixture {
         let session = NodeSession::create(
             &pool,
             &CreateNodeSessionRequest {
-                scope: keycompute_db::NodeSessionScope::for_node(&node),
+                scope: apigateway_db::NodeSessionScope::for_node(&node),
                 session_token_hash: format!("test-{run}"),
                 expires_at: Utc::now() + ChronoDuration::hours(1),
                 accepted_models_json: json!([MODEL]),
@@ -138,7 +138,7 @@ impl Fixture {
 
 fn payload(
     request_id: Uuid,
-    dispatch_identity: keycompute_types::DispatchIdentity,
+    dispatch_identity: apigateway_types::DispatchIdentity,
 ) -> NodeTaskPayload {
     NodeTaskPayload {
         dispatch_identity,
@@ -370,7 +370,7 @@ async fn durable_stream_cursor_window_dedup_and_terminal_completion() -> anyhow:
         .await?;
     assert_eq!(
         completion.action,
-        keycompute_types::node::NodeTaskCompleteAction::Succeeded
+        apigateway_types::node::NodeTaskCompleteAction::Succeeded
     );
     let stored = NodeTask::find_by_id(&fixture.pool, task.id).await?.unwrap();
     assert_eq!(stored.status, "succeeded");
@@ -517,7 +517,7 @@ async fn stream_profile_and_preheader_native_error_variants_are_distinct() -> an
         .await?;
     assert_eq!(
         json_error.action,
-        keycompute_types::node::NodeTaskCompleteAction::Failed
+        apigateway_types::node::NodeTaskCompleteAction::Failed
     );
     assert!(
         fixture
@@ -574,7 +574,7 @@ async fn empty_delivery_window_accepts_one_maximum_escaped_frame() -> anyhow::Re
         .await?;
     let raw = format!(
         ": {}\n\n",
-        "\\".repeat(keycompute_types::node_stream::MAX_NATIVE_SSE_FRAME_BYTES - 4)
+        "\\".repeat(apigateway_types::node_stream::MAX_NATIVE_SSE_FRAME_BYTES - 4)
     );
     let request = event(
         &f,
@@ -666,7 +666,7 @@ async fn node_tasks_keep_explicit_tenant_when_a_user_moves_tenants() {
         .unwrap();
     assert_eq!(unchanged.status, "queued");
     assert!(unchanged.assigned_node_id.is_none());
-    keycompute_db::UserNodeGatewayToken::create_with_id(
+    apigateway_db::UserNodeGatewayToken::create_with_id(
         &a.pool,
         Uuid::new_v4(),
         a.node.tenant_id,
@@ -738,7 +738,7 @@ async fn node_tasks_keep_explicit_tenant_when_a_user_moves_tenants() {
     );
     // A prior tenant's registration remains historical while the current
     // tenant can create an independent registration for the moved user.
-    keycompute_db::UserNodeGatewayToken::create_with_id(
+    apigateway_db::UserNodeGatewayToken::create_with_id(
         &a.pool,
         Uuid::new_v4(),
         b.node.tenant_id,
@@ -930,8 +930,8 @@ async fn database_dispatch_proofs_fail_closed_for_malformed_or_cross_owner_metad
         missing.as_object_mut().unwrap().remove(field);
         assert!(!active(&f, missing).await, "missing {field} was accepted");
     }
-    let authorizer = keycompute_auth::DbDispatchAuthorizer::new(DbRouter::single(f.pool.clone()));
-    let mut ctx = keycompute_types::RequestContext::new(
+    let authorizer = apigateway_auth::DbDispatchAuthorizer::new(DbRouter::single(f.pool.clone()));
+    let mut ctx = apigateway_types::RequestContext::new(
         Uuid::new_v4(),
         f.caller_id,
         f.node.tenant_id,
@@ -939,9 +939,9 @@ async fn database_dispatch_proofs_fail_closed_for_malformed_or_cross_owner_metad
         MODEL,
         vec![],
         false,
-        keycompute_types::PricingSnapshot::default(),
+        apigateway_types::PricingSnapshot::default(),
     );
-    use keycompute_types::DispatchAuthorizer;
+    use apigateway_types::DispatchAuthorizer;
     assert!(authorizer.authorize_dispatch(&ctx).await.is_err());
     ctx.dispatch_identity = Some(proof);
     authorizer.authorize_dispatch(&ctx).await.unwrap();
@@ -951,23 +951,23 @@ async fn database_dispatch_proofs_fail_closed_for_malformed_or_cross_owner_metad
 
 #[tokio::test]
 async fn revoked_key_blocks_queued_work_but_keeps_original_lease_completion_rights() {
-    use keycompute_types::CredentialKind;
+    use apigateway_types::CredentialKind;
     let f = Fixture::new(true).await;
-    let key = keycompute_auth::ProduceAiKeyValidator::generate_key();
+    let key = apigateway_auth::ProduceAiKeyValidator::generate_key();
     let saved = integration_tests::db::create_test_api_key(
         &f.pool,
-        &keycompute_db::CreateProduceAiKeyRequest {
+        &apigateway_db::CreateProduceAiKeyRequest {
             tenant_id: f.node.tenant_id,
             user_id: f.caller_id,
             name: "dispatch-only-fixture".into(),
-            produce_ai_key_hash: keycompute_auth::ProduceAiKeyValidator::hash_key(&key),
+            produce_ai_key_hash: apigateway_auth::ProduceAiKeyValidator::hash_key(&key),
             produce_ai_key_preview: "fixture***".into(),
             expires_at: None,
         },
     )
     .await
     .unwrap();
-    let proof = keycompute_types::DispatchIdentity {
+    let proof = apigateway_types::DispatchIdentity {
         credential_kind: CredentialKind::ApiKey,
         api_key_id: Some(saved.id),
         credential_expires_at: None,
@@ -1035,7 +1035,7 @@ async fn revoked_key_blocks_queued_work_but_keeps_original_lease_completion_righ
         )
         .await
         .unwrap();
-    assert_eq!(ack.action, keycompute_types::NodeTaskCompleteAction::Failed);
+    assert_eq!(ack.action, apigateway_types::NodeTaskCompleteAction::Failed);
     let repeat = f
         .store
         .complete_task(

@@ -21,7 +21,7 @@
 //! - 管理员可通过前端界面动态配置，无需重启系统
 
 use async_trait::async_trait;
-use keycompute_types::{ContentPart, KeyComputeError, MessageContent, Result, SensitiveString};
+use apigateway_types::{ContentPart, ApiGatewayError, MessageContent, Result, SensitiveString};
 use llm_protocol_provider::{
     HttpTransport, ProviderAdapter, StreamBox, StreamEvent, UpstreamFailure, UpstreamFailureKind,
     UpstreamRequest, UpstreamResponse, UpstreamResponseMeta,
@@ -59,7 +59,7 @@ impl AnthropicProvider {
             client_response: None,
             retryable: false,
             stable_error_code: "upstream_protocol".to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         }
     }
     fn protocol_failure_with_meta(
@@ -74,7 +74,7 @@ impl AnthropicProvider {
             client_response: None,
             retryable: false,
             stable_error_code: "upstream_protocol".to_string(),
-            sanitized_summary: keycompute_types::sanitize_error_summary(&error.to_string()),
+            sanitized_summary: apigateway_types::sanitize_error_summary(&error.to_string()),
         }
     }
     /// 创建新的 Anthropic Provider
@@ -97,7 +97,7 @@ impl AnthropicProvider {
     fn convert_image_url(url: &str) -> Result<ImageSource> {
         if let Some(rest) = url.strip_prefix("data:") {
             let (media_type, data) = rest.split_once(";base64,").ok_or_else(|| {
-                KeyComputeError::ProviderError(
+                ApiGatewayError::ProviderError(
                     "Invalid data URI for image: expected 'data:<media_type>;base64,<data>'"
                         .to_string(),
                 )
@@ -217,7 +217,7 @@ impl AnthropicProvider {
         let mut body = native_body.as_ref().clone();
 
         let object = body.as_object_mut().ok_or_else(|| {
-            KeyComputeError::ProviderError("Native Anthropic request must be a JSON object".into())
+            ApiGatewayError::ProviderError("Native Anthropic request must be a JSON object".into())
         })?;
         object.insert(
             "model".to_string(),
@@ -270,7 +270,7 @@ impl AnthropicProvider {
             return Ok(None);
         };
         let usage = usage.as_object().ok_or_else(|| {
-            KeyComputeError::ProviderError(
+            ApiGatewayError::ProviderError(
                 "Native Anthropic response usage must be an object".into(),
             )
         })?;
@@ -279,12 +279,12 @@ impl AnthropicProvider {
                 .get(field)
                 .and_then(serde_json::Value::as_u64)
                 .ok_or_else(|| {
-                    KeyComputeError::ProviderError(format!(
+                    ApiGatewayError::ProviderError(format!(
                         "Native Anthropic response usage.{field} must be an unsigned integer"
                     ))
                 })?;
             u32::try_from(value).map_err(|_| {
-                KeyComputeError::ProviderError(format!(
+                ApiGatewayError::ProviderError(format!(
                     "Native Anthropic response usage.{field} exceeds u32"
                 ))
             })
@@ -296,13 +296,13 @@ impl AnthropicProvider {
                 Some(value) => value
                     .as_u64()
                     .ok_or_else(|| {
-                        KeyComputeError::ProviderError(format!(
+                        ApiGatewayError::ProviderError(format!(
                             "Native Anthropic response usage.{field} must be an unsigned integer"
                         ))
                     })
                     .and_then(|value| {
                         u32::try_from(value).map_err(|_| {
-                            KeyComputeError::ProviderError(format!(
+                            ApiGatewayError::ProviderError(format!(
                                 "Native Anthropic response usage.{field} exceeds u32"
                             ))
                         })
@@ -337,7 +337,7 @@ impl AnthropicProvider {
         self.chat_internal_with_meta(transport, request)
             .await
             .map(|response| response.body)
-            .map_err(UpstreamFailure::into_keycompute_error)
+            .map_err(UpstreamFailure::into_apigateway_error)
     }
 
     async fn chat_internal_with_meta(
@@ -384,7 +384,7 @@ impl AnthropicProvider {
                 status: Some(meta.status),
                 headers_received_at: Some(meta.headers_received_at),
                 upstream_request_id: meta.upstream_request_id.clone(),
-                client_response: Some(Box::new(keycompute_types::ClientUpstreamResponse {
+                client_response: Some(Box::new(apigateway_types::ClientUpstreamResponse {
                     status: meta.status,
                     headers: meta.headers,
                     body: response.body[..end].to_string(),
@@ -526,7 +526,7 @@ impl ProviderAdapter for AnthropicProvider {
             self.stream_chat_internal_with_meta(transport, request)
                 .await
                 .map(|response| response.body)
-                .map_err(|error| KeyComputeError::ProviderError(error.to_string()))
+                .map_err(|error| ApiGatewayError::ProviderError(error.to_string()))
         } else {
             // 非流式请求，包装为单事件流
             let (content, usage, finish_reason, native_response, admission) =
@@ -649,7 +649,7 @@ impl ProviderAdapter for AnthropicProvider {
         let response = transport
             .get_binary_response(&url, headers)
             .await
-            .map_err(UpstreamFailure::into_keycompute_error)?;
+            .map_err(UpstreamFailure::into_apigateway_error)?;
         llm_protocol_provider::parse_models_response(&response.body.body)
     }
 }
@@ -684,7 +684,7 @@ mod tests {
             _headers: Vec<(String, String)>,
             _body: String,
         ) -> Result<ByteStream> {
-            Err(KeyComputeError::ProviderError(
+            Err(ApiGatewayError::ProviderError(
                 "StaticPostTransport does not support streams".into(),
             ))
         }
@@ -722,7 +722,7 @@ mod tests {
             .await
             .unwrap_err();
 
-        assert!(matches!(error, KeyComputeError::ProviderError(_)));
+        assert!(matches!(error, ApiGatewayError::ProviderError(_)));
         assert_eq!(
             transport.requests(),
             vec![(
@@ -958,7 +958,7 @@ mod tests {
         })));
 
         match provider.stream_chat(&transport, request).await {
-            Err(KeyComputeError::UpstreamFailure {
+            Err(ApiGatewayError::UpstreamFailure {
                 stable_code,
                 summary,
                 ..
@@ -1107,7 +1107,7 @@ mod tests {
                 text: "What is in this image?".to_string(),
             },
             ContentPart::ImageUrl {
-                image_url: keycompute_types::ImageUrl {
+                image_url: apigateway_types::ImageUrl {
                     url: "data:image/jpeg;base64,QUJD".to_string(),
                     detail: None,
                 },

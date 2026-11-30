@@ -9,8 +9,8 @@ use integration_tests::{
         TEST_USER_PASSWORD, TestDataGuard, create_test_pool, create_test_tenant, create_test_user,
     },
 };
-use keycompute_db::{DbRouter, Tenant, User};
-use keycompute_server::{AppState, create_router};
+use apigateway_db::{DbRouter, Tenant, User};
+use apigateway_server::{AppState, create_router};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 struct Server(tokio::task::JoinHandle<()>);
@@ -92,7 +92,7 @@ async fn real_personal_key_client_creates_only_the_current_owners_key_with_serve
     assert!(expiry <= chrono::Utc::now() + chrono::Duration::days(180));
     assert_eq!(
         row.try_get::<String>("", "produce_ai_key_hash").unwrap(),
-        keycompute_auth::ProduceAiKeyValidator::hash_key(&created.api_key)
+        apigateway_auth::ProduceAiKeyValidator::hash_key(&created.api_key)
     );
     assert_ne!(
         row.try_get::<String>("", "produce_ai_key_ciphertext")
@@ -283,7 +283,7 @@ async fn repeated_failed_reveals_lock_the_credential_and_hit_the_dedicated_rate_
         .unwrap();
     let transport = reqwest::Client::builder().no_proxy().build().unwrap();
     let url = format!("http://{addr}/api/v1/keys/{}/reveal", key.id);
-    for _ in 0..keycompute_auth::DEFAULT_MAX_FAILED_ATTEMPTS {
+    for _ in 0..apigateway_auth::DEFAULT_MAX_FAILED_ATTEMPTS {
         let response = transport
             .post(&url)
             .bearer_auth(&token)
@@ -306,7 +306,7 @@ async fn repeated_failed_reveals_lock_the_credential_and_hit_the_dedicated_rate_
         credential
             .try_get::<i32>("", "failed_login_attempts")
             .unwrap(),
-        keycompute_auth::DEFAULT_MAX_FAILED_ATTEMPTS
+        apigateway_auth::DEFAULT_MAX_FAILED_ATTEMPTS
     );
     assert!(
         credential

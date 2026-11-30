@@ -9,11 +9,11 @@ use integration_tests::{
     common::generate_test_id,
     db::{TestDataGuard, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_db::{
+use apigateway_db::{
     CreatePaymentOrderRequest, CreateUsageLogRequest, DbRouter, PaymentMethod, PaymentOrder,
     UsageLog, User, UserBalance,
 };
-use keycompute_server::{AppState, create_router};
+use apigateway_server::{AppState, create_router};
 
 use rust_decimal::Decimal;
 use sea_orm::DatabaseConnection;
@@ -331,8 +331,8 @@ async fn real_reporting_client_preserves_tenant_member_decimal_and_metadata_cont
         ApiClient, ClientConfig,
         api::tenant_reporting::{PaymentState, ReportQuery, ReportWindow, TenantReportingApi},
     };
-    use keycompute_auth::ProduceAiKeyValidator;
-    use keycompute_db::CreateProduceAiKeyRequest;
+    use apigateway_auth::ProduceAiKeyValidator;
+    use apigateway_db::CreateProduceAiKeyRequest;
     struct Server(tokio::task::JoinHandle<()>);
     impl Drop for Server {
         fn drop(&mut self) {

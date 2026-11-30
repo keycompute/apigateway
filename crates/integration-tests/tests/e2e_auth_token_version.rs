@@ -4,13 +4,13 @@ use integration_tests::{
     common::generate_test_id,
     db::{cleanup_test_data, create_test_pool, create_test_tenant, create_test_user},
 };
-use keycompute_auth::{AuthService, JwtValidator, ProduceAiKeyValidator, UserService};
-use keycompute_db::{DbRouter, User};
+use apigateway_auth::{AuthService, JwtValidator, ProduceAiKeyValidator, UserService};
+use apigateway_db::{DbRouter, User};
 use std::sync::Arc;
 
 fn auth(router: Arc<DbRouter>) -> AuthService {
     AuthService::new(ProduceAiKeyValidator::with_pool(Arc::clone(&router)))
-        .with_jwt(JwtValidator::new("test-secret", "keycompute"))
+        .with_jwt(JwtValidator::new("test-secret", "apigateway"))
         .with_user_service(UserService::with_pool(router))
 }
 
@@ -23,7 +23,7 @@ async fn stale_identity_token_is_rejected_after_version_bump() {
     let router = Arc::new(DbRouter::single(db.clone()));
     let service = auth(Arc::clone(&router));
     let jwt = service.get_jwt_validator().unwrap();
-    let membership = keycompute_db::TenantMembership::find(&db, tenant.id, actor.id)
+    let membership = apigateway_db::TenantMembership::find(&db, tenant.id, actor.id)
         .await
         .unwrap()
         .unwrap();
@@ -45,7 +45,7 @@ async fn stale_identity_token_is_rejected_after_version_bump() {
 
 #[tokio::test]
 async fn structural_validator_accepts_global_identity_without_tenant() {
-    let jwt = JwtValidator::new("test-secret", "keycompute");
+    let jwt = JwtValidator::new("test-secret", "apigateway");
     let user_id = uuid::Uuid::new_v4();
     let token = jwt
         .generate_identity_token(user_id, None, 42, None, None, 3600)
@@ -62,11 +62,11 @@ async fn membership_authz_version_is_part_of_selected_tenant_identity() {
     let run = generate_test_id();
     let tenant = create_test_tenant(&db, "membership-version", &run).await;
     let actor = create_test_user(&db, tenant.id, "membership-version", &run).await;
-    let membership = keycompute_db::TenantMembership::find(&db, tenant.id, actor.id)
+    let membership = apigateway_db::TenantMembership::find(&db, tenant.id, actor.id)
         .await
         .unwrap()
         .unwrap();
-    let jwt = JwtValidator::new("test-secret", "keycompute");
+    let jwt = JwtValidator::new("test-secret", "apigateway");
     let token = jwt
         .generate_identity_token(
             actor.id,

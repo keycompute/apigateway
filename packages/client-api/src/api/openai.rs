@@ -83,7 +83,7 @@ impl OpenAiApi {
         self.list_models_for_protocol(api_key, None).await
     }
 
-    /// 按入口协议获取模型列表（keycompute 网关扩展）
+    /// 按入口协议获取模型列表（apigateway 网关扩展）
     ///
     /// `protocol` 为 `openai` / `anthropic`：网关只返回该协议账号声明的模型，
     /// 与入口协议隔离路由保持一致；`None` 时网关缺省按 openai 入口过滤。

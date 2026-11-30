@@ -6,12 +6,12 @@ members = [
     "packages/web",
     "packages/ui",
     "packages/client-api",
-    "crates/keycompute-types",
+    "crates/apigateway-types",
 ]
 
 [workspace.dependencies]
 dioxus = { version = "0.7.9" }
-keycompute-types = { path = "crates/keycompute-types" }
+apigateway-types = { path = "crates/apigateway-types" }
 ui = { path = "packages/ui" }
 client-api = { path = "packages/client-api" }
 

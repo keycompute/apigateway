@@ -7,12 +7,12 @@
 //! - 跨租户定价隔离（租户特定定价永不泄漏到 nil_tenant 共享 key）
 
 use integration_tests::db::initialize_test_schema;
-use keycompute_cache::CacheService;
-use keycompute_db::{
+use apigateway_cache::CacheService;
+use apigateway_db::{
     CreatePricingRequest,
     models::pricing_model::{BillingDimension, PricingScopeType},
 };
-use keycompute_pricing::PricingService;
+use apigateway_pricing::PricingService;
 use sea_orm::ConnectionTrait;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -26,7 +26,7 @@ fn get_redis_url() -> String {
 /// 获取测试用 Database URL
 fn get_database_url() -> String {
     std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgres://keycompute:change-me-strong-password@localhost:5432/keycompute".to_string()
+        "postgres://apigateway:change-me-strong-password@localhost:5432/apigateway".to_string()
     })
 }
 
@@ -42,7 +42,7 @@ async fn try_create_cache() -> Option<Arc<CacheService>> {
         return None;
     }
 
-    let pool = match keycompute_runtime::redis_store::RedisRuntimeStore::create_pool(&url) {
+    let pool = match apigateway_runtime::redis_store::RedisRuntimeStore::create_pool(&url) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("SKIP: Failed to create Redis pool: {}", e);
@@ -252,7 +252,7 @@ async fn test_cross_tenant_pricing_isolation_with_db() {
     )
     .await
     .unwrap();
-    let pool = keycompute_db::DbRouter::single(db.clone());
+    let pool = apigateway_db::DbRouter::single(db.clone());
     let pricing = PricingService::with_pool(pool.clone()).with_dist_cache(cache.clone());
     // Warm the platform/default result FIRST. A must still resolve its custom
     // price rather than treating an L1 or L2 cache miss as no tenant override.
@@ -278,7 +278,7 @@ async fn test_cross_tenant_pricing_isolation_with_db() {
     );
     for tenant in [tenant_a.id, tenant_b.id] {
         let revision =
-            keycompute_db::PricingModel::runtime_cache_revision(&db, tenant, &model, provider)
+            apigateway_db::PricingModel::runtime_cache_revision(&db, tenant, &model, provider)
                 .await
                 .unwrap();
         let key = format!("pricing:v3:tenant:{tenant}:{model}:{provider}:{revision}");
@@ -344,11 +344,11 @@ async fn committed_price_revisions_fence_other_process_caches_and_future_boundar
     use integration_tests::db::{
         TestDataGuard, create_test_pool, create_test_pricing, create_test_tenant,
     };
-    use keycompute_db::{
+    use apigateway_db::{
         AuditContext, TenantMembership, User,
         models::pricing_model::{TenantPricingScope, UpdatePricingRequest},
     };
-    use keycompute_types::{CredentialKind, PlatformRole, TenantRole};
+    use apigateway_types::{CredentialKind, PlatformRole, TenantRole};
     use sea_orm::{ConnectionTrait, TransactionTrait};
     let db = create_test_pool().await;
     let run = generate_test_id();
@@ -373,7 +373,7 @@ async fn committed_price_revisions_fence_other_process_caches_and_future_boundar
     .await
     .unwrap();
     let dist = try_create_cache().await.expect("isolated Redis required");
-    let router = keycompute_db::DbRouter::single(db.clone());
+    let router = apigateway_db::DbRouter::single(db.clone());
     let first = PricingService::with_pool(router.clone()).with_dist_cache(dist.clone());
     let second = PricingService::with_pool(router.clone()).with_dist_cache(dist.clone());
     for service in [&first, &second] {
@@ -411,7 +411,7 @@ async fn committed_price_revisions_fence_other_process_caches_and_future_boundar
         request_id: Some(Uuid::new_v4()),
     };
     let tx = db.begin().await.unwrap();
-    let changed = keycompute_db::PricingModel::update_in_tenant(
+    let changed = apigateway_db::PricingModel::update_in_tenant(
         &tx,
         scope,
         row.id,
@@ -447,7 +447,7 @@ async fn committed_price_revisions_fence_other_process_caches_and_future_boundar
         );
     }
     let tx = db.begin().await.unwrap();
-    keycompute_db::PricingModel::update_in_tenant(
+    apigateway_db::PricingModel::update_in_tenant(
         &tx,
         scope,
         row.id,
@@ -473,7 +473,7 @@ async fn committed_price_revisions_fence_other_process_caches_and_future_boundar
     // A future validity boundary also fences caches without another mutation.
     let tx = db.begin().await.unwrap();
     let until = Utc::now() + ChronoDuration::seconds(1);
-    keycompute_db::PricingModel::update_in_tenant(
+    apigateway_db::PricingModel::update_in_tenant(
         &tx,
         scope,
         row.id,

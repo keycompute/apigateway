@@ -158,7 +158,7 @@ pub static ZH: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     );
     m.insert("auth.register_now", "立即注册");
     m.insert("auth.login_now", "立即登录");
-    m.insert("auth.email_placeholder", "admin@keycompute.local");
+    m.insert("auth.email_placeholder", "admin@apigateway.local");
     // 占位密码 12345 与默认管理员密码保持一致，属产品有意为之，请勿在 review 中改动。
     // DO NOT CHANGE: intentional placeholder matching the default admin password.
     m.insert("auth.password_placeholder", "12345");
@@ -531,7 +531,7 @@ pub static ZH: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     m.insert("error.back_home", "返回首页");
 
     // ── Home ────────────────────────────────────
-    m.insert("home.welcome", "欢迎使用 KeyCompute");
+    m.insert("home.welcome", "欢迎使用 ApiGateway");
     m.insert("home.login", "登录");
     m.insert("home.register", "注册");
     m.insert("home.console", "控制台");
@@ -576,7 +576,7 @@ pub static ZH: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     m.insert("home.contributors.title", "社区贡献者");
     m.insert(
         "home.contributors.subtitle",
-        "感谢所有为 KeyCompute 做出贡献的开发者 ❤️",
+        "感谢所有为 ApiGateway 做出贡献的开发者 ❤️",
     );
     m.insert("home.sponsors.title", "社区赞助者");
     m.insert(
@@ -952,7 +952,7 @@ pub static ZH: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     m.insert("distribution.referral_count", "推荐人数");
     m.insert("distribution.my_invite_link", "我的邀请链接");
     m.insert("distribution.copy_share_text", "复制分享文案");
-    m.insert("distribution.share_text", "邀请你加入 KeyCompute：{link}");
+    m.insert("distribution.share_text", "邀请你加入 ApiGateway：{link}");
     m.insert("distribution.referral_users", "推荐用户");
     m.insert("distribution.user", "用户");
     m.insert("distribution.joined_at", "加入时间");
@@ -2281,8 +2281,8 @@ pub static ZH: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| 
     );
     m.insert("models.response_conversation", "平台会话 Conversations");
     m.insert("models.response_background", "后台执行与结果轮询");
-    m.insert("models.response_state_help", "状态由 KeyCompute 管理，不是 Ollama 原生状态。资源访问需保持相同模式、租户和用户。示例明确保存响应（保留 30 天）；后台请求未启用 store=true 时仅保留 10 分钟用于轮询。节点非流式托管请求需要声明取消能力的客户端。");
-    m.insert("models.native_stateless_help", "此无状态示例使用 store=false。选择保存响应、平台会话或后台执行，可启用 KeyCompute 管理的状态；本地推理运行时仍按无状态接口执行。");
+    m.insert("models.response_state_help", "状态由 ApiGateway 管理，不是 Ollama 原生状态。资源访问需保持相同模式、租户和用户。示例明确保存响应（保留 30 天）；后台请求未启用 store=true 时仅保留 10 分钟用于轮询。节点非流式托管请求需要声明取消能力的客户端。");
+    m.insert("models.native_stateless_help", "此无状态示例使用 store=false。选择保存响应、平台会话或后台执行，可启用 ApiGateway 管理的状态；本地推理运行时仍按无状态接口执行。");
     m.insert("models.node", "节点网关（NodeDispatch）");
     m.insert(
         "models.pool_desc",

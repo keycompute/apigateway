@@ -4,7 +4,7 @@
 
 use crate::client::ApiClient;
 use crate::error::Result;
-use keycompute_types::{PlatformRole, UserStatus};
+use apigateway_types::{PlatformRole, UserStatus};
 use serde::{Deserialize, Serialize};
 
 use super::auth::{SelectedTenant, SessionCapabilities, TenantMembership};

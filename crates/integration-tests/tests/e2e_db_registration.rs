@@ -6,11 +6,11 @@ use integration_tests::db::{
     cleanup_test_data, create_test_pending_registration, create_test_pool, create_test_tenant,
     create_test_user, delete_user_by_email,
 };
-use keycompute_auth::password::{
+use apigateway_auth::password::{
     PasswordHasher, RegistrationService, RequestRegistrationCodeRequest,
 };
-use keycompute_db::{DbRouter, PendingRegistration, UpsertPendingRegistrationRequest};
-use keycompute_types::KeyComputeError;
+use apigateway_db::{DbRouter, PendingRegistration, UpsertPendingRegistrationRequest};
+use apigateway_types::ApiGatewayError;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use std::sync::Arc;
 use std::time::Duration;
@@ -43,7 +43,7 @@ mod tests {
             .await
             .expect_err("missing email service should fail");
 
-        assert!(matches!(err, KeyComputeError::ServiceUnavailable(_)));
+        assert!(matches!(err, ApiGatewayError::ServiceUnavailable(_)));
 
         let pending = PendingRegistration::find_by_email(&pool, &email)
             .await
@@ -69,7 +69,7 @@ mod tests {
             .await
             .expect_err("second request during cooldown should be rejected");
 
-        assert!(matches!(retry_err, KeyComputeError::RateLimitExceeded(_)));
+        assert!(matches!(retry_err, ApiGatewayError::RateLimitExceeded(_)));
     }
 
     /// 测试已有 pending 时，请求验证码失败会刷新字段并重新进入冷却
@@ -111,7 +111,7 @@ mod tests {
             .await
             .expect_err("missing email service should fail");
 
-        assert!(matches!(err, KeyComputeError::ServiceUnavailable(_)));
+        assert!(matches!(err, ApiGatewayError::ServiceUnavailable(_)));
 
         let pending = PendingRegistration::find_by_email(&pool, &email)
             .await
@@ -164,7 +164,7 @@ mod tests {
 
         let service = RegistrationService::new(DbRouter::single(pool.clone()));
         let response = service
-            .complete_registration(&keycompute_auth::CompleteRegistrationRequest {
+            .complete_registration(&apigateway_auth::CompleteRegistrationRequest {
                 email: email.clone(),
                 code: code.to_string(),
                 password: "StrongPassword123!".to_string(),
@@ -270,7 +270,7 @@ mod tests {
         .await
         .expect_err("duplicate email should be rejected");
 
-        assert!(matches!(err, keycompute_db::DbError::DuplicateKey { .. }));
+        assert!(matches!(err, apigateway_db::DbError::DuplicateKey { .. }));
 
         tx.rollback()
             .await
@@ -316,7 +316,7 @@ mod tests {
             .await
             .expect_err("missing email service should still be the only failure");
 
-        assert!(matches!(err, KeyComputeError::ServiceUnavailable(_)));
+        assert!(matches!(err, ApiGatewayError::ServiceUnavailable(_)));
 
         let pending = PendingRegistration::find_by_email(&pool, &email)
             .await

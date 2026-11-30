@@ -5,10 +5,10 @@ members = [
     "packages/web",
     "packages/desktop",
     "packages/mobile",
-    "packages/client-api", "crates/keycompute-payment/keycompute-alipay", "crates/keycompute-payment/keycompute-wechatpay", "crates/keycompute-runtime", "crates/llm-gateway", "crates/keycompute-types", "crates/keycompute-db", "crates/keycompute-auth", "crates/keycompute-ratelimit", "crates/keycompute-pricing", "crates/keycompute-routing", "crates/keycompute-billing", "crates/keycompute-distribution", "crates/keycompute-observability",
-    "crates/keycompute-server",
-    "crates/integration-tests", "crates/keycompute-config", "crates/keycompute-emailserver", "crates/node-gateway",
-    "crates/keycompute-cache", "crates/llm-protocol/provider", "crates/llm-protocol/openai", "crates/llm-protocol/anthropic",
+    "packages/client-api", "crates/apigateway-payment/apigateway-alipay", "crates/apigateway-payment/apigateway-wechatpay", "crates/apigateway-runtime", "crates/llm-gateway", "crates/apigateway-types", "crates/apigateway-db", "crates/apigateway-auth", "crates/apigateway-ratelimit", "crates/apigateway-pricing", "crates/apigateway-routing", "crates/apigateway-billing", "crates/apigateway-distribution", "crates/apigateway-observability",
+    "crates/apigateway-server",
+    "crates/integration-tests", "crates/apigateway-config", "crates/apigateway-emailserver", "crates/node-gateway",
+    "crates/apigateway-cache", "crates/llm-protocol/provider", "crates/llm-protocol/openai", "crates/llm-protocol/anthropic",
 ]
 
 [workspace.dependencies]
@@ -20,26 +20,26 @@ sea-orm = { version = "1.1.20", features = [
 ] }
 
 # workspace crates
-keycompute-types = { path = "crates/keycompute-types" }
-keycompute-db = { path = "crates/keycompute-db" }
-keycompute-runtime = { path = "crates/keycompute-runtime" }
-keycompute-auth = { path = "crates/keycompute-auth" }
-keycompute-ratelimit = { path = "crates/keycompute-ratelimit" }
-keycompute-pricing = { path = "crates/keycompute-pricing" }
-keycompute-routing = { path = "crates/keycompute-routing" }
+apigateway-types = { path = "crates/apigateway-types" }
+apigateway-db = { path = "crates/apigateway-db" }
+apigateway-runtime = { path = "crates/apigateway-runtime" }
+apigateway-auth = { path = "crates/apigateway-auth" }
+apigateway-ratelimit = { path = "crates/apigateway-ratelimit" }
+apigateway-pricing = { path = "crates/apigateway-pricing" }
+apigateway-routing = { path = "crates/apigateway-routing" }
 llm-protocol-provider = { path = "crates/llm-protocol/provider" }
 llm-protocol-openai = { path = "crates/llm-protocol/openai" }
 llm-protocol-anthropic = { path = "crates/llm-protocol/anthropic" }
 llm-gateway = { path = "crates/llm-gateway" }
-keycompute-billing = { path = "crates/keycompute-billing" }
-keycompute-distribution = { path = "crates/keycompute-distribution" }
-keycompute-observability = { path = "crates/keycompute-observability" }
-keycompute-server = { path = "crates/keycompute-server" }
-keycompute-config = { path = "crates/keycompute-config" }
-keycompute-emailserver = { path = "crates/keycompute-emailserver" }
-keycompute-alipay = { path = "crates/keycompute-payment/keycompute-alipay" }
-keycompute-wechatpay = { path = "crates/keycompute-payment/keycompute-wechatpay" }
-keycompute-cache = { path = "crates/keycompute-cache" }
+apigateway-billing = { path = "crates/apigateway-billing" }
+apigateway-distribution = { path = "crates/apigateway-distribution" }
+apigateway-observability = { path = "crates/apigateway-observability" }
+apigateway-server = { path = "crates/apigateway-server" }
+apigateway-config = { path = "crates/apigateway-config" }
+apigateway-emailserver = { path = "crates/apigateway-emailserver" }
+apigateway-alipay = { path = "crates/apigateway-payment/apigateway-alipay" }
+apigateway-wechatpay = { path = "crates/apigateway-payment/apigateway-wechatpay" }
+apigateway-cache = { path = "crates/apigateway-cache" }
 node-gateway = { path = "crates/node-gateway" }
 ui = { path = "packages/ui" }
 client-api = { path = "packages/client-api" }

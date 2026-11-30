@@ -12,12 +12,12 @@ use integration_tests::{
         create_test_user,
     },
 };
-use keycompute_db::models::usage_log::{PlatformUsageScope, TenantUsageScope, UserUsageScope};
-use keycompute_db::{
+use apigateway_db::models::usage_log::{PlatformUsageScope, TenantUsageScope, UserUsageScope};
+use apigateway_db::{
     AuditContext, CreateUsageLogRequest, DbRouter, TenantMembership, UsageLog, User,
 };
-use keycompute_server::{AppState, create_router};
-use keycompute_types::{
+use apigateway_server::{AppState, create_router};
+use apigateway_types::{
     CredentialKind, MembershipStatus, PlatformRole, PlatformScope, TenantRole, TenantScope,
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
@@ -107,7 +107,7 @@ impl Fixture {
         let foreign_user = create_test_user(&db, b.id, "usage-foreign", &run).await;
         let operator = User::create(
             &db,
-            &keycompute_db::CreateUserRequest {
+            &apigateway_db::CreateUserRequest {
                 email: format!("test-usage-operator-{run}@example.com"),
                 name: Some("Usage platform operator".into()),
             },
@@ -539,7 +539,7 @@ async fn platform_aggregate_scope_rechecks_current_role_and_status() {
     let scope = PlatformUsageScope::new(
         PlatformScope::checked(f.operator.id, PlatformRole::Operator).unwrap(),
     );
-    use keycompute_types::UserStatus;
+    use apigateway_types::UserStatus;
     for (role, status, permitted) in [
         (PlatformRole::None, UserStatus::Active, false),
         (PlatformRole::Operator, UserStatus::Active, true),

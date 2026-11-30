@@ -2,7 +2,7 @@ services:
   # BuildKit runs these build stages with the host network. Use the Docker
   # host gateway by default; on a Linux host where the proxy listens only on
   # loopback, set KC_BUILD_PROXY_URL=http://127.0.0.1:7890 explicitly.
-  keycompute-server:
+  apigateway-server:
     build:
       network: host
       extra_hosts:
@@ -22,7 +22,7 @@ services:
         RUSTUP_DIST_SERVER: https://static.rust-lang.org
         RUSTUP_UPDATE_ROOT: https://static.rust-lang.org/rustup
 
-  keycompute-web:
+  apigateway-web:
     build:
       network: host
       extra_hosts:
