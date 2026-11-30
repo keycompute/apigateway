@@ -271,7 +271,8 @@ impl DbRouter {
         });
     }
 
-    #[allow(clippy::needless_range_loop)]`n    async fn probe_reads(&self) {
+    #[allow(clippy::needless_range_loop)]
+    async fn probe_reads(&self) {
         let to_probe: Vec<usize> = {
             let health = self.health.lock();
             let now = Instant::now();
