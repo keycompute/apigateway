@@ -13,6 +13,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.0
+          components: rustfmt
       - name: Format Rust workspace
         run: cargo fmt --all
       - name: Commit formatted code
