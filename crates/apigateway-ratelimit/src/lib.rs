@@ -9,9 +9,11 @@ use dashmap::DashMap;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 use uuid::Uuid;
+
+mod rpm_window;
+use rpm_window::RpmWindow;
 
 #[cfg(feature = "redis")]
 pub mod redis;
@@ -93,13 +95,11 @@ impl RateLimitKey {
 /// 限流计数器（单一 key 的完整状态）。
 #[derive(Debug)]
 struct RateLimitEntry {
-    /// 请求计数
-    request_count: AtomicU64,
+    /// Fixed-window RPM count and window start, guarded together.
+    rpm: std::sync::Mutex<RpmWindow>,
     /// Sliding TPM events and request IDs whose terminal usage has already been
     /// recorded in the active horizon.
     token_records: std::sync::Mutex<TokenRecordCache>,
-    /// RPM 窗口开始时间
-    window_start: std::sync::Mutex<Instant>,
     /// 窗口大小
     window_size: Duration,
 }
@@ -336,38 +336,48 @@ impl TokenRecordCache {
 
 impl RateLimitEntry {
     fn new(window_size: Duration) -> Self {
+        let now = Instant::now();
         Self {
-            request_count: AtomicU64::new(0),
+            rpm: std::sync::Mutex::new(RpmWindow::new(now)),
             token_records: std::sync::Mutex::new(TokenRecordCache::default()),
-            window_start: std::sync::Mutex::new(Instant::now()),
             window_size,
         }
     }
 
-    fn is_expired(&self) -> bool {
-        let start = self.window_start.lock().unwrap();
-        let now = Instant::now();
-        let rpm_expired = now.duration_since(*start) > self.window_size;
-        drop(start);
-        rpm_expired && self.token_records.lock().unwrap().is_empty(now)
+    fn is_expired_at(&self, now: Instant) -> bool {
+        let expired = self.rpm.lock().unwrap().is_expired(now, self.window_size);
+        expired && self.token_records.lock().unwrap().is_empty(now)
     }
 
-    /// 重置计数器（原子操作）
-    ///
-    /// 返回 true 表示执行了重置，false 表示窗口未过期
-    fn reset_if_expired(&self) -> bool {
-        let mut start = self.window_start.lock().unwrap();
-        if Instant::now().duration_since(*start) > self.window_size {
-            self.request_count.store(0, Ordering::Relaxed);
-            *start = Instant::now();
-            true
-        } else {
-            false
-        }
+    fn check_rpm(&self, rpm_limit: u32) -> bool {
+        let mut window = self.rpm.lock().unwrap();
+        window.is_admissible(Instant::now(), self.window_size, u64::from(rpm_limit))
     }
 
-    fn increment_request(&self) -> u64 {
-        self.request_count.fetch_add(1, Ordering::Relaxed) + 1
+    /// Atomically check and record one request against the fixed window.
+    fn admit_rpm(&self, rpm_limit: u32) -> std::result::Result<(), u64> {
+        let mut window = self.rpm.lock().unwrap();
+        let (admitted, current) =
+            window.try_admit(Instant::now(), self.window_size, u64::from(rpm_limit));
+        if admitted { Ok(()) } else { Err(current) }
+    }
+
+    fn record_rpm(&self) {
+        let mut window = self.rpm.lock().unwrap();
+        window.record(Instant::now(), self.window_size);
+    }
+
+    fn request_count(&self) -> u64 {
+        let mut window = self.rpm.lock().unwrap();
+        window.count(Instant::now(), self.window_size)
+    }
+
+    fn retry_after_rpm(&self, rpm_limit: u32) -> Result<Option<Duration>> {
+        let window = self
+            .rpm
+            .lock()
+            .map_err(|_| ApiGatewayError::Internal("RPM window lock poisoned".into()))?;
+        Ok(window.retry_after(Instant::now(), self.window_size, u64::from(rpm_limit)))
     }
 
     fn reconcile_tokens_once_at(
@@ -431,16 +441,18 @@ impl RateLimitEntry {
             .release(request_id, Instant::now());
     }
 
-    fn request_count(&self) -> u64 {
-        self.request_count.load(Ordering::Relaxed)
-    }
-
     fn token_count(&self) -> u64 {
         self.token_records.lock().unwrap().total(Instant::now())
     }
 
-    fn decrement_request(&self) {
-        self.request_count.fetch_sub(1, Ordering::Relaxed);
+    #[cfg(test)]
+    fn set_rpm_window_start(&self, start: Instant) {
+        self.rpm.lock().unwrap().set_start(start);
+    }
+
+    #[cfg(test)]
+    fn set_rpm_count(&self, count: u64) {
+        self.rpm.lock().unwrap().set_count(count);
     }
 }
 
@@ -605,7 +617,8 @@ impl MemoryRateLimiter {
 
     /// 清理过期计数器
     pub fn cleanup(&self) {
-        self.entries.retain(|_, entry| !entry.is_expired());
+        let now = Instant::now();
+        self.entries.retain(|_, entry| !entry.is_expired_at(now));
     }
 
     /// 获取或创建限流条目
@@ -642,13 +655,12 @@ impl RateLimiter for MemoryRateLimiter {
         config: &RateLimitConfig,
     ) -> Result<bool> {
         let entry = self.get_or_create_entry(key);
-        entry.reset_if_expired();
-        Ok(entry.request_count() < config.rpm_limit as u64)
+        Ok(entry.check_rpm(config.rpm_limit))
     }
 
     async fn record(&self, key: &RateLimitKey) -> Result<()> {
         let entry = self.get_or_create_entry(key);
-        entry.increment_request();
+        entry.record_rpm();
         Ok(())
     }
 
@@ -775,20 +787,11 @@ impl RateLimiter for MemoryRateLimiter {
         let Some(entry) = self.entries.get(key) else {
             return Ok(None);
         };
-        let start = entry
-            .window_start
-            .lock()
-            .map_err(|_| ApiGatewayError::Internal("RPM window lock poisoned".into()))?;
-        let remaining = entry.window_size.saturating_sub(start.elapsed());
-        Ok(
-            (entry.request_count() >= u64::from(config.rpm_limit) && !remaining.is_zero())
-                .then_some(remaining),
-        )
+        entry.retry_after_rpm(config.rpm_limit)
     }
 
     async fn get_count(&self, key: &RateLimitKey) -> Result<u64> {
         let entry = self.get_or_create_entry(key);
-        entry.reset_if_expired();
         Ok(entry.request_count())
     }
 
@@ -799,8 +802,9 @@ impl RateLimiter for MemoryRateLimiter {
 
     /// 原子地检查并记录请求（使用租户特定限制）
     ///
-    /// 实现策略：先原子增加，再检查是否超限，超限则回滚。
-    /// 使用单一 DashMap 条目保证窗口同步和操作原子性。
+    /// A single per-key synchronized fixed-window state decides rollover and
+    /// capacity together. Rejections do not increment or roll back, so a
+    /// request can never mutate another window's count.
     async fn check_and_record_with_config(
         &self,
         key: &RateLimitKey,
@@ -808,23 +812,12 @@ impl RateLimiter for MemoryRateLimiter {
     ) -> Result<()> {
         let entry = self.get_or_create_entry(key);
 
-        // 原子地检查并重置过期窗口
-        entry.reset_if_expired();
-
-        // 原子地增加计数
-        let new_count = entry.increment_request();
-
-        // 检查是否超限
-        if new_count > config.rpm_limit as u64 {
-            // 超限，回滚计数
-            entry.decrement_request();
-            return Err(ApiGatewayError::RateLimitExceeded(format!(
+        entry.admit_rpm(config.rpm_limit).map_err(|current| {
+            ApiGatewayError::RateLimitExceeded(format!(
                 "RPM limit exceeded for tenant {} (limit: {}, current: {}) ",
-                key.tenant_id, config.rpm_limit, new_count
-            )));
-        }
-
-        Ok(())
+                key.tenant_id, config.rpm_limit, current
+            ))
+        })
     }
 }
 
@@ -1199,7 +1192,7 @@ mod tests {
             .unwrap();
         {
             let entry = limiter.entries.get(&key).unwrap();
-            *entry.window_start.lock().unwrap() = Instant::now() - Duration::from_secs(45);
+            entry.set_rpm_window_start(Instant::now() - Duration::from_secs(45));
         }
         let remaining = limiter
             .rpm_retry_after(&key, &config)
@@ -1218,7 +1211,7 @@ mod tests {
         );
         {
             let entry = limiter.entries.get(&key).unwrap();
-            *entry.window_start.lock().unwrap() = Instant::now() - Duration::from_secs(61);
+            entry.set_rpm_window_start(Instant::now() - Duration::from_secs(61));
         }
         assert!(
             limiter
@@ -1661,6 +1654,202 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(service.get_tpm_count(&key).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn memory_rejection_and_zero_policy_never_increment() {
+        let limiter = MemoryRateLimiter::default();
+        let key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let config = RateLimitConfig::new(2, 1000);
+        limiter
+            .check_and_record_with_config(&key, &config)
+            .await
+            .unwrap();
+        limiter
+            .check_and_record_with_config(&key, &config)
+            .await
+            .unwrap();
+        for _ in 0..5 {
+            assert!(
+                limiter
+                    .check_and_record_with_config(&key, &config)
+                    .await
+                    .is_err()
+            );
+        }
+        assert_eq!(limiter.get_count(&key).await.unwrap(), 2);
+        assert!(
+            !limiter
+                .rpm_retry_after(&key, &config)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_zero()
+        );
+
+        let zero = RateLimitConfig::new(0, 1000);
+        let zero_key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        assert!(!limiter.check_with_config(&zero_key, &zero).await.unwrap());
+        assert!(
+            limiter
+                .check_and_record_with_config(&zero_key, &zero)
+                .await
+                .is_err()
+        );
+        assert_eq!(limiter.get_count(&zero_key).await.unwrap(), 0);
+        assert!(matches!(
+            limiter.rpm_retry_after(&zero_key, &zero).await,
+            Err(ApiGatewayError::Internal(_))
+        ));
+
+        let existing_zero_key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let entry = limiter.get_or_create_entry(&existing_zero_key);
+        entry.set_rpm_window_start(Instant::now() - Duration::from_secs(61));
+        drop(entry);
+        for _ in 0..3 {
+            assert!(
+                limiter
+                    .check_and_record_with_config(&existing_zero_key, &zero)
+                    .await
+                    .is_err()
+            );
+        }
+        assert_eq!(limiter.get_count(&existing_zero_key).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn memory_multiple_keys_have_independent_rpm_windows() {
+        let limiter = MemoryRateLimiter::default();
+        let first = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let second = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let config = RateLimitConfig::new(1, 1000);
+
+        limiter
+            .check_and_record_with_config(&first, &config)
+            .await
+            .unwrap();
+        assert!(
+            limiter
+                .check_and_record_with_config(&first, &config)
+                .await
+                .is_err()
+        );
+        assert!(
+            limiter
+                .check_and_record_with_config(&second, &config)
+                .await
+                .is_ok()
+        );
+        assert_eq!(limiter.get_count(&first).await.unwrap(), 1);
+        assert_eq!(limiter.get_count(&second).await.unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn memory_retry_after_matches_exact_window_boundary() {
+        let limiter = MemoryRateLimiter::default();
+        let key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let config = RateLimitConfig::new(1, 1000);
+        limiter
+            .check_and_record_with_config(&key, &config)
+            .await
+            .unwrap();
+        {
+            let entry = limiter.entries.get(&key).unwrap();
+            entry.set_rpm_window_start(Instant::now() - limiter.window_size);
+        }
+        assert!(
+            limiter
+                .rpm_retry_after(&key, &config)
+                .await
+                .unwrap()
+                .is_none(),
+            "at the window boundary retry metadata must report no wait"
+        );
+        limiter
+            .check_and_record_with_config(&key, &config)
+            .await
+            .unwrap();
+        assert_eq!(limiter.get_count(&key).await.unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn memory_cleanup_preserves_live_tpm_reservation_on_expired_rpm_window() {
+        let limiter = MemoryRateLimiter::default();
+        let key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let reservation_id = Uuid::new_v4();
+        let terminal_id = Uuid::new_v4();
+        limiter
+            .reserve_tokens(&key, reservation_id, terminal_id, 40, 100)
+            .await
+            .unwrap();
+        {
+            let entry = limiter.entries.get(&key).unwrap();
+            entry.set_rpm_window_start(Instant::now() - Duration::from_secs(61));
+        }
+        limiter.cleanup();
+        assert!(
+            limiter.entries.contains_key(&key),
+            "an expired RPM window must not evict a live TPM reservation"
+        );
+        assert_eq!(limiter.get_token_count(&key).await.unwrap(), 40);
+        assert!(
+            limiter
+                .renew_token_reservation(&key, reservation_id, terminal_id, 40)
+                .await
+                .unwrap()
+        );
+
+        limiter
+            .release_token_reservation(&key, reservation_id)
+            .await
+            .unwrap();
+        limiter.cleanup();
+        assert!(
+            limiter.entries.is_empty(),
+            "an expired window with no live TPM state should be reclaimed"
+        );
+    }
+
+    #[tokio::test]
+    async fn memory_record_on_expired_window_resets_stale_count() {
+        let limiter = MemoryRateLimiter::default();
+        let key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let entry = limiter.get_or_create_entry(&key);
+        entry.set_rpm_window_start(Instant::now() - Duration::from_secs(61));
+        entry.set_rpm_count(9);
+        drop(entry);
+
+        limiter.record(&key).await.unwrap();
+        assert_eq!(
+            limiter.get_count(&key).await.unwrap(),
+            1,
+            "record must discard a stale window rather than carry or lose its count"
+        );
+    }
+
+    #[tokio::test]
+    async fn memory_record_on_expired_window_survives_snapshot() {
+        let limiter = MemoryRateLimiter::default();
+        let key = RateLimitKey::new(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let config = RateLimitConfig::new(1, 1000);
+        let entry = limiter.get_or_create_entry(&key);
+        entry.set_rpm_window_start(Instant::now() - Duration::from_secs(61));
+        drop(entry);
+
+        limiter.record(&key).await.unwrap();
+        assert_eq!(
+            limiter.get_count(&key).await.unwrap(),
+            1,
+            "record must roll into a fresh window instead of losing the request to get_count"
+        );
+        assert!(
+            limiter
+                .check_and_record_with_config(&key, &config)
+                .await
+                .is_err()
+        );
+        assert!(!limiter.check_with_config(&key, &config).await.unwrap());
+        assert_eq!(limiter.get_count(&key).await.unwrap(), 1);
     }
 
     /// 测试并发场景下的原子限流
